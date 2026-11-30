@@ -3223,6 +3223,44 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
  .tc-extra{margin-top:5px;gap:4px 10px}
  .task.tcard .task-actions{margin-top:-4px}
 }
+.attn{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line-2);border-left:4px solid var(--warn,#E8A317);border-radius:14px;background:var(--surface-2)}
+.attn-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.attn-t{display:inline-flex;align-items:center;gap:7px;font:700 14px var(--f-display);letter-spacing:.01em}
+.attn-t svg.i{width:16px;height:16px;color:var(--warn,#E8A317)}
+.attn-n{min-width:22px;padding:1px 7px;border-radius:99px;background:var(--warn,#E8A317);color:#1a1200;font:700 12px var(--f-body);text-align:center}
+.attn-chips{display:flex;flex-wrap:wrap;gap:8px}
+.attn-c{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--line-2);border-radius:99px;background:var(--surface);color:var(--ink);font:600 13px var(--f-body);cursor:pointer}
+.attn-c svg.i{width:15px;height:15px;color:var(--muted)}
+.attn-c b{font-weight:800}
+.attn-c:hover,.attn-c.on{border-color:var(--accent-line);background:var(--accent-soft)}
+.attn-list{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.attn-i{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer}
+.attn-i:hover{border-color:var(--accent-line)}
+.attn-it{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.attn-it b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.attn-it small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.attn-i>svg.i{width:14px;height:14px;color:var(--muted);flex:none}
+.attn-more{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12.5px;padding:2px 2px 0}
+.attn-set .at-row{padding:12px 0;border-top:1px solid var(--line-2)}
+.attn-set .at-row:first-of-type{border-top:0}
+.at-top{display:flex;gap:12px;align-items:flex-start}
+.at-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.at-t small,.at-reach{color:var(--muted);font-size:12.5px}
+.at-row.off .at-t b{color:var(--muted)}
+.at-num{display:flex;align-items:center;gap:8px;margin:10px 0 0 54px;font-size:13px;color:var(--muted)}
+.at-num input{width:64px;padding:5px 8px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.at-to{margin:10px 0 0 54px;display:flex;flex-direction:column;gap:6px}
+.at-lab{font:700 10.5px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.at-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.at-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--line-2);border-radius:99px;background:var(--surface);color:var(--muted);font:600 12.5px var(--f-body);cursor:pointer}
+.at-chip.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--ink)}
+.at-chip.tag{cursor:default;padding-right:6px}
+.at-chip.tag button{display:grid;place-items:center;width:18px;height:18px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;padding:0}
+.at-chip.tag button:hover{background:var(--danger-soft);color:var(--danger)}
+.at-chip.tag svg.i{width:11px;height:11px}
+.at-chip[disabled]{cursor:default;opacity:.85}
+.at-add{padding:5px 8px;border:1px dashed var(--line-2);border-radius:99px;background:transparent;color:var(--accent);font:600 12.5px var(--f-body);max-width:100%}
+@media (max-width:700px){.at-num,.at-to{margin-left:0}.attn{padding:11px 12px}}
 </style>
 </head>
 <body>
@@ -4765,6 +4803,64 @@ const Alerts={VAPID:"BJT5y4yVkdGfSVkCUzCzmh9a66Dice5IXEI0tXem0QhPc13MdjlWy-M4H20
 window.__alerts=Alerts;
 {const e=ce.home;ce.home=function(){let t=e.apply(this,arguments);try{if(F.team()&&!ra.edit){const a=MAcc.incoming();if(a.length){const n=a.length,nm=[...new Set(a.slice(0,2).map(r=>r.byName||"Someone"))].join(" and ");t=t.replace(/(<div class="content-inner[^>]*>)/,`$1<button type="button" class="mr-alert" data-act="nav" data-view="requests" role="status">${f("lock")}<span><b>${n===1?"1 request":n+" requests"} to edit maps</b> — ${p(nm)}${n>2?` and ${n-2} more`:""} ${n===1?"is":"are"} waiting for you</span><span class="mr-go">Review ${f("right")}</span></button>`)}}}catch(a){console.error(a)}return t}}
 {const prev=Ue;Ue=function(t,a,s){if(t==="al-on")return Alerts.enable(),!0;if(t==="al-off")return Alerts.disable(),!0;if(t==="al-test")return Alerts.test(),!0;if(t==="al-email")return Alerts.setEmail(!!a.checked),!0;return prev(t,a,s)}}
+const Attn={
+ ui:{open:null},
+ defs:[
+  {k:"quotes",short:"Quotes unanswered",title:"Quotes waiting on an answer",icon:"quote",desc:"Quotes sent to a customer that haven’t been answered after a number of days.",num:{label:"Flag after",unit:"days",def:7,min:1,max:90},need:()=>F.mgr(),all:["nav","quotes"]},
+  {k:"nobill",short:"Ready to invoice",title:"Finished jobs with no invoice",icon:"invoice",desc:"Jobs marked “Send invoice”, or Completed in the last 45 days, that have no invoice yet.",need:()=>F.mgr(),all:["nav-jobs","job"]},
+  {k:"overdue",short:"Overdue invoices",title:"Overdue invoices",icon:"coins",desc:"Invoices past their due date that aren’t paid in full.",num:{label:"Flag when at least",unit:"days late",def:1,min:1,max:90},need:()=>F.mgr(),all:["nav","invoices"]},
+  {k:"unassigned",short:"Visits with no one on them",title:"Visits with nobody assigned",icon:"sched",desc:"Upcoming visits that don’t have a person on them yet.",num:{label:"Look ahead",unit:"days",def:7,min:1,max:30},need:()=>Perm.sees(),all:["nav","schedule"]},
+  {k:"lowstock",short:"Low stock",title:"Low stock",icon:"stock",desc:"Inventory items at or below their reorder level.",need:()=>F.mgr()&&Ie.on("inv"),all:["stk-tab-go","low"]}
+ ],
+ def(k){return this.defs.find(d=>d.k===k)},
+ row(){return h.settings.alerts||null},
+ rule(k){const d=this.def(k),r=(this.row()&&this.row().rules&&this.row().rules[k])||{},to=r.to||{},n=+r.days;
+  return{on:r.on!==!1,days:n>0?n:(d.num?d.num.def:0),to:{roles:Array.isArray(to.roles)?to.roles:["admin"],people:Array.isArray(to.people)?to.people:[],groups:Array.isArray(to.groups)?to.groups:[]}}},
+ reaches(k,role,pid){const r=this.rule(k);if(!r.on)return!1;if(r.to.roles.includes(role))return!0;if(!pid)return!1;return r.to.people.includes(pid)||ge.of(pid).some(g=>r.to.groups.includes(g.id))},
+ wants(k){return!F.team()||this.reaches(k,F.get(),ye.pid())},
+ ago(a){return Math.max(0,Math.floor((Date.now()-a)/864e5))},
+ find(k){const rule=this.rule(k),out=[];
+  if(k==="quotes"){for(const q of Object.values(h.quotes||{})){if(q.template||!(q.status==="sent"||q.status==="viewed"))continue;const at=q.share&&q.share.sentAt;if(!at)continue;const d=this.ago(at);if(d<rule.days)continue;out.push({id:q.id,act:"quote-open",t:(q.number?q.number+" · ":"")+ca(q),s:`Sent ${d} day${d===1?"":"s"} ago · ${q.status==="viewed"?"they’ve looked at it":"not opened yet"}`,w:d})}}
+  else if(k==="nobill"){const inv=new Set(Object.values(h.invoices||{}).filter(i=>i.status!=="void"&&i.jobId).map(i=>i.jobId));
+   for(const j of Object.values(h.jobs)){if(j.type!=="job"||inv.has(j.id))continue;const age=this.ago(j.updatedAt||0);if(j.status==="invoice")out.push({id:j.id,act:"open-job",t:j.name,s:"Marked “Send invoice” · no invoice yet",w:age+1e3});else if(j.status==="done"&&age<=45)out.push({id:j.id,act:"open-job",t:j.name,s:`Completed ${age?age+" day"+(age===1?"":"s")+" ago":"today"} · no invoice yet`,w:age})}}
+  else if(k==="overdue"){for(const i of Object.values(h.invoices||{})){if(i.status==="void"||i.status==="draft"||mt(i)!=="overdue")continue;const late=Math.round((new Date(P()+"T12:00")-new Date(i.dueDate+"T12:00"))/864e5);if(late<rule.days)continue;out.push({id:i.id,act:"inv-open",t:i.number+" · "+ca(i),s:`${T(Gt(i).balance,{cents:!0})} due · ${late} day${late===1?"":"s"} late`,w:late})}}
+  else if(k==="unassigned"){const a=P();for(const v of vt(a,G(a,rule.days))){const e=v.e;if(!e||e.type==="off"||e.type==="timeoff"||Array.isArray(e.people)&&e.people.length)continue;out.push({id:e.id,act:"open-sched",t:e.title||"Visit",s:`${se(e.date)}${e.start?" · "+He(e.start):""} · nobody on it`,w:-Date.parse(e.date+"T12:00")/864e5})}}
+  else if(k==="lowstock"){for(const it of R.low()){const st=R.stock(it.id);out.push({id:it.id,act:"stk-tab-go",val:"low",t:it.name,s:`${ee(st.avail)} left · reorder at ${ee(it.reorder)}`,w:it.reorder-st.avail})}}
+  return out.sort((a,b)=>b.w-a.w)},
+ mine(){const r=[];for(const d of this.defs){try{if(!d.need()||!this.wants(d.k))continue;const items=this.find(d.k);items.length&&r.push({...d,items})}catch(e){console.warn("attn",d.k,e)}}return r},
+ strip(){const g=this.mine();if(!g.length)return"";const n=g.reduce((a,d)=>a+d.items.length,0),o=g.find(d=>d.k===this.ui.open);
+  const list=o?`<div class="attn-list" role="list">${o.items.slice(0,6).map(it=>`<button type="button" role="listitem" class="attn-i" data-act="${it.act}" data-id="${p(it.id)}" ${it.val?`data-val="${it.val}"`:""}><span class="attn-it"><b>${p(it.t)}</b><small>${p(it.s)}</small></span>${f("right")}</button>`).join("")}<div class="attn-more">${o.items.length>6?`<span>+ ${o.items.length-6} more</span>`:"<span></span>"}<button type="button" class="btn sm ghost" data-act="${o.all[0]}" ${o.all[0]==="nav"?`data-view="${o.all[1]}"`:o.all[0]==="nav-jobs"?'data-type="job"':`data-val="${o.all[1]}"`}>See all</button></div></div>`:"";
+  return`<section class="attn" aria-label="Needs attention"><div class="attn-h"><span class="attn-t">${f("flag")}Needs attention</span><span class="attn-n">${n}</span></div><div class="attn-chips">${g.map(d=>`<button type="button" class="attn-c ${o&&o.k===d.k?"on":""}" data-act="attn-open" data-k="${d.k}" aria-expanded="${!!(o&&o.k===d.k)}">${f(d.icon)}<b>${d.items.length}</b><span>${p(d.short)}</span></button>`).join("")}</div>${list}</section>`},
+ save(k,patch){if(!F.admin()){x("Only an admin can change who gets alerts");return}
+  const rules={...(this.row()&&this.row().rules||{})},cur=this.rule(k);rules[k]={...cur,...patch,to:{...cur.to,...(patch.to||{})}};
+  E.put("settings",X.settings({...(this.row()||{}),id:"alerts",type:"alerts",rules,updatedAt:Date.now()}));I()},
+ people(){const act=Re.list.filter(m=>m.status==="active"&&m.person_id&&h.people[m.person_id]);return act.map(m=>({id:m.person_id,name:h.people[m.person_id].name||m.name||m.email,role:m.role}))},
+ who(k){const r=[];for(const m of Re.list){if(m.status!=="active")continue;if(this.reaches(k,m.role,m.person_id))r.push(m.name||m.email)}return r},
+ card(){const ed=F.admin(),pp=this.people(),gg=ge.list();
+  const rows=this.defs.map(d=>{const r=this.rule(d.k),dis=ed?"":"disabled";
+   const chips=[...["admin","manager"].map(ro=>`<button type="button" class="at-chip ${r.to.roles.includes(ro)?"on":""}" data-act="at-role" data-k="${d.k}" data-v="${ro}" ${dis} aria-pressed="${r.to.roles.includes(ro)}">${ro==="admin"?"All admins":"All managers"}</button>`),
+    ...r.to.people.map(id=>{const q=h.people[id];return`<span class="at-chip on tag">${p(q?q.name:"Removed person")}${ed?`<button type="button" aria-label="Remove" data-act="at-rm" data-k="${d.k}" data-t="people" data-id="${p(id)}">${f("close")}</button>`:""}</span>`}),
+    ...r.to.groups.map(id=>{const q=ge.get(id);return`<span class="at-chip on tag grp">${p(q?q.name:"Removed group")}${ed?`<button type="button" aria-label="Remove" data-act="at-rm" data-k="${d.k}" data-t="groups" data-id="${p(id)}">${f("close")}</button>`:""}</span>`})].join("");
+   const avail=pp.filter(q=>!r.to.people.includes(q.id)),ag=gg.filter(q=>!r.to.groups.includes(q.id));
+   const add=ed&&(avail.length||ag.length)?`<select class="at-add" data-at-add="${d.k}" aria-label="Add a person or group"><option value="">+ Add a person or group…</option>${avail.length?`<optgroup label="People">${avail.map(q=>`<option value="p:${p(q.id)}">${p(q.name)} (${F.name(q.role)})</option>`).join("")}</optgroup>`:""}${ag.length?`<optgroup label="Groups">${ag.map(q=>`<option value="g:${p(q.id)}">${p(q.name)}</option>`).join("")}</optgroup>`:""}</select>`:"";
+   const w=r.on?this.who(d.k):[];
+   return`<div class="at-row ${r.on?"":"off"}"><div class="at-top"><label class="tgl" aria-label="${p(d.title)} on or off"><input type="checkbox" data-at-on="${d.k}" ${r.on?"checked":""} ${dis}><span></span></label><span class="at-t"><b>${p(d.title)}</b><small>${p(d.desc)}</small></span></div>
+   ${r.on?`${d.num?`<label class="at-num">${p(d.num.label)} <input type="number" inputmode="numeric" min="${d.num.min}" max="${d.num.max}" value="${r.days}" data-at-num="${d.k}" ${dis}> ${p(d.num.unit)}</label>`:""}
+   <div class="at-to"><span class="at-lab">Who gets this</span><div class="at-chips">${chips}${add}</div><small class="at-reach">${w.length?"Reaches right now: "+p(w.join(", ")):"Nobody gets this right now — pick someone."}</small></div>`:""}</div>`}).join("");
+  return`<section class="scard attn-set"><h2>${f("flag")}Needs attention alerts</h2><p class="s-p">${ed?"Pick who is told about each thing. Nobody gets an alert unless you choose them here. Admins are the starting choice.":"Only an admin can change who gets these alerts."} A person only ever sees an alert for things their access already lets them see.</p>${rows}</section>`}
+};window.__attn=Attn;
+{const e=ce.home;ce.home=function(){let t=e.apply(this,arguments);try{t=t.replace(/<div class="inv-alert"[\s\S]*?<\/div>/,"");if(!ra.edit){const a=Attn.strip();a&&(t=t.includes('<div class="dgrid"')?t.replace('<div class="dgrid"',a+'<div class="dgrid"'):t.replace(/(<div class="content-inner[^>]*>)/,"$1"+a))}}catch(a){console.error(a)}return t}}
+{const e=ce.teamset;ce.teamset=function(){const t=e.apply(this,arguments);try{if(!Re.loaded||!Perm.catLoaded)return t;return t.replace('<section class="scard"><h2>'+f("all")+"What each role can do by default",Attn.card()+'<section class="scard"><h2>'+f("all")+"What each role can do by default")}catch(a){console.error(a);return t}}}
+{const e=Ue;Ue=function(t,a,s){
+ if(t==="attn-open"){Attn.ui.open=Attn.ui.open===a.dataset.k?null:a.dataset.k;I();return!0}
+ if(t==="at-role"){const k=a.dataset.k,v=a.dataset.v,r=Attn.rule(k),roles=r.to.roles.includes(v)?r.to.roles.filter(z=>z!==v):[...r.to.roles,v];Attn.save(k,{to:{roles}});return!0}
+ if(t==="at-rm"){const k=a.dataset.k,ty=a.dataset.t,r=Attn.rule(k);Attn.save(k,{to:{[ty]:r.to[ty].filter(z=>z!==a.dataset.id)}});return!0}
+ return e(t,a,s)}}
+document.addEventListener("change",e=>{const t=e.target;if(!t.matches)return;
+ if(t.matches("[data-at-on]"))Attn.save(t.dataset.atOn,{on:t.checked});
+ else if(t.matches("[data-at-num]")){const d=Attn.def(t.dataset.atNum),n=Math.round(+t.value);Attn.save(t.dataset.atNum,{days:n>=d.num.min&&n<=d.num.max?n:Attn.rule(t.dataset.atNum).days})}
+ else if(t.matches("[data-at-add]")&&t.value){const k=t.dataset.atAdd,r=Attn.rule(k),ty=t.value[0]==="p"?"people":"groups",id=t.value.slice(2);r.to[ty].includes(id)||Attn.save(k,{to:{[ty]:[...r.to[ty],id]}});t.value=""}});
+
 if("serviceWorker"in navigator)navigator.serviceWorker.addEventListener("message",e=>{e.data&&e.data.go==="requests"&&F.team()&&Ae("requests")});
 try{const u=new URL(location.href);if(u.searchParams.get("go")==="requests"){u.searchParams.delete("go");history.replaceState(null,"",u.pathname+u.search+u.hash);let n=0;const iv=setInterval(()=>{if(F.team()&&E.ready){clearInterval(iv);Ae("requests")}else if(++n>60)clearInterval(iv)},500)}}catch{}
 const HbFan={el:null,
