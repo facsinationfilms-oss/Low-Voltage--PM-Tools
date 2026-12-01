@@ -523,6 +523,36 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .lens-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
 .lens-tab.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .lens-sub { font-weight: 700; margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--line, rgba(128,128,128,.25)); }
+.lens-wheel { display: flex; justify-content: center; margin: 2px 0 8px; }
+.lens-wheel svg { max-width: 100%; overflow: visible; filter: drop-shadow(0 2px 6px rgba(0,0,0,.25)); }
+.lw-w { fill-opacity: .72; stroke: rgba(255,255,255,.85); stroke-width: 1; cursor: pointer; transition: fill-opacity .15s, stroke-width .15s, filter .15s; outline: none; }
+.lw-w:hover { fill-opacity: .9; }
+.lw-w.on { fill-opacity: .95; stroke: #fff; stroke-width: 2.2; filter: drop-shadow(0 0 4px rgba(255,255,255,.55)); }
+.lw-w:focus-visible { stroke: var(--accent); stroke-width: 2.4; }
+.lw-hub { fill: #0f172a; stroke: #fff; stroke-width: 1.6; pointer-events: none; }
+.lw-n { font: 800 9px Arial, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.55); stroke-width: 2.2px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.lt-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.75); }
+.lens-tab.on .lt-dot { box-shadow: 0 0 0 1.5px #fff; }
+.lens-col { margin: 4px 0 10px; }
+.lc-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
+.lc-head b { flex: 1; }
+.lc-head small { color: var(--muted, #94a3b8); font-family: var(--f-mono, monospace); font-size: 11.5px; }
+.lc-dot { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.8), 0 1px 5px rgba(0,0,0,.35); transition: background .2s; flex: none; }
+.lc-sw { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.lc-s { position: relative; aspect-ratio: 1; min-height: 34px; border-radius: 50%; border: 2px solid transparent; background: var(--c, #888); padding: 0; cursor: pointer; display: grid; place-items: center; color: #fff; transition: transform .12s, box-shadow .15s; }
+.lc-s:hover { transform: scale(1.1); }
+.lc-s.on { box-shadow: 0 0 0 2px var(--surface, #111), 0 0 0 4px #fff; transform: scale(1.06); }
+.lc-s svg { width: 16px; height: 16px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.lc-custom { background: conic-gradient(#ef4444, #f59e0b, #84cc16, #06b6d4, #6366f1, #ec4899, #ef4444); overflow: hidden; }
+.lc-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.lc-def { background: color-mix(in srgb, var(--c) 55%, #475569); }
+.lc-sub { font-weight: 600; margin: 12px 0 6px; font-size: 13px; }
+.lc-schemes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lc-sch { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; border: 1px solid var(--line, rgba(128,128,128,.3)); background: var(--surface-2, transparent); color: inherit; cursor: pointer; min-height: 44px; transition: transform .12s, border-color .15s; }
+.lc-sch:hover { transform: translateY(-1px); border-color: var(--accent); }
+.lc-sch i { display: block; height: 12px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.lc-sch span { font-size: 12px; font-weight: 600; text-align: center; }
+.lc-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .cab-links .lk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
 .lk-chip { display: inline-flex; align-items: center; border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel-2, rgba(128,128,128,.1)); overflow: hidden; }
 .lk-chip button { border: 0; background: transparent; color: inherit; padding: 6px 8px 6px 12px; font: inherit; font-weight: 600; cursor: pointer; }
@@ -3462,6 +3492,40 @@ function makeCone(plan, type) {
 /* ---------- Multi-lens cameras ----------
    Lens 1 is the camera's normal view area (d.cone, plus an optional turn d.cone.off).
    Extra lenses live in d.cone.more = [{off, angle, len}], each turned `off` degrees from the camera's direction. */
+/* ---------- Lens colours ----------
+   Each lens can have its own colour (d.cone.color for lens 1, d.cone.more[j].color for the others).
+   No colour = the camera's normal colour. */
+const LENS_PAL = ['#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#64748b'];
+const LENS_SCHEMES = [['rainbow', 'Rainbow'], ['sunset', 'Sunset'], ['ocean', 'Ocean'], ['neon', 'Neon'], ['forest', 'Forest'], ['shades', 'Shades']];
+function lensCol(v) { return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : null; }
+function hslHex(h, s, l) {
+  h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const x = v => Math.round(255 * v).toString(16).padStart(2, '0');
+  return '#' + x(f(0)) + x(f(8)) + x(f(4));
+}
+function lerpHex(a, b, t) {
+  const ch = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return '#' + [0, 1, 2].map(i => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, '0')).join('');
+}
+function gradAt(stops, t) { const q = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(q)); return lerpHex(stops[i], stops[i + 1], q - i); }
+/* n colours for n lenses */
+function lensScheme(name, n, base) {
+  n = Math.max(1, n | 0); base = lensCol(base) || '#3b82f6';
+  const out = [], h0 = Math.random() * 360, neon = ['#22d3ee', '#e879f9', '#a3e635', '#fb7185', '#facc15', '#60a5fa', '#34d399', '#f472b6'];
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0.5 : i / (n - 1);
+    out.push(
+      name === 'rainbow' ? hslHex(350 + i * 360 / n, 85, 55) :
+      name === 'sunset' ? gradAt(['#f43f5e', '#f97316', '#facc15'], t) :
+      name === 'ocean' ? gradAt(['#22d3ee', '#3b82f6', '#7c3aed'], t) :
+      name === 'neon' ? neon[i % neon.length] :
+      name === 'forest' ? gradAt(['#a3e635', '#22c55e', '#0f766e'], t) :
+      name === 'shades' ? (t < 0.5 ? lerpHex(base, '#ffffff', (0.5 - t) * 0.9) : lerpHex(base, '#000000', (t - 0.5) * 0.7)) :
+      hslHex(h0 + i * 137.508, 72 + (i * 7) % 18, 52 + (i * 5) % 10));
+  }
+  return out;
+}
 function lensTarget(d, i) { return i > 0 && d.cone && d.cone.more && d.cone.more[i - 1] ? d.cone.more[i - 1] : d.cone; }
 function setLensCount(d, n) {
   if (!d.cone) return;
@@ -3472,6 +3536,7 @@ function setLensCount(d, n) {
   for (let i = 0; i < n; i++) {
     const keep = old[i];
     const o = { off: Math.round(i * step) % 360, angle: ang, len: keep ? keep.len : len0 };
+    if (keep && keep.color) o.color = keep.color;
     if (i === 0) { c.off = n === 1 ? 0 : 0; c.angle = ang; } else c.more.push(o);
   }
   if (d.fields) d.fields.fovAngle = c.angle;
@@ -3480,8 +3545,8 @@ function lensList(d) {
   const c = d && d.cone; if (!c) return [];
   if (d.type === 'cam-multi' && c.more === undefined) { if (c.angle === 180) setLensCount(d, 4); else c.more = []; }
   const base = d.rot || 0;
-  const out = [{ i: 0, rot: base + (c.off || 0), angle: c.angle, len: c.len }];
-  (c.more || []).forEach((m, j) => out.push({ i: j + 1, rot: base + (m.off || 0), angle: m.angle, len: m.len }));
+  const out = [{ i: 0, rot: base + (c.off || 0), angle: c.angle, len: c.len, color: lensCol(c.color) }];
+  (c.more || []).forEach((m, j) => out.push({ i: j + 1, rot: base + (m.off || 0), angle: m.angle, len: m.len, color: lensCol(m.color) }));
   return out;
 }
 function lensDev(d, l) { return l.i === 0 && !(d.cone.off) ? d : { ...d, rot: l.rot, cone: { ...d.cone, angle: l.angle, len: l.len } }; }
@@ -5648,6 +5713,10 @@ const Editor = {
       <div class="lp-slider"><span>Opacity (all)</span><input type="range" min="0" max="1" step="0.01" value="${coverOpacity(plan, null)}" data-d="cover"><em>${pct(coverOpacity(plan, null))}</em></div>
       <label class="lp-row"><input type="checkbox" class="chk" data-pb="barrier" ${plan.barrier !== false ? 'checked' : ''}><span>Walls &amp; barriers block coverage</span></label>
       <div class="dp-note">Sets every coverage area on this plan${coneN ? ` (${coneN})` : ''}. Lower = more see-through. Each device can still be changed in its panel.</div>
+      ${Layout.is(plan) ? `<div class="menu-sep"></div>
+      <div class="menu-head">Map edge</div>
+      <label class="lp-row"><input type="checkbox" class="chk" data-lg="autoGrow" ${plan.layout.autoGrow !== false ? 'checked' : ''}><span>Grow the map near the edge</span></label>
+      <div class="dp-note">On: the map makes room by itself when you draw or move something close to the edge. Off: the map stays exactly this size, so things can sit right at the edge.</div>` : ''}
       ${Layout.is(plan) ? '' : (() => {
         const g = plan.grid || Grid.def(plan), cu = plan.grid ? Grid.cellUnits(plan) : (plan.scale ? g.size / plan.scale.pxPerFt / Grid.unitFt() : null), un = Grid.unitName();
         const fx = v => v == null ? '' : String(+v.toFixed(2));
@@ -5709,6 +5778,12 @@ const Editor = {
         });
         gsync();
       };
+    });
+    $$('[data-lg]', el).forEach(c => c.onchange = () => {
+      if (c.checked) delete plan.layout.autoGrow; else plan.layout.autoGrow = false;
+      if (c.checked) LayoutUI.afterChange();
+      toast(c.checked ? 'The map will grow when things get close to the edge' : 'Map size locked: it will not grow');
+      this.commit();
     });
     $$('[data-pb]', el).forEach(c => c.onchange = () => { plan[c.dataset.pb] = c.checked ? undefined : false; if (c.checked) delete plan[c.dataset.pb]; redraw(); this.commit(); });
     $$('[data-a]', el).forEach(b => b.onclick = () => {
@@ -6716,10 +6791,11 @@ const MapView = {
   /* One device's coverage area (shared by the map and exports) */
   coneSvg(plan, d, prefix = 'cg-') {
     const u = planUnit(plan);
-    const c = Reg.color(Reg.type(d.type));
+    const c0 = Reg.color(Reg.type(d.type));
     const o = clamp(coverOpacity(plan, d), 0, 1);
     let out = '';
     for (const l of lensList(d)) {
+      const c = l.color || c0;
       const gid = prefix + d.id + (l.i ? '-' + l.i : '');
       out += `<radialGradient id="${gid}" gradientUnits="userSpaceOnUse" cx="${d.x}" cy="${d.y}" r="${l.len}">
         <stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="${round1(o * 0.17 * 100) / 100}"/></radialGradient>
@@ -7008,8 +7084,8 @@ const MapView = {
           for (const l of lens) {
             const r = l.rot * Math.PI / 180, h = l.angle * Math.PI / 360, L2 = l.len;
             const tip = [it.x + L2 * Math.cos(r), it.y + L2 * Math.sin(r)];
-            html += `<line x1="${it.x}" y1="${it.y}" x2="${tip[0]}" y2="${tip[1]}" class="sel-guide" stroke-width="${sw}" stroke-dasharray="${4 / k} ${4 / k}"/>`;
-            html += `<circle data-h="cone-dir:${l.i}" cx="${tip[0]}" cy="${tip[1]}" r="${hr * (multi && l.i !== act ? 0.95 : 1.15)}" class="handle round" stroke-width="${sw}"><title>${multi ? 'Lens ' + (l.i + 1) + ': drag to aim it and set how far it sees' : 'Drag to aim the camera and set how far it sees'}</title></circle>`;
+            html += `<line x1="${it.x}" y1="${it.y}" x2="${tip[0]}" y2="${tip[1]}" class="sel-guide" stroke-width="${sw}" stroke-dasharray="${4 / k} ${4 / k}"${l.color ? ` style="stroke:${l.color}"` : ''}/>`;
+            html += `<circle data-h="cone-dir:${l.i}" cx="${tip[0]}" cy="${tip[1]}" r="${hr * (multi && l.i !== act ? 0.95 : 1.15)}" class="handle round" stroke-width="${sw}"${l.color ? ` style="fill:${l.color}"` : ''}><title>${multi ? 'Lens ' + (l.i + 1) + ': drag to aim it and set how far it sees' : 'Drag to aim the camera and set how far it sees'}</title></circle>`;
             if (l.angle < 359 && (!multi || l.i === act)) {
               for (const sgn of [-1, 1]) {
                 const e = [it.x + L2 * Math.cos(r + sgn * h), it.y + L2 * Math.sin(r + sgn * h)];
@@ -8947,14 +9023,14 @@ const Side = {
       const op = Math.round(coverOpacity(Editor.plan, d) * 100);
       const lensUi = multi ? `
         <div class="lens-ctl"><div class="lens-count"><span>Lenses</span><button class="btn sm" id="lens-minus" ${lensL.length <= 1 ? 'disabled' : ''} title="Remove a lens">−</button><b id="lens-n">${lensL.length}</b><button class="btn sm" id="lens-plus" ${lensL.length >= 8 ? 'disabled' : ''} title="Add a lens">+</button></div>
-        <div class="lens-tabs">${lensL.map(l => `<button class="btn sm lens-tab ${l.i === li ? 'on' : ''}" data-lens="${l.i}">Lens ${l.i + 1}</button>`).join('')}</div>
+        ${this.lensWheel(d, lensL, li)}<div class="lens-tabs">${lensL.map(l => `<button class="btn sm lens-tab ${l.i === li ? 'on' : ''}" data-lens="${l.i}"><span class="lt-dot" style="background:${l.color || Reg.color(Reg.type(d.type))}"></span>Lens ${l.i + 1}</button>`).join('')}</div>
         <p class="tiny muted" style="margin:2px 0 6px">Changing the number spaces the lenses evenly. Then adjust each one below, or by dragging its handles on the map.</p>
         <div class="slider-row"><span>Camera direction</span><input type="range" min="0" max="359" step="1" id="cone-body" value="${bodyAim}"><input class="inp sm num" type="number" id="cone-body-n" value="${bodyAim}" min="0" max="359"><em>°</em></div></div>` : '';
       cam = `
         <label class="chk-row"><input type="checkbox" class="chk" id="cone-show" ${d.cone.show !== false ? 'checked' : ''}><span>Show ${isCam ? 'view' : 'coverage'} area on the map</span></label>${lensUi}
         <div class="slider-row"><span>Opacity</span><input type="range" min="0" max="100" step="1" id="cone-op" value="${op}"><input class="inp sm num" type="number" id="cone-op-n" value="${op}" min="0" max="100"><em>%</em></div>
         <p class="tiny muted cone-op-note">${d.cone.opacity != null ? `Custom for this device · <a href="#" id="cone-op-reset">use the plan setting</a>` : 'Following the plan setting (Display menu on the left).'}</p>
-        ${multi ? `<div class="lens-sub">Lens ${li + 1} settings</div>` : ''}
+        ${multi ? `<div class="lens-sub">Lens ${li + 1} settings</div>${this.lensColorUi(d, lensL, li)}` : ''}
         <div class="slider-row"><span>View angle</span><input type="range" min="5" max="360" step="1" id="cone-angle" value="${cur.angle}"><input class="inp sm num" type="number" id="cone-angle-n" value="${cur.angle}" min="5" max="360"><em>°</em></div>
         <div class="slider-row"><span>Aim</span><input type="range" min="0" max="359" step="1" id="cone-aim" value="${aim}"><input class="inp sm num" type="number" id="cone-aim-n" value="${aim}" min="0" max="359"><em>°</em></div>
         <div class="slider-row"><span>Distance</span><input type="range" min="${iconSize(Editor.plan)}" max="${Math.max(Editor.plan.bg.w, Editor.plan.bg.h)}" step="1" id="cone-len" value="${cur.len}">
@@ -9166,6 +9242,21 @@ const Side = {
         $('#lens-minus').onclick = () => recount(lensList(d).length - 1);
         $('#lens-plus').onclick = () => recount(lensList(d).length + 1);
         this.el.querySelectorAll('.lens-tab').forEach(b => b.onclick = () => { this.lens = +b.dataset.lens; MapView.renderSel(); this.renderDevice(true); });
+        const pick = w => { this.lens = +w.dataset.lens; MapView.renderSel(); this.renderDevice(true); };
+        this.el.querySelectorAll('.lw-w').forEach(w => { w.onclick = () => pick(w); w.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(w); } }; });
+        const baseCol = Reg.color(Reg.type(d.type));
+        const setCol = (i, c) => { const t = lensTarget(d, i); if (c) t.color = c; else delete t.color; };
+        const paint = () => { MapView.renderCones(); MapView.renderSel(); };
+        const saved = () => { paint(); touch({ commit: 'now' }); this.renderDevice(true); };
+        this.el.querySelectorAll('[data-lc]').forEach(b => b.onclick = () => { setCol(li, lensCol(b.dataset.lc)); saved(); });
+        const cust = $('#lc-custom');
+        if (cust) {
+          cust.oninput = () => { setCol(li, lensCol(cust.value)); paint(); touch(); const dot = $('#lc-dot'), hx = $('#lc-hex'); if (dot) dot.style.background = cust.value; if (hx) hx.textContent = cust.value; };
+          cust.onchange = () => { setCol(li, lensCol(cust.value)); saved(); };
+        }
+        this.el.querySelectorAll('[data-lscheme]').forEach(b => b.onclick = () => { const cs = lensScheme(b.dataset.lscheme, lensList(d).length, baseCol); cs.forEach((c, i) => setCol(i, c)); saved(); });
+        const all = $('#lc-all'); if (all) all.onclick = () => { const c = lensList(d)[li].color || baseCol; lensList(d).forEach(l => setCol(l.i, c)); saved(); };
+        const sur = $('#lc-surprise'); if (sur) sur.onclick = () => { lensScheme('surprise', lensList(d).length, baseCol).forEach((c, i) => setCol(i, c)); saved(); };
       }
       aim.oninput = () => setAim(aim.value); aimN.onchange = () => setAim(aimN.value);
       const setLen = px => {
@@ -9280,6 +9371,43 @@ const Side = {
     set('lbl-x', Math.round(off[0] / u)); set('lbl-y', Math.round(off[1] / u)); set('lbl-r', Math.round(rot));
     const sz = $('#ls-sz', this.el); if (sz) { sz.value = Math.round((it.lblScale || 1) * 100); const sv = $('#ls-sz-v', this.el); if (sv) sv.textContent = sz.value + '%'; }
     const r = $('#lbl-reset', this.el); if (r) r.hidden = _ilIndiv ? !!(((Editor.plan.stacks || {})[_ilStkId] || {})['indOff_' + it.id] || ((Editor.plan.stacks || {})[_ilStkId] || {})['indRot_' + it.id]) : !(it.lblOff || (isDev ? it.lblRot : it.lblRot != null));
+  },
+
+  /* round picture of the camera: each lens is a wedge in its own colour, pointing the way it does on the map; tap one to pick it */
+  lensWheel(d, lensL, li) {
+    const R = 52, C = 60, base = Reg.color(Reg.type(d.type)), maxLen = Math.max(1, ...lensL.map(l => l.len));
+    const wedge = l => {
+      const r = Math.max(0.4, l.len / maxLen) * R;
+      if (l.angle >= 359) return `M${C - r} ${C}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+      const a0 = (l.rot - l.angle / 2) * Math.PI / 180, a1 = (l.rot + l.angle / 2) * Math.PI / 180;
+      const f = n => Math.round(n * 100) / 100;
+      return `M${C} ${C}L${f(C + r * Math.cos(a0))} ${f(C + r * Math.sin(a0))}A${f(r)} ${f(r)} 0 ${l.angle > 180 ? 1 : 0} 1 ${f(C + r * Math.cos(a1))} ${f(C + r * Math.sin(a1))}Z`;
+    };
+    const order = [...lensL.filter(l => l.i !== li), ...lensL.filter(l => l.i === li)];
+    const paths = order.map(l => `<path class="lw-w ${l.i === li ? 'on' : ''}" data-lens="${l.i}" d="${wedge(l)}" fill="${l.color || base}" tabindex="0" role="button" aria-label="Lens ${l.i + 1}${l.i === li ? ' (selected)' : ''}"><title>Lens ${l.i + 1}</title></path>`).join('');
+    const nums = lensL.map(l => { const r = Math.max(0.4, l.len / maxLen) * R * 0.62, a = l.rot * Math.PI / 180; return `<text class="lw-n" x="${(C + r * Math.cos(a)).toFixed(1)}" y="${(C + r * Math.sin(a)).toFixed(1)}">${l.i + 1}</text>`; }).join('');
+    let x0 = C, y0 = C, x1 = C, y1 = C;
+    const grow = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+    for (const l of lensL) {
+      const r = Math.max(0.4, l.len / maxLen) * R, full = l.angle >= 359;
+      for (const a of full ? [0, 90, 180, 270] : [l.rot - l.angle / 2, l.rot + l.angle / 2]) grow(C + r * Math.cos(a * Math.PI / 180), C + r * Math.sin(a * Math.PI / 180));
+      if (!full) for (const k of [0, 90, 180, 270]) { const rel = ((k - (l.rot - l.angle / 2)) % 360 + 360) % 360; if (rel <= l.angle) grow(C + r * Math.cos(k * Math.PI / 180), C + r * Math.sin(k * Math.PI / 180)); }
+    }
+    const pad = 7, vw = Math.max(40, x1 - x0 + pad * 2), vh = Math.max(40, y1 - y0 + pad * 2);
+    return `<div class="lens-wheel"><svg viewBox="${(x0 - pad).toFixed(1)} ${(y0 - pad).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" style="width:${Math.round(Math.min(210, vw * 1.7))}px;height:${Math.round(Math.min(150, vh * 1.7))}px" role="group" aria-label="Lens colours">${paths}<circle class="lw-hub" cx="${C}" cy="${C}" r="5"/>${nums}</svg></div>`;
+  },
+  /* colour choices for the selected lens, plus one-tap schemes for all lenses */
+  lensColorUi(d, lensL, li) {
+    const base = Reg.color(Reg.type(d.type)), cur = lensL[li], col = cur.color || base, n = lensL.length;
+    const sw = LENS_PAL.map(c => `<button type="button" class="lc-s ${cur.color === c ? 'on' : ''}" data-lc="${c}" style="--c:${c}" title="${c}" aria-label="Colour ${c}"></button>`).join('');
+    const sch = LENS_SCHEMES.map(([k, nm]) => { const cs = lensScheme(k, n, base), seg = cs.map((c, i) => `${c} ${i * 100 / n}% ${(i + 1) * 100 / n}%`).join(','); return `<button type="button" class="lc-sch" data-lscheme="${k}" title="Colour all ${n} lenses: ${nm}"><i style="background:linear-gradient(90deg,${seg})"></i><span>${nm}</span></button>`; }).join('');
+    return `<div class="lens-col">
+      <div class="lc-head"><span class="lc-dot" id="lc-dot" style="background:${col}"></span><b>Lens ${li + 1} colour</b><small id="lc-hex">${cur.color ? cur.color : 'camera colour'}</small></div>
+      <div class="lc-sw">${sw}<label class="lc-s lc-custom ${cur.color && !LENS_PAL.includes(cur.color) ? 'on' : ''}" title="Pick any colour" aria-label="Pick any colour"><input type="color" id="lc-custom" value="${col}"></label><button type="button" class="lc-s lc-def ${cur.color ? '' : 'on'}" data-lc="" title="Use the camera's own colour" aria-label="Camera colour" style="--c:${base}">${ic('Refresh')}</button></div>
+      <div class="lc-sub">Colour all ${n} lenses</div>
+      <div class="lc-schemes">${sch}</div>
+      <div class="lc-btns"><button type="button" class="btn sm ghost" id="lc-all">${ic('Copy')}<span>Use this colour on all</span></button><button type="button" class="btn sm ghost" id="lc-surprise">${ic('Wand')}<span>Surprise me</span></button></div>
+    </div>`;
   },
 
   liveCone(d) {
@@ -12083,8 +12211,8 @@ const Viewer = {
           typeKeys.set(t.id, 't' + typeKeys.size);
         }
         const k = typeKeys.get(t.id);
-        const cone = d.cone && d.cone.show !== false ? { len: round1(d.cone.len), angle: round1(d.cone.angle), o: round1(clamp(coverOpacity(pl, d), 0, 1) * 100) / 100 } : null;
-        devs.push({ id: 'd' + i, x: round1(d.x), y: round1(d.y), s: round1(devSize(pl, d)), l: String(d.label || '').slice(0, 40), t: k, r: round1((d.rot || 0) + ((d.cone && d.cone.off) || 0)), c: cone, cs: cone ? lensList(d).slice(1).map(l => ({ len: round1(l.len), angle: round1(l.angle), r: round1(l.rot) })) : [], lo: d.lblOff ? [round1(d.lblOff[0]), round1(d.lblOff[1])] : null, lr: round1(d.lblRot || 0), ph: photoRefs(d.photos) });
+        const cone = d.cone && d.cone.show !== false ? { len: round1(d.cone.len), angle: round1(d.cone.angle), o: round1(clamp(coverOpacity(pl, d), 0, 1) * 100) / 100, ...(lensCol(d.cone.color) ? { k: lensCol(d.cone.color) } : {}) } : null;
+        devs.push({ id: 'd' + i, x: round1(d.x), y: round1(d.y), s: round1(devSize(pl, d)), l: String(d.label || '').slice(0, 40), t: k, r: round1((d.rot || 0) + ((d.cone && d.cone.off) || 0)), c: cone, cs: cone ? lensList(d).slice(1).map(l => ({ len: round1(l.len), angle: round1(l.angle), r: round1(l.rot), ...(l.color ? { k: l.color } : {}) })) : [], lo: d.lblOff ? [round1(d.lblOff[0]), round1(d.lblOff[1])] : null, lr: round1(d.lblRot || 0), ph: photoRefs(d.photos) });
       });
       const runs = !opts.runs ? [] : pl.markups.filter(m => m.kind === 'cable' && m.points.length >= 2).slice(0, 300).map((m, i) => ({ id: 'r' + i, pts: m.points.slice(0, 200).map(q => [round1(q[0]), round1(q[1])]), c: /^#[0-9a-fA-F]{3,8}$/.test(m.color || '') ? m.color : '#0891b2', w: round1((m.width || 3.5 * u)), dash: m.dash === 'dash' || m.dash === 'dot' ? m.dash : '', l: String(m.label || '').slice(0, 80), ph: photoRefs(m.photos) }));
       plans.push({ id: pl.id.replace(/[^A-Za-z0-9]/g, '').slice(0, 24) || 'p' + plans.length, name: String(pl.name || 'Plan').slice(0, 80), w: pl.bg.w, h: pl.bg.h, ls: round1(12.5 * u * (pl.iconScale || 1) * (pl.labelScale || 1)), base: '', devices: devs, runs, _src: pl });
@@ -14023,7 +14151,7 @@ const LayoutUI = {
   /* After any change: grow the sheet if needed (keeps the view steady) */
   afterChange() {
     const plan = this.plan();
-    if (!Layout.is(plan)) return;
+    if (!Layout.is(plan) || plan.layout.autoGrow === false) return;   // 'Grow the map near the edge' switched off
     const w0 = plan.bg.w, h0 = plan.bg.h;
     const [dx, dy] = Layout.fitSheet(plan);
     if (dx || dy) {
