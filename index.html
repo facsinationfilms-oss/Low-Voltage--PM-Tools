@@ -6309,5 +6309,541 @@ window.__qsel={open:open,close:close};
     e.preventDefault();e.stopImmediatePropagation();commit(el);
   },true);
 })();
-</script></body>
+</script><style id="cpk-css">
+/* ---------- Color picker ---------- */
+html.cpk-lock{overflow:hidden}
+.cpk{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;font-family:var(--f-body,system-ui,-apple-system,"Segoe UI",sans-serif);-webkit-tap-highlight-color:transparent}
+.cpk *{box-sizing:border-box}
+.cpk-scrim{position:absolute;inset:0;background:var(--scrim,rgba(10,14,24,.5));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;transition:opacity .22s ease}
+.cpk.in .cpk-scrim{opacity:var(--cpk-fade,1)}
+.cpk-sheet{position:relative;width:min(420px,calc(100vw - 24px));max-height:min(760px,calc(100dvh - 24px));display:flex;flex-direction:column;background:var(--raised,var(--surface,#fff));color:var(--ink,#111827);border:1px solid var(--line,#e5e7eb);border-radius:22px;box-shadow:0 30px 80px -12px rgba(8,12,24,.5),0 2px 0 rgba(255,255,255,.04) inset;outline:none;opacity:0;transform:translateY(14px) scale(.96);transition:transform .32s cubic-bezier(.2,.9,.25,1.08),opacity .2s ease;overflow:hidden}
+.cpk.in .cpk-sheet{opacity:1;transform:none}
+.cpk.out .cpk-sheet{opacity:0;transform:translateY(10px) scale(.97);transition:transform .2s ease,opacity .18s ease}
+.cpk.out .cpk-scrim{opacity:0}
+.cpk-grab{flex:none;touch-action:none;padding:6px 14px 0 18px}
+.cpk-handle{display:none;width:40px;height:5px;border-radius:3px;background:var(--line-2,#cbd0d8);margin:4px auto 2px}
+.cpk-head{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.cpk-head b{font:700 17px/1.2 var(--f-display,inherit);letter-spacing:-.01em}
+.cpk-x{width:44px;height:44px;margin-right:-8px;display:grid;place-items:center;border:0;border-radius:12px;background:transparent;color:var(--muted,#667085);cursor:pointer;transition:background .15s,color .15s,transform .1s}
+.cpk-x:hover{background:var(--hover,rgba(0,0,0,.06));color:var(--ink,#111)}
+.cpk-x:active{transform:scale(.92)}
+.cpk-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 18px 14px;scrollbar-width:thin}
+
+/* live preview */
+.cpk-prev{margin-bottom:14px}
+.cpk-big{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;min-height:96px;padding:14px 14px 13px;border-radius:18px;background:var(--cpk-c);color:var(--cpk-on);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 10px 26px -12px var(--cpk-c);transition:background-color .08s linear,color .12s}
+.cpk-big::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,0) 45%);pointer-events:none}
+.cpk-bigtxt{display:flex;flex-direction:column;gap:2px;min-width:0;position:relative;z-index:1}
+.cpk-name{font:750 24px/1.1 var(--f-display,inherit);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpk-hexl{font:600 13px/1.2 var(--f-mono,ui-monospace,monospace);opacity:.82;letter-spacing:.04em}
+.cpk-was{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 11px 0 6px;border:0;border-radius:999px;background:rgba(255,255,255,.88);color:#111827;font:600 12px/1 inherit;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .12s,box-shadow .15s}
+.cpk-was:hover{box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.cpk-was:active{transform:scale(.95)}
+.cpk-was i{width:24px;height:24px;border-radius:50%;background:var(--cpk-was);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.cpk-sample{display:flex;align-items:center;gap:10px;margin-top:10px}
+.cpk-chip{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--cpk-c) 16%,var(--raised,#fff));border-left:4px solid var(--cpk-c);font-size:13px;font-weight:600;transition:background-color .08s linear,border-color .08s linear}
+.cpk-chip i{display:none}
+.cpk-chip small{font-weight:500;color:var(--muted,#667085);margin-left:4px}
+.cpk-pill{flex:none;padding:7px 14px;border-radius:999px;background:var(--cpk-c);color:var(--cpk-on);font-size:12.5px;font-weight:650;transition:background-color .08s linear,color .12s}
+.cpk-read{margin-top:8px;font-size:12.5px;color:var(--muted,#667085);display:flex;align-items:center;gap:6px}
+.cpk-read::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.cpk-read.good{color:var(--ok-ink,#18794e)}.cpk-read.ok{color:#a05a00}.cpk-read.low{color:var(--danger,#d92d20)}
+
+/* saturation / brightness pad + hue strip */
+.cpk-pad{position:relative;height:clamp(150px,26dvh,208px);border-radius:16px;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;background:linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,var(--cpk-hue));box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);outline:none}
+.cpk-pad:focus-visible,.cpk-hue:focus-visible{box-shadow:0 0 0 3px var(--accent-line,rgba(62,99,221,.45))}
+.cpk-pt,.cpk-ht{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;background:var(--cpk-c);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 4px 12px rgba(0,0,0,.35);pointer-events:none;transition:transform .15s cubic-bezier(.2,.9,.3,1.3)}
+.cpk-pt{left:var(--cpk-x);top:var(--cpk-y)}
+.cpk-pad.drag .cpk-pt,.cpk-hue.drag .cpk-ht{transform:scale(1.28)}
+.cpk-hue{position:relative;height:30px;margin:14px 0 4px;border-radius:15px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;background:linear-gradient(to right,#f00 0,#ff0 16.66%,#0f0 33.33%,#0ff 50%,#00f 66.66%,#f0f 83.33%,#f00 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.cpk-ht{left:var(--cpk-hx);top:50%;background:var(--cpk-hue)}
+
+/* hex + tools */
+.cpk-row{display:flex;gap:8px;align-items:center;margin:12px 0 6px}
+.cpk-hexin{flex:1;min-width:0;display:flex;align-items:center;height:46px;padding:0 12px;border:1.5px solid var(--line-2,#d0d5dd);border-radius:12px;background:var(--surface-2,#f7f8fa);transition:border-color .15s,box-shadow .15s}
+.cpk-hexin:focus-within{border-color:var(--accent,#3e63dd);box-shadow:0 0 0 3px var(--accent-soft,rgba(62,99,221,.18))}
+.cpk-hexin span{color:var(--faint,#98a2b3);font:600 16px var(--f-mono,monospace);margin-right:4px}
+.cpk-hexin input{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:600 16px var(--f-mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase;outline:none;padding:0;height:100%}
+.cpk .cpk-hexin input{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;width:auto}
+.cpk-hexin input.bad{color:var(--danger,#d92d20)}
+.cpk-tool{height:46px;min-width:46px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1.5px solid var(--line-2,#d0d5dd);border-radius:12px;background:var(--surface-2,#f7f8fa);color:var(--ink-2,#344054);font:600 13px/1 inherit;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.cpk-tool:hover{background:var(--hover,#eef0f4);border-color:var(--accent-line,#9db0f0)}
+.cpk-tool:active{transform:scale(.95)}
+.cpk-dice svg{transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
+.cpk-dice.spin svg{animation:cpkspin .55s cubic-bezier(.3,1.3,.5,1)}
+@keyframes cpkspin{from{transform:rotate(-200deg) scale(.6)}to{transform:none}}
+
+/* chip rows */
+.cpk-sec{margin-top:14px}
+.cpk-sec[hidden]{display:none}
+.cpk-sec h4{margin:0 0 8px;font:650 11.5px/1 inherit;letter-spacing:.07em;text-transform:uppercase;color:var(--muted,#667085)}
+.cpk-chips{display:flex;flex-wrap:wrap;gap:8px}
+.cpk-c{position:relative;width:38px;height:38px;border-radius:50%;border:0;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.16);transition:transform .15s cubic-bezier(.2,.9,.3,1.4),box-shadow .15s}
+.cpk-c::before{content:"";position:absolute;inset:-7px}
+.cpk-c:hover{transform:scale(1.12)}
+.cpk-c:active{transform:scale(.92)}
+.cpk-c.on{box-shadow:inset 0 0 0 1px rgba(0,0,0,.16),0 0 0 2px var(--raised,#fff),0 0 0 4px var(--ink,#111)}
+.cpk-c.pop{animation:cpkpop .3s cubic-bezier(.2,.9,.3,1.5)}
+@keyframes cpkpop{0%{transform:scale(.8)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+.cpk-c:focus-visible{outline:2px solid var(--accent,#3e63dd);outline-offset:3px}
+
+/* footer */
+.cpk-foot{flex:none;display:flex;gap:10px;padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line,#e5e7eb);background:var(--raised,var(--surface,#fff))}
+.cpk-cancel,.cpk-ok{height:50px;border-radius:14px;font:650 15px/1 inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .1s,box-shadow .2s,background-color .08s linear,filter .15s}
+.cpk-cancel{flex:0 0 auto;padding:0 20px;border:1.5px solid var(--line-2,#d0d5dd);background:transparent;color:var(--ink-2,#344054)}
+.cpk-cancel:hover{background:var(--hover,#eef0f4)}
+.cpk-ok{flex:1;border:0;background:var(--cpk-c);color:var(--cpk-on);box-shadow:0 8px 20px -8px var(--cpk-c),inset 0 0 0 1px rgba(0,0,0,.1)}
+.cpk-ok:hover{filter:brightness(1.05)}
+.cpk-cancel:active,.cpk-ok:active{transform:scale(.97)}
+.cpk-x:focus-visible,.cpk-tool:focus-visible,.cpk-cancel:focus-visible,.cpk-ok:focus-visible,.cpk-was:focus-visible{outline:2px solid var(--accent,#3e63dd);outline-offset:2px}
+
+/* phones: bottom sheet */
+@media (max-width:640px){
+  .cpk{align-items:flex-end}
+  .cpk-sheet{width:100%;max-height:94dvh;border-radius:24px 24px 0 0;border-bottom:0;transform:translateY(100%);opacity:1;transition:transform .38s cubic-bezier(.2,.9,.25,1)}
+  .cpk.in .cpk-sheet{transform:none}
+  .cpk.out .cpk-sheet{transform:translateY(100%);opacity:1;transition:transform .24s ease-in}
+  .cpk-handle{display:block}
+  .cpk-pad{height:clamp(140px,24dvh,200px)}
+  .cpk-dice span{display:none}
+  .cpk-c{width:42px;height:42px}
+  .cpk-chips{gap:9px}
+}
+@media (max-width:360px){.cpk-body{padding-left:14px;padding-right:14px}.cpk-name{font-size:21px}}
+@media (prefers-reduced-motion:reduce){.cpk *,.cpk{transition:none!important;animation:none!important}}
+
+/* the old small "pick any color" swatch: hide the browser's own box, show a rainbow ring */
+label.sw.custom,label.s-sw.custom,label.swatch-custom,label.lc-custom{cursor:pointer}
+input[type=color]{cursor:pointer}
+</style>
+<script id="cpk-js">
+/* ===== QuaField color picker =====
+   Replaces the phone's / browser's plain "Select color" box everywhere.
+   It watches for any <input type="color"> being tapped, opens this picker instead,
+   and when you press "Use this color" it writes the value back into the same input and
+   fires the normal input + change events — so nothing else in the app has to change.
+   Bottom sheet on phones, centered card on computers. */
+(function () {
+  'use strict';
+  if (window.QFColor) return;
+
+  const RECENT_KEY = 'qf.color.recent';
+  const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const HEX6 = /^#[0-9a-f]{6}$/i;
+
+  /* ---------- color math ---------- */
+  function hsv2rgb(h, s, v) {
+    h = ((h % 360) + 360) % 360;
+    const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+    let r, g, b;
+    if (h < 60) [r, g, b] = [c, x, 0];
+    else if (h < 120) [r, g, b] = [x, c, 0];
+    else if (h < 180) [r, g, b] = [0, c, x];
+    else if (h < 240) [r, g, b] = [0, x, c];
+    else if (h < 300) [r, g, b] = [x, 0, c];
+    else [r, g, b] = [c, 0, x];
+    return [r + m, g + m, b + m].map(n => Math.round(n * 255));
+  }
+  function rgb2hsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    return [h, mx ? d / mx : 0, mx];
+  }
+  const rgb2hex = rgb => '#' + rgb.map(n => clamp(n, 0, 255).toString(16).padStart(2, '0')).join('');
+  const hex2rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const hsv2hex = (h, s, v) => rgb2hex(hsv2rgb(h, s, v));
+  function normHex(raw) {
+    let t = String(raw || '').trim().replace(/^#/, '').replace(/[^0-9a-f]/gi, '');
+    if (t.length === 3) t = t.split('').map(c => c + c).join('');
+    return t.length === 6 ? '#' + t.toLowerCase() : null;
+  }
+  function hsv2hsl(h, s, v) {
+    const l = v * (1 - s / 2);
+    const sl = (l === 0 || l === 1) ? 0 : (v - l) / Math.min(l, 1 - l);
+    return [h, sl, l];
+  }
+  function hsl2hsv(h, sl, l) {
+    const v = l + sl * Math.min(l, 1 - l);
+    return [h, v ? 2 * (1 - l / v) : 0, v];
+  }
+  function lum(rgb) {
+    const [r, g, b] = rgb.map(n => { n /= 255; return n <= .03928 ? n / 12.92 : Math.pow((n + .055) / 1.055, 2.4); });
+    return .2126 * r + .7152 * g + .0722 * b;
+  }
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const onColor = hex => ratio(hex2rgb(hex), [255, 255, 255]) >= ratio(hex2rgb(hex), [17, 24, 39]) ? '#ffffff' : '#111827';
+
+  /* ---------- friendly names ---------- */
+  const NAMES = [
+    ['Red', '#E5484D'], ['Brick red', '#B91C1C'], ['Coral', '#FF6B5B'], ['Orange', '#F76808'], ['Amber', '#FFB224'],
+    ['Yellow', '#F5D90A'], ['Lime', '#99D52A'], ['Green', '#30A46C'], ['Forest green', '#15803D'], ['Deep green', '#14532D'],
+    ['Teal', '#0F766E'], ['Mint', '#3DD6B0'], ['Cyan', '#05A2C2'], ['Sky blue', '#4DA3FF'], ['Blue', '#3E63DD'],
+    ['Royal blue', '#1F4FD1'], ['Navy', '#1F2A5E'], ['Indigo', '#5B5BD6'], ['Violet', '#8E4EC6'], ['Purple', '#6D28D9'],
+    ['Plum', '#6B2D5C'], ['Magenta', '#D6409F'], ['Pink', '#F76B9E'], ['Rose', '#E93D82'], ['Maroon', '#7F1D1D'],
+    ['Brown', '#8B5E3C'], ['Tan', '#C9A27A'], ['Sand', '#E6D5B8'], ['Slate', '#64748B'], ['Gray', '#8B8D98'],
+    ['Silver', '#C7CAD1'], ['Charcoal', '#333842'], ['Black', '#000000'], ['White', '#FFFFFF'], ['Lavender', '#C4B5FD'],
+    ['Peach', '#FDBA9B'], ['Sage', '#9CB59A'], ['Ocean', '#0E7490'], ['Gold', '#C99A06'], ['Olive', '#6B7A2A']
+  ].map(([n, h]) => [n, hex2rgb(h)]);
+  function nameOf(hex) {
+    const c = hex2rgb(hex); let best = '', bd = 1e9;
+    for (const [n, p] of NAMES) {
+      const d = 2 * (c[0] - p[0]) ** 2 + 4 * (c[1] - p[1]) ** 2 + 3 * (c[2] - p[2]) ** 2;
+      if (d < bd) { bd = d; best = n; }
+    }
+    return best;
+  }
+
+  /* ---------- recent colors ---------- */
+  const getRecent = () => { try { return (JSON.parse(localStorage.getItem(RECENT_KEY)) || []).filter(h => HEX6.test(h)); } catch (e) { return []; } };
+  const addRecent = hex => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([hex, ...getRecent().filter(h => h !== hex)].slice(0, 10))); } catch (e) { /* private mode */ } };
+
+  /* ---------- icons ---------- */
+  const IC = {
+    x: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4M4 20l1-4 9.5-9.5 3 3L8 19l-4 1zM15 4.5l1.8-1.8a2 2 0 012.8 0l1.7 1.7a2 2 0 010 2.8L19.5 9"/></svg>',
+    dice: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  };
+
+  /* ---------- state ---------- */
+  let ui = null;          // the open picker's DOM, or null
+  let S = { h: 215, s: .7, v: .86 };
+  let startHex = '#3e63dd';
+  let ctx = null;         // { input, onApply, prevFocus }
+  let raf = 0, rowRaf = 0, openedAt = 0;
+
+  const hex = () => hsv2hex(S.h, S.s, S.v);
+
+  /* ---------- build ---------- */
+  function section(k, title) {
+    return `<div class="cpk-sec" data-k="${k}" hidden><h4>${title}</h4><div class="cpk-chips"></div></div>`;
+  }
+  function build(title) {
+    const el = document.createElement('div');
+    el.className = 'cpk';
+    el.innerHTML = `
+      <div class="cpk-scrim"></div>
+      <div class="cpk-sheet" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">
+        <div class="cpk-grab"><i class="cpk-handle"></i>
+          <div class="cpk-head"><b>${title}</b><button type="button" class="cpk-x" aria-label="Close">${IC.x}</button></div>
+        </div>
+        <div class="cpk-body">
+          <div class="cpk-prev">
+            <div class="cpk-big">
+              <div class="cpk-bigtxt"><span class="cpk-name"></span><span class="cpk-hexl"></span></div>
+              <button type="button" class="cpk-was" aria-label="Go back to the original color"><i></i><span>Original</span></button>
+            </div>
+            <div class="cpk-sample" aria-hidden="true">
+              <div class="cpk-chip"><i></i><span>Site walk <small>9:00 AM</small></span></div>
+              <div class="cpk-pill">Pill</div>
+            </div>
+            <div class="cpk-read"></div>
+          </div>
+          <div class="cpk-pad" role="slider" tabindex="0" aria-label="Color shade. Use the arrow keys to change how bright and how rich it is"><i class="cpk-pt"></i></div>
+          <div class="cpk-hue" role="slider" tabindex="0" aria-label="Color" aria-valuemin="0" aria-valuemax="359"><i class="cpk-ht"></i></div>
+          <div class="cpk-row">
+            <label class="cpk-hexin"><span>#</span><input type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" aria-label="Color code"></label>
+            <button type="button" class="cpk-tool cpk-eye" aria-label="Pick a color from the screen" title="Pick a color from the screen" hidden>${IC.eye}</button>
+            <button type="button" class="cpk-tool cpk-dice" aria-label="Surprise me" title="Surprise me">${IC.dice}<span>Surprise me</span></button>
+          </div>
+          ${section('pal', 'Your colors')}
+          ${section('shades', 'Shades')}
+          ${section('harm', 'Goes well with')}
+          ${section('recent', 'Recently used')}
+        </div>
+        <div class="cpk-foot">
+          <button type="button" class="cpk-cancel">Cancel</button>
+          <button type="button" class="cpk-ok">${IC.ok}<span>Use this color</span></button>
+        </div>
+      </div>`;
+    return el;
+  }
+
+  /* ---------- painting ---------- */
+  function paint() {
+    if (!ui) return;
+    const h = hex(), rgb = hex2rgb(h), tc = onColor(h);
+    const r = ui.root.style;
+    r.setProperty('--cpk-c', h);
+    r.setProperty('--cpk-on', tc);
+    r.setProperty('--cpk-hue', `hsl(${S.h.toFixed(1)} 100% 50%)`);
+    r.setProperty('--cpk-x', (S.s * 100).toFixed(2) + '%');
+    r.setProperty('--cpk-y', ((1 - S.v) * 100).toFixed(2) + '%');
+    r.setProperty('--cpk-hx', (S.h / 360 * 100).toFixed(2) + '%');
+    ui.name.textContent = nameOf(h);
+    ui.hexl.textContent = h.toUpperCase();
+    if (document.activeElement !== ui.input) ui.input.value = h.slice(1).toUpperCase();
+    ui.input.classList.remove('bad');
+    ui.pad.setAttribute('aria-valuetext', `${Math.round(S.s * 100)} percent rich, ${Math.round(S.v * 100)} percent bright`);
+    ui.hue.setAttribute('aria-valuenow', Math.round(S.h) % 360);
+    // plain-language readability
+    const w = ratio(rgb, [255, 255, 255]), k = ratio(rgb, [17, 24, 39]);
+    const best = Math.max(w, k);
+    ui.read.className = 'cpk-read ' + (best >= 4.5 ? 'good' : best >= 3 ? 'ok' : 'low');
+    ui.read.textContent = best >= 4.5
+      ? (w >= k ? 'White text is easy to read on this' : 'Dark text is easy to read on this')
+      : best >= 3 ? 'Works for big or bold text' : 'A bit hard to read text on this one';
+    ui.ok.disabled = false;
+    scheduleRows();
+  }
+  function chip(hx, label) {
+    return `<button type="button" class="cpk-c${hx === hex() ? ' on' : ''}" style="--c:${hx}" data-hex="${hx}" aria-label="${label || hx.toUpperCase()}" title="${label || hx.toUpperCase()}"></button>`;
+  }
+  function scheduleRows() { if (!rowRaf) rowRaf = requestAnimationFrame(() => { rowRaf = 0; rows(); }); }
+  function rows() {
+    if (!ui) return;
+    const cur = hex();
+    // shades: same color family, dark → light
+    const [hh, sl] = hsv2hsl(S.h, S.s, S.v);
+    const shades = [.18, .28, .4, .5, .6, .72, .86].map(l => { const [a, b, c] = hsl2hsv(hh, Math.max(sl, .0001), l); return hsv2hex(a, b, c); });
+    // harmony: colors that look good next to this one
+    const mk = d => hsv2hex(S.h + d, S.s, S.v);
+    const harm = [[180, 'Opposite'], [30, 'Neighbor'], [-30, 'Neighbor'], [120, 'Triad'], [-120, 'Triad'], [150, 'Soft contrast']].map(([d, n]) => chip(mk(d), n + ' ' + mk(d).toUpperCase()));
+    fill('shades', shades.map(x => chip(x)).join(''));
+    fill('harm', harm.join(''));
+    fill('pal', ctx.palette.map(x => chip(x)).join(''));
+    fill('recent', getRecent().map(x => chip(x)).join(''));
+    void cur;
+  }
+  function fill(k, html) {
+    const sec = ui.sec[k]; if (!sec) return;
+    sec.hidden = !html;
+    if (sec.__h !== html) { sec.__h = html; sec.lastElementChild.innerHTML = html; }
+  }
+
+  /* ---------- state changes ---------- */
+  function setHsv(h, s, v) { S.h = h; S.s = s; S.v = v; paint(); }
+  function tweenTo(hx, ms) {
+    cancelAnimationFrame(raf);
+    let [h, s, v] = rgb2hsv(...hex2rgb(hx));
+    if (s < .02 || v < .02) h = S.h;
+    if (RM || !ms) { setHsv(h, s, v); return; }
+    const f = { ...S }, dh = ((h - f.h + 540) % 360) - 180, t0 = performance.now();
+    (function step(t) {
+      const k = clamp((t - t0) / ms, 0, 1), e = 1 - Math.pow(1 - k, 3);
+      setHsv((f.h + dh * e + 360) % 360, f.s + (s - f.s) * e, f.v + (v - f.v) * e);
+      if (k < 1) raf = requestAnimationFrame(step); else setHsv(h, s, v);
+    })(t0);
+  }
+  function surprise() {
+    const cur = S.h; let h;
+    do { h = Math.random() * 360; } while (Math.abs(((h - cur + 540) % 360) - 180) > 150); // never right next to the old one
+    const s = .5 + Math.random() * .38, v = .62 + Math.random() * .3;
+    tweenTo(hsv2hex(h, s, v), 480);
+    ui.dice.classList.remove('spin'); void ui.dice.offsetWidth; ui.dice.classList.add('spin');
+  }
+
+  /* ---------- dragging ---------- */
+  function drag(el, fn) {
+    el.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      e.preventDefault(); cancelAnimationFrame(raf);
+      el.setPointerCapture(e.pointerId); el.classList.add('drag'); el.focus({ preventScroll: true });
+      fn(e);
+      const mv = ev => fn(ev);
+      const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  }
+  function key(el, fn) {
+    el.addEventListener('keydown', e => {
+      const big = e.shiftKey ? 10 : 1;
+      const map = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], PageUp: [0, 10], PageDown: [0, -10], Home: [-100, 0], End: [100, 0] };
+      const m = map[e.key]; if (!m) return;
+      e.preventDefault(); cancelAnimationFrame(raf); fn(m[0] * big, m[1] * big);
+    });
+  }
+
+  /* ---------- open / close ---------- */
+  function open(opts) {
+    if (ui) close(false);
+    const o = Object.assign({ title: 'Pick a color', value: '#3e63dd', palette: [], onApply() { } }, opts || {});
+    const start = normHex(o.value) || '#3e63dd';
+    startHex = start;
+    ctx = { onApply: o.onApply, palette: (o.palette || []).filter(x => HEX6.test(x)), prevFocus: document.activeElement, input: o.input || null };
+    const root = build(o.title);
+    ui = {
+      root,
+      sheet: root.querySelector('.cpk-sheet'),
+      name: root.querySelector('.cpk-name'), hexl: root.querySelector('.cpk-hexl'),
+      read: root.querySelector('.cpk-read'),
+      pad: root.querySelector('.cpk-pad'), hue: root.querySelector('.cpk-hue'),
+      input: root.querySelector('.cpk-hexin input'),
+      eye: root.querySelector('.cpk-eye'), dice: root.querySelector('.cpk-dice'),
+      ok: root.querySelector('.cpk-ok'),
+      sec: Object.fromEntries([...root.querySelectorAll('.cpk-sec')].map(s => [s.dataset.k, s]))
+    };
+    root.style.setProperty('--cpk-was', start);
+    const [h, s, v] = rgb2hsv(...hex2rgb(start));
+    S = { h, s, v };
+    openedAt = performance.now();
+    document.body.appendChild(root);
+    document.documentElement.classList.add('cpk-lock');
+    paint();
+    requestAnimationFrame(() => root.classList.add('in'));
+    if ('EyeDropper' in window) ui.eye.hidden = false;
+    wire(root);
+    setTimeout(() => ui && ui.sheet.focus({ preventScroll: true }), 30);
+  }
+
+  function wire(root) {
+    // keep taps inside the picker from reaching menus / dialogs underneath
+    ['pointerdown', 'mousedown', 'click', 'touchstart', 'touchend', 'keyup'].forEach(t => root.addEventListener(t, e => e.stopPropagation()));
+    root.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Tab') {
+        const f = [...ui.sheet.querySelectorAll('button:not([hidden]):not(:disabled),input,[tabindex="0"]')].filter(n => n.offsetParent !== null);
+        if (!f.length) return;
+        const a = f[0], z = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === a || document.activeElement === ui.sheet)) { e.preventDefault(); z.focus(); }
+        else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+      } else if (e.key === 'Enter' && e.target === ui.input) { e.preventDefault(); apply(); }
+    });
+    // a finger lifting off the swatch can send a late "ghost" tap — it must not close the picker we just opened
+    root.querySelector('.cpk-scrim').addEventListener('click', () => { if (performance.now() - openedAt > 500) close(true); });
+    root.querySelector('.cpk-x').addEventListener('click', () => close(true));
+    root.querySelector('.cpk-cancel').addEventListener('click', () => close(true));
+    ui.ok.addEventListener('click', apply);
+    root.querySelector('.cpk-was').addEventListener('click', () => tweenTo(startHex, 260));
+    ui.dice.addEventListener('click', surprise);
+    ui.eye.addEventListener('click', async () => {
+      try { const r = await new EyeDropper().open(); if (r && r.sRGBHex) tweenTo(r.sRGBHex, 220); } catch (e) { /* cancelled */ }
+    });
+    root.addEventListener('click', e => {
+      const c = e.target.closest('.cpk-c');
+      if (c) { tweenTo(c.dataset.hex, 240); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+    });
+
+    drag(ui.pad, e => {
+      const r = ui.pad.getBoundingClientRect();
+      S.s = clamp((e.clientX - r.left) / r.width, 0, 1);
+      S.v = 1 - clamp((e.clientY - r.top) / r.height, 0, 1);
+      paint();
+    });
+    key(ui.pad, (dx, dy) => { S.s = clamp(S.s + dx / 100, 0, 1); S.v = clamp(S.v + dy / 100, 0, 1); paint(); });
+    drag(ui.hue, e => {
+      const r = ui.hue.getBoundingClientRect();
+      S.h = clamp((e.clientX - r.left) / r.width, 0, .9999) * 360;
+      paint();
+    });
+    key(ui.hue, dx => { S.h = (S.h + dx + 360) % 360; paint(); });
+
+    const typed = () => {
+      if (!ui) return;
+      const n = normHex(ui.input.value);
+      const raw = ui.input.value.replace(/[^0-9a-f]/gi, '');
+      if (n && (raw.length === 6 || raw.length === 3)) {
+        let [h, s, v] = rgb2hsv(...hex2rgb(n)); if (s < .02 || v < .02) h = S.h;
+        S.h = h; S.s = s; S.v = v; paint(); ui.input.classList.remove('bad');
+      } else ui.input.classList.toggle('bad', ui.input.value.trim().replace(/^#/, '').length > 0);
+    };
+    ui.input.addEventListener('input', typed);
+    ui.input.addEventListener('blur', () => { if (!ui) return; ui.input.value = hex().slice(1).toUpperCase(); ui.input.classList.remove('bad'); });
+    ui.input.addEventListener('focus', () => ui.input.select());
+    ui.input.addEventListener('paste', e => {
+      const t = (e.clipboardData || window.clipboardData).getData('text'); const n = normHex(t);
+      if (n) { e.preventDefault(); ui.input.value = n.slice(1).toUpperCase(); typed(); }
+    });
+
+    // swipe the sheet down to close (phones)
+    const grab = root.querySelector('.cpk-grab');
+    let y0 = null, dy = 0, t0 = 0;
+    grab.addEventListener('pointerdown', e => {
+      if (e.target.closest('button') || !matchMedia('(max-width:640px)').matches) return;
+      y0 = e.clientY; dy = 0; t0 = e.timeStamp; grab.setPointerCapture(e.pointerId); ui.sheet.style.transition = 'none';
+    });
+    grab.addEventListener('pointermove', e => {
+      if (y0 == null) return; dy = Math.max(0, e.clientY - y0); ui.sheet.style.transform = `translateY(${dy}px)`;
+      ui.root.style.setProperty('--cpk-fade', String(1 - clamp(dy / 400, 0, .8)));
+    });
+    const end = e => {
+      if (y0 == null) return;
+      const fast = dy / Math.max(1, e.timeStamp - t0) > .6;
+      y0 = null; ui.sheet.style.transition = '';
+      if (dy > 110 || (fast && dy > 40)) close(true); else { ui.sheet.style.transform = ''; ui.root.style.removeProperty('--cpk-fade'); }
+    };
+    grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end);
+  }
+
+  function apply() {
+    if (!ui) return;
+    const val = hex(), c = ctx;
+    addRecent(val);
+    close(true, true);
+    try { c.onApply(val); } catch (e) { console.error(e); }
+  }
+
+  function close(restoreFocus, applied) {
+    if (!ui) return;
+    cancelAnimationFrame(raf); cancelAnimationFrame(rowRaf); rowRaf = 0;
+    const u = ui, c = ctx; ui = null; ctx = null;
+    document.documentElement.classList.remove('cpk-lock');
+    u.root.classList.remove('in'); u.root.classList.add('out');
+    const done = () => u.root.remove();
+    if (RM) done(); else { setTimeout(done, 260); }
+    if (restoreFocus && c && c.prevFocus && c.prevFocus.isConnected && !applied) { try { c.prevFocus.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  }
+
+  /* ---------- take over every <input type="color"> ---------- */
+  function paletteFor(inp) {
+    const box = inp.closest('.swatches,.s-colors,.lc-sw,.po-sw,.cd-colors,.ls-colors') || (inp.parentElement && inp.parentElement.parentElement);
+    const out = [];
+    if (box) box.querySelectorAll('button').forEach(b => {
+      const v = b.dataset.color || b.dataset.val || b.dataset.c || b.dataset.v || (b.style && b.style.getPropertyValue('--c'));
+      const n = normHex((v || '').trim());
+      if (n && /^#/.test((v || '').trim()) && !out.includes(n)) out.push(n);
+    });
+    return out.slice(0, 24);
+  }
+  function titleFor(inp) {
+    const t = inp.getAttribute('data-cp-title');
+    if (t) return t;
+    const w = inp.closest('.fld,.sf,.sbo-row,.row');
+    const l = w && w.querySelector(':scope > span, :scope > label, label > span');
+    const x = l && l.textContent.trim();
+    return x && x.length < 28 && !/^pick any/i.test(x) ? x : 'Pick a color';
+  }
+  function forInput(inp) {
+    open({
+      input: inp,
+      title: titleFor(inp),
+      value: inp.value,
+      palette: paletteFor(inp),
+      onApply(v) {
+        inp.value = v;
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        const lab = inp.closest('label'); if (lab) lab.style.setProperty('--c', v);
+      }
+    });
+  }
+  function grabInput(e) {
+    const t = e.target; if (!t || !t.closest) return null;
+    let inp = t.closest('input[type=color]');
+    if (!inp) { const lab = t.closest('label'); if (lab) inp = lab.querySelector('input[type=color]'); }
+    return inp && !inp.disabled ? inp : null;
+  }
+  window.addEventListener('click', e => {
+    if (ui && ui.root.contains(e.target)) return;
+    const inp = grabInput(e);
+    if (!inp) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    forInput(inp);
+  }, true);
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && ui) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); close(true); }
+  }, true);
+
+  window.QFColor = { open, forInput };
+})();
+</script>
+</body>
 </html>
