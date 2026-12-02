@@ -3432,6 +3432,15 @@ html.has-speech .mic-btn{display:inline-grid}
 .qa-tasks .qt small{font-size:12.5px;color:var(--muted)}
 .qa-tasks input:checked~.qt .off,.qa-tasks input:not(:checked)~.qt .on{display:none}
 @media (prefers-reduced-motion:reduce){.qa-tasks .sw,.qa-tasks .sw::after{transition:none}}
+</style><style id="sw-dock-css">
+#detail .swatches{--sw:24px;position:relative;gap:9px;padding:12px 6px;touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+@media (pointer:coarse){#detail .swatches{--sw:28px;gap:10px}}
+#detail .swatches .sw{--k:1;width:var(--sw);height:var(--sw);border-radius:calc(var(--sw)*.28);transform:translateX(var(--tx,0px)) scale(var(--k));transition:transform .2s cubic-bezier(.3,1.35,.5,1),box-shadow .2s;will-change:transform;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#detail .swatches .sw:hover{transform:translateX(var(--tx,0px)) scale(var(--k))}
+#detail .swatches .sw[aria-pressed="true"]{--k:1.5;z-index:1;box-shadow:0 0 0 calc(2px/var(--k)) var(--surface),0 0 0 calc(4px/var(--k)) var(--c,var(--ink-2))}
+#detail .swatches .sw.none[aria-pressed="true"]{box-shadow:0 0 0 calc(2px/var(--k)) var(--surface),0 0 0 calc(4px/var(--k)) var(--ink-2)}
+#detail .swatches .sw.docked{z-index:3}
+@media (prefers-reduced-motion:reduce){#detail .swatches .sw{transition:none}}
 </style></head>
 <body>
 <header class="appbar" id="appbar">
@@ -6236,6 +6245,69 @@ window.__qsel={open:open,close:close};
  try{new MutationObserver(function(){soon(300)}).observe(document.body,{childList:!0,subtree:!0})}catch(e){}
  window.__mq={update:update,stop:stop,cur:function(){return cur}};
  soon(600)
+})();
+</script><script id="sw-dock-js">
+/* Color row "dock": the color under your finger/mouse swells, its two neighbours swell to half-way,
+   and it follows as you slide. Letting go picks the color and it settles at the half-way size. */
+(function(){
+  var SEL='#detail .swatches',BIG=2,MID=1.5,st={c:null,a:-1,touch:false,row:0,sup:0};
+  function items(c){return Array.prototype.filter.call(c.children,function(n){return n.classList&&n.classList.contains('sw')})}
+  function clear(c){if(!c)return;items(c).forEach(function(n){n.style.removeProperty('--k');n.style.removeProperty('--tx');n.classList.remove('docked')});st.a=-1}
+  function layout(c,a){
+    var it=items(c);if(!it.length)return;var sw=it[0].offsetWidth,rowTop=it[a].offsetTop,ks=[],E=0;
+    it.forEach(function(n,i){var same=Math.abs(n.offsetTop-rowTop)<4,d=Math.abs(i-a),k=1;
+      if(same){if(d===0)k=BIG;else if(d===1)k=MID}
+      ks.push(same&&d<2?k:null);if(same&&d<2)E+=(k-1)*sw});
+    var acc=0;
+    it.forEach(function(n,i){var same=Math.abs(n.offsetTop-rowTop)<4;
+      if(!same){n.style.removeProperty('--k');n.style.removeProperty('--tx');n.classList.remove('docked');return}
+      var k=ks[i],e=k?(k-1)*sw:0;
+      if(k){n.style.setProperty('--k',k)}else n.style.removeProperty('--k');
+      n.style.setProperty('--tx',(acc+e/2-E/2)+'px');acc+=e;
+      n.classList.toggle('docked',i===a)});
+    st.a=a;
+  }
+  function nearest(c,x,y,rowLock){
+    var it=items(c),r=c.getBoundingClientRect(),best=-1,bd=1e9;
+    it.forEach(function(n,i){var cx=r.left+n.offsetLeft+n.offsetWidth/2-c.clientLeft,cy=r.top+n.offsetTop+n.offsetHeight/2-c.clientTop;
+      var dy=rowLock!=null?(Math.abs(n.offsetTop-rowLock)<4?0:1e4):Math.abs(y-cy)*2,d=Math.pow(x-cx,2)+dy*dy;if(d<bd){bd=d;best=i}});
+    return best;
+  }
+  function inside(c,x,y,pad){var r=c.getBoundingClientRect();return x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad}
+  function update(c,e,lock){var i=nearest(c,e.clientX,e.clientY,lock);if(i>=0&&i!==st.a){st.c=c;layout(c,i)}}
+  function commit(el){
+    var c=el.parentNode,it=items(c);
+    it.forEach(function(n){n.classList.remove('docked');n.style.removeProperty('--tx');n.style.setProperty('--k',n===el?MID:1)});
+    setTimeout(function(){if(el.isConnected)el.click();setTimeout(function(){if(c.isConnected)clear(c)},60)},190);
+  }
+  document.addEventListener('pointerdown',function(e){
+    var el=e.target.closest&&e.target.closest(SEL+' .sw');if(!el||e.pointerType==='mouse')return;
+    var c=el.parentNode;st.c=c;st.touch=true;st.row=el.offsetTop;update(c,e,st.row);
+  },true);
+  document.addEventListener('pointermove',function(e){
+    if(st.touch&&st.c){update(st.c,e,st.row);return}
+    if(e.pointerType!=='mouse')return;
+    var c=e.target.closest&&e.target.closest(SEL);
+    if(c){if(inside(c,e.clientX,e.clientY,6))update(c,e,null)}
+    else if(st.c&&st.a>=0&&!inside(st.c,e.clientX,e.clientY,10)){clear(st.c)}
+  },true);
+  function end(e,cancel){
+    if(!st.touch)return;var c=st.c,a=st.a;st.touch=false;
+    if(cancel||!c||a<0){clear(c);return}
+    var el=items(c)[a];st.sup=Date.now()+700;
+    if(el.classList.contains('custom')){clear(c);el.click();return}
+    commit(el);
+  }
+  document.addEventListener('pointerup',function(e){end(e,false)},true);
+  document.addEventListener('pointercancel',function(e){end(e,true)},true);
+  document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest(SEL))e.preventDefault()},true);
+  document.addEventListener('click',function(e){
+    var el=e.target.closest&&e.target.closest(SEL+' .sw');if(!el)return;
+    if(!e.isTrusted)return;
+    if(Date.now()<st.sup){e.preventDefault();e.stopImmediatePropagation();return}
+    if(el.classList.contains('custom')||e.target.closest('input[type=color]'))return;
+    e.preventDefault();e.stopImmediatePropagation();commit(el);
+  },true);
 })();
 </script></body>
 </html>
