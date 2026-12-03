@@ -5500,6 +5500,7 @@ var JT = {
     }).join('');
     JT.pinEl = null; JT.hov = null;
     const o = Ra(btn, html, o => { o.addEventListener('click', () => setTimeout(Oe, 0)); }, { cls: 'jt-pop qf-dial qf-gear', alignLeft: true, noFocus: !!hover, sheet: matchMedia('(max-width:640px)').matches });
+    JT.fx.aim(btn.closest('.jtabs'), btn);
     if (o) {
       const r = btn.getBoundingClientRect(), pr = o.getBoundingClientRect();
       o.style.setProperty('--ox', Math.round(r.left + r.width / 2 - pr.left) + 'px');
@@ -5511,6 +5512,13 @@ var JT = {
   fx: {
     last: null,
     ro: typeof ResizeObserver === 'function' ? new ResizeObserver(es => es.forEach(en => JT.fx.place(en.target))) : null,
+    aim(nav, el) {
+      const nd = nav && nav.querySelector('.jt-needle'); if (!nd || !el || !el.offsetWidth) return;
+      nd.style.width = el.offsetWidth + 'px'; nd.style.transform = `translateX(${el.offsetLeft}px)`;
+      JT.fx.last = { l: el.offsetLeft, w: el.offsetWidth, t: performance.now() };
+    },
+    /* when a menu closes without a pick, the needle goes back to the current page's tab */
+    back() { if (!document.querySelector('.jt-pop')) document.querySelectorAll('.jtabs.fx').forEach(n => JT.fx.aim(n, n.querySelector('.jtab.on'))); },
     place(nav) {
       const on = nav.querySelector('.jtab.on'), nd = nav.querySelector('.jt-needle');
       if (!on || !nd || !on.offsetWidth) { nav.classList.remove('fx'); return; }
@@ -5731,6 +5739,7 @@ var JT = {
   });
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; (n.matches && n.matches('.jtabs') ? [n] : [...n.querySelectorAll('.jtabs')]).forEach(JT.fx.place); } }).observe(document.body, { childList: true, subtree: true });
   document.querySelectorAll('.jtabs').forEach(JT.fx.place);
+  new MutationObserver(() => JT.fx.back()).observe(document.getElementById('pop-layer') || document.body, { childList: true });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('pg-row')) { e.preventDefault(); e.target.click(); } });
 }
 
