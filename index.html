@@ -1537,13 +1537,13 @@ body.tool-mode .appbar .search,body.tool-mode .appbar .top-actions{visibility:hi
 /* ===== QF effects kit (reusable): tokens, tick ruler, gear watermark, dial wipe, staggered rise ===== */
 :root{--qf-spring:cubic-bezier(.34,1.56,.64,1);--qf-out:cubic-bezier(.2,.8,.2,1)}
 .qf-ticks{position:relative;display:block;height:9px;background:repeating-linear-gradient(90deg,var(--line-2) 0 1px,transparent 1px 7px) 0 100%/100% 5px no-repeat,repeating-linear-gradient(90deg,var(--muted) 0 1px,transparent 1px 35px) 0 100%/100% 9px no-repeat;opacity:.9}
-.qf-ticks::after{content:"";position:absolute;bottom:-1px;left:0;width:3px;height:11px;border-radius:3px;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:qfSweep .75s .12s var(--qf-spring) both}
+.qf-ticks::after{content:"";position:absolute;bottom:-1px;left:0;width:3px;height:11px;border-radius:3px;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:qfSweep .42s .04s var(--qf-out) both}
 @keyframes qfSweep{from{left:0;opacity:0}15%{opacity:1}to{left:var(--at,50%);opacity:1}}
 .qf-gear::before{content:"";position:absolute;right:-30px;bottom:-34px;width:120px;height:120px;background:var(--accent);opacity:.075;pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23000'%3E%3Crect x='44' y='4' width='12' height='22' rx='3'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(45 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(90 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(135 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(180 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(225 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(270 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(315 50 50)'/%3E%3Cpath fill-rule='evenodd' d='M50 18a32 32 0 1 0 0 64a32 32 0 1 0 0-64zm0 20a12 12 0 1 1 0 24a12 12 0 1 1 0-24z'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23000'%3E%3Crect x='44' y='4' width='12' height='22' rx='3'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(45 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(90 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(135 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(180 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(225 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(270 50 50)'/%3E%3Crect x='44' y='4' width='12' height='22' rx='3' transform='rotate(315 50 50)'/%3E%3Cpath fill-rule='evenodd' d='M50 18a32 32 0 1 0 0 64a32 32 0 1 0 0-64zm0 20a12 12 0 1 1 0 24a12 12 0 1 1 0-24z'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;animation:qfSpin 26s linear infinite}
 @keyframes qfSpin{to{transform:rotate(360deg)}}
-.qf-dial{animation:qfDial .5s var(--qf-out) both}
-@keyframes qfDial{from{opacity:.4;transform:translateY(-6px) scale(.97);clip-path:circle(0 at var(--ox,28px) -4px)}to{opacity:1;transform:none;clip-path:circle(170% at var(--ox,28px) -4px)}}
-.qf-rise{animation:qfRise .36s var(--qf-spring) both;animation-delay:calc(var(--i,0)*48ms + 110ms)}
+.qf-dial{animation:qfDial .24s var(--qf-out) both}
+@keyframes qfDial{from{opacity:.5;transform:translateY(-4px);clip-path:circle(0 at var(--ox,28px) -4px)}to{opacity:1;transform:none;clip-path:circle(170% at var(--ox,28px) -4px)}}
+.qf-rise{animation:qfRise .22s var(--qf-out) both;animation-delay:calc(var(--i,0)*30ms + 30ms)}
 @keyframes qfRise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
 /* ---- the tab row ---- */
 nav.jtabs{gap:4px;padding:0 2px;container:jt/inline-size;background-image:repeating-linear-gradient(90deg,var(--line-2) 0 1px,transparent 1px 9px);background-size:100% 4px;background-repeat:no-repeat;background-position:0 100%;background-attachment:local;--ml:0px;--mr:0px}
@@ -1558,7 +1558,7 @@ nav.jtabs.scrolls{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(
 .jtab .jt-chev{opacity:.65;margin-left:0;transition:transform .32s var(--qf-spring),opacity .15s}
 .jtab.jg:hover .jt-chev{opacity:1}
 .jtab.jg[aria-expanded="true"] .jt-chev{transform:rotate(180deg);opacity:1;color:var(--accent)}
-.jtab.jg[aria-expanded="true"]{color:var(--ink);background:var(--hover)}
+.jtab.jg[aria-expanded="true"]{color:var(--ink);background:var(--raised,var(--surface-2))}
 .jt-cur{display:none;font-style:normal;font-weight:650;font-size:11.5px;color:var(--accent-ink,var(--accent));background:var(--accent-soft);border-radius:99px;padding:2px 8px;max-width:130px;overflow:hidden;text-overflow:ellipsis}
 @container jt (min-width:1240px){.jt-cur{display:inline}}
 @container jt (max-width:980px){.jtabs .jtab>svg.i{display:none}}
@@ -1655,6 +1655,10 @@ nav.jtabs.scrolls{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(
   .pg-chip{flex:none}
 }
 @media (prefers-reduced-motion:reduce){.pg-bar i{animation:none!important;transition:none!important}}
+
+/* menu is joined to its tab: square top-left corner, shared colour, no seam */
+.pop.jt-pop.join{border-top-width:0;border-top-left-radius:0;transform-origin:top left}
+.pop.jt-pop.join::after{content:"";position:absolute;top:0;left:var(--tw,0px);right:0;height:1px;background:var(--accent-line);pointer-events:none}
 
 /* ---------- Money chart (interactive) ---------- */
 .fx{position:relative;container-type:inline-size}
@@ -5504,6 +5508,9 @@ var JT = {
     if (o) {
       const r = btn.getBoundingClientRect(), pr = o.getBoundingClientRect();
       o.style.setProperty('--ox', Math.round(r.left + r.width / 2 - pr.left) + 'px');
+      if (!o.classList.contains('sheet') && pr.top >= r.bottom - 1 && Math.abs(pr.left - r.left) < 2) {
+        o.classList.add('join'); o.style.top = (r.bottom - 1) + 'px'; o.style.setProperty('--tw', Math.round(r.width) + 'px');
+      }
       if (hover) JT.hov = o;
     }
   },
