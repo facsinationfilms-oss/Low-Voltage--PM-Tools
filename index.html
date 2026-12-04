@@ -7318,7 +7318,7 @@ input[type=color]{cursor:pointer}
 (function(){
   var SEL='.cb-cell[data-act="sched-add"],.tg-slot[data-act="sched-add"],.tg-slot[data-kind="sched"]',HOLD=480,MOVE=10;
   try{window.QF_TOUCH=matchMedia("(pointer:coarse)").matches}catch(e){window.QF_TOUCH=false}
-  var st=null,allow=false,lastTouch=0,swallowUntil=0;
+  var st=null,allow=false,fired=false,lastTouch=0,swallowUntil=0;
   function clear(){if(st){clearTimeout(st.t);st.el.classList.remove("qf-lp-hold");st=null}}
   addEventListener("pointerdown",function(e){
     if(e.pointerType!=="touch"&&e.pointerType!=="pen"){return}
@@ -7328,18 +7328,18 @@ input[type=color]{cursor:pointer}
     st.t=setTimeout(function(){
       var el=st&&st.el;if(!el)return;clear();
       try{navigator.vibrate&&navigator.vibrate(18)}catch(x){}
-      swallowUntil=Date.now()+1500; /* the finger is still down: ignore the click that follows when it lifts */
+      fired=true;swallowUntil=Date.now()+1500; /* the finger is still down: ignore only the click that follows when it lifts */
       allow=true;try{el.click()}finally{allow=false}
     },HOLD);
   },true);
   addEventListener("pointermove",function(e){if(st&&e.pointerId===st.id&&Math.hypot(e.clientX-st.x,e.clientY-st.y)>MOVE)clear()},true);
   ["pointerup","pointercancel","pointerleave","scroll","dragstart"].forEach(function(n){addEventListener(n,function(e){
-    if(n==="pointerup"&&swallowUntil)swallowUntil=Date.now()+500;
+    if(n==="pointerup"){if(fired){swallowUntil=Date.now()+450;fired=false}else swallowUntil=0}
     if(n!=="scroll"||st)clear()},true)});
   addEventListener("contextmenu",function(e){if(e.target.closest&&e.target.closest(SEL)&&(Date.now()-lastTouch<2000)){e.preventDefault()}},true);
   addEventListener("click",function(e){
     if(allow)return;
-    if(Date.now()<swallowUntil){e.stopImmediatePropagation();e.preventDefault();return}
+    if(Date.now()<swallowUntil){swallowUntil=0;e.stopImmediatePropagation();e.preventDefault();return}
     var el=e.target.closest&&e.target.closest(SEL);
     if(el&&el.tagName!=="BUTTON"&&Date.now()-lastTouch<800){e.stopImmediatePropagation();e.preventDefault()}
   },true);
