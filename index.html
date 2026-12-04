@@ -6157,6 +6157,208 @@ button.dc-empty:hover,button.dc-empty:focus-visible,.dc-drop.drag .dc-empty{back
 
 const __trashCss=document.createElement("style");__trashCss.textContent=".trash-list{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}.trash-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line,#e5e7eb);border-radius:10px}.trash-row small{display:block;opacity:.7}";document.head.appendChild(__trashCss);
 
+/* ===== Gear shredder: drag a visit / task / note down to the two gears to delete it =====
+   Gears rise from the bottom while you drag, shred what you drop, sink away, then a box asks
+   Delete or Undo. Delete = a clock hand ticks round and washes the box away. Undo = the hand
+   swings back and the item pops back into its slot. Nothing is deleted until you press Delete. */
+(function QFShred(){
+  const KINDS = { sched: { coll: "sched", word: "visit" }, task: { coll: "tasks", word: "task" }, note: { coll: "notes", word: "note" } };
+  const reduce = () => { try { return matchMedia("(prefers-reduced-motion:reduce)").matches } catch { return false } };
+  let zone = null, cur = null, busy = false, regd = false;
+  const css = `
+#qf-shred{position:fixed;left:50%;bottom:0;width:280px;height:132px;z-index:9500;pointer-events:none;transform:translate(-50%,118%);transition:transform .5s var(--qf-spring,cubic-bezier(.34,1.4,.5,1)),opacity .3s;opacity:0;-webkit-tap-highlight-color:transparent}
+#qf-shred.on{transform:translate(-50%,0);pointer-events:auto;opacity:1}
+#qf-shred.sink{transform:translate(-50%,118%);transition:transform .42s cubic-bezier(.5,0,.8,.4),opacity .42s;opacity:0;pointer-events:none}
+#qf-shred .qf-s-glow{position:absolute;inset:auto -40px -30px -40px;height:150px;background:radial-gradient(ellipse at 50% 100%,rgba(8,20,36,.62),rgba(8,20,36,.28) 45%,transparent 72%);border-radius:50%;pointer-events:none}
+#qf-shred .qf-s-cap{position:absolute;left:50%;top:6px;transform:translateX(-50%);font:700 12px/1 var(--f-body,system-ui,sans-serif);letter-spacing:.06em;text-transform:uppercase;color:#fff;background:rgba(8,20,36,.78);padding:6px 11px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:background .2s,transform .2s}
+#qf-shred.hot .qf-s-cap{background:var(--accent,#0e9aa7);transform:translateX(-50%) scale(1.06)}
+#qf-shred .qf-s-gears{position:absolute;left:50%;bottom:-6px;width:131px;height:72px;transform:translateX(-50%);transition:transform .25s var(--qf-spring,cubic-bezier(.34,1.4,.5,1));filter:drop-shadow(0 -4px 14px rgba(0,0,0,.35));pointer-events:none}
+#qf-shred.hot .qf-s-gears{transform:translateX(-50%) translateY(-6px) scale(1.14)}
+#qf-shred .qf-s-gears span{position:absolute;bottom:0;width:72px;height:72px}
+#qf-shred svg.qf-g{width:72px;height:72px;overflow:visible;--d:3.4s}
+#qf-shred .g1{left:0}#qf-shred .g2{right:0}
+#qf-shred .g1 svg.qf-g{animation:qf-gspin var(--d) linear infinite;--r0:0deg}
+#qf-shred .g2 svg.qf-g{animation:qf-gspinr var(--d) linear infinite;--r0:-3.6deg}
+#qf-shred.hot svg.qf-g{--d:1.1s}#qf-shred.chew svg.qf-g{--d:.34s}
+@keyframes qf-gspin{from{transform:rotate(var(--r0))}to{transform:rotate(calc(var(--r0) + 360deg))}}
+@keyframes qf-gspinr{from{transform:rotate(var(--r0))}to{transform:rotate(calc(var(--r0) - 360deg))}}
+.qf-s-ghost{position:fixed;z-index:9400;margin:0!important;pointer-events:none;transform-origin:50% 50%;will-change:transform,opacity}
+.qf-conf-back{position:fixed;inset:0;z-index:9600;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--scrim,rgba(8,20,36,.5));-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.qf-conf-wrap{position:relative;width:min(340px,100%)}
+.qf-conf{position:relative;background:var(--raised,var(--surface,#fff));color:var(--ink,inherit);border:1px solid var(--line-2,rgba(0,0,0,.12));border-radius:18px;box-shadow:var(--shadow-2,0 24px 60px rgba(0,0,0,.35));padding:22px 20px 18px;text-align:center;outline:0}
+.qf-conf-ic{width:46px;height:46px;margin:0 auto 10px;color:var(--accent,#0e9aa7)}
+.qf-conf h3{margin:0 0 4px;font:700 18px/1.25 var(--f-display,var(--f-body,system-ui,sans-serif))}
+.qf-conf p.qf-nm,.qf-conf p.qf-sub{text-transform:none;letter-spacing:0;border:0;padding:0;background:none;font-family:var(--f-body,system-ui,sans-serif);line-height:1.4}
+.qf-conf p.qf-nm{margin:0 0 4px;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink,inherit)}
+.qf-conf p.qf-sub{margin:0 0 16px;font-size:13px;font-weight:400;opacity:.7}
+.qf-conf-btns{display:flex;gap:10px}
+.qf-conf-btns .btn{flex:1;min-height:48px;justify-content:center}
+.qf-hand{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;opacity:0;z-index:2}
+.qf-hand i{position:absolute;left:-1.5px;bottom:0;width:3px;height:175px;border-radius:3px;background:linear-gradient(to top,var(--accent,#0e9aa7),var(--accent,#0e9aa7) 60%,rgba(14,154,167,.5));box-shadow:0 0 12px rgba(14,154,167,.55)}
+.qf-hand i::before{content:"";position:absolute;left:50%;top:-10px;transform:translateX(-50%);border:6px solid transparent;border-bottom:11px solid var(--accent,#0e9aa7);border-top:0}
+.qf-hand::after{content:"";position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--accent,#0e9aa7);box-shadow:0 0 0 4px rgba(14,154,167,.25)}
+@media (prefers-reduced-motion:reduce){#qf-shred,#qf-shred .qf-s-gears{transition-duration:.01s}#qf-shred svg.qf-g{animation-duration:9s!important}}
+`;
+  const T = 10, RO = 36, RI = 29;
+  function gearPath() {
+    const step = Math.PI * 2 / T, P = (r, a) => (r * Math.cos(a)).toFixed(2) + " " + (r * Math.sin(a)).toFixed(2);
+    let d = "";
+    for (let k = 0; k < T; k++) { const a = k * step; d += (k ? "L" : "M") + P(RI, a) + "L" + P(RO, a + step * .18) + "L" + P(RO, a + step * .42) + "L" + P(RI, a + step * .6); }
+    return d + "Z M9 0A9 9 0 1 0 -9 0A9 9 0 1 0 9 0Z";
+  }
+  const GP = gearPath();
+  const gearInner = '<path d="' + GP + '" fill-rule="evenodd" fill="currentColor"/><circle r="21" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.6" stroke-dasharray="3 4"/><circle r="9" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1.4"/>';
+  const gear = cls => `<span class="${cls}"><svg class="qf-g" viewBox="-40 -40 80 80" aria-hidden="true">${gearInner}</svg></span>`;
+
+  function build() {
+    if (zone) return zone;
+    const st = document.createElement("style"); st.id = "qf-shred-css"; st.textContent = css; document.head.appendChild(st);
+    zone = document.createElement("div"); zone.id = "qf-shred"; zone.setAttribute("aria-hidden", "true");
+    zone.innerHTML = `<div class="qf-s-glow"></div><span class="qf-s-cap">Drop to shred</span><div class="qf-s-gears">${gear("g1")}${gear("g2")}</div>`;
+    zone.querySelector(".g1").style.color = "var(--accent,#0e9aa7)";
+    zone.querySelector(".g2").style.color = "var(--qf-gear2,#0b7f8a)";
+    document.body.appendChild(zone);
+    const cap = zone.querySelector(".qf-s-cap");
+    const over = e => { if (!cur || busy) return; e.preventDefault(); try { e.dataTransfer.dropEffect = "move" } catch {} zone.classList.add("hot"); cap.textContent = "Let go to shred"; };
+    zone.addEventListener("dragenter", over); zone.addEventListener("dragover", over);
+    zone.addEventListener("dragleave", e => { if (!zone.contains(e.relatedTarget)) { zone.classList.remove("hot"); cap.textContent = "Drop to shred"; } });
+    zone.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); if (!cur || busy) return; const c = cur; cur = null; shred(c); });
+    return zone;
+  }
+  function allowed(kind, id) {
+    if (!KINDS[kind]) return false;
+    try { if (kind === "sched" && F.team() && !F.admin()) return !!(Perm.can("schedule.edit") || (h.sched[id] && Perm.mineVisit(h.sched[id]))); } catch {}
+    return true;
+  }
+  function hide() { if (!zone) return; zone.classList.remove("on", "hot", "chew"); zone.querySelector(".qf-s-cap").textContent = "Drop to shred"; }
+  document.addEventListener("dragstart", e => {
+    if (busy) return;
+    const t = e.target.closest && e.target.closest("[data-drag]"); if (!t) return;
+    const [kind, id] = t.dataset.drag.split(":"); if (!allowed(kind, id)) return;
+    const els = [...document.querySelectorAll('[data-drag="' + kind + ":" + id + '"]')];
+    cur = { kind, id, el: t, els: els.length ? els : [t] }; build();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (cur) zone.classList.add("on"); }));
+  });
+  document.addEventListener("dragend", () => { if (busy) return; cur = null; hide(); });
+  document.addEventListener("drop", () => { if (!busy) { cur = null; hide(); } });
+
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const anim = (el, kf, o) => { try { return el.animate(kf, Object.assign({ fill: "forwards" }, o)).finished.catch(() => {}); } catch { return Promise.resolve(); } };
+  function label(c) {
+    const o = (h[KINDS[c.kind].coll] || {})[c.id] || {};
+    try { if (c.kind === "sched") return String($t(o) || "").trim() || "Untitled visit"; } catch {}
+    return String(o.title || o.name || "").trim() || "Untitled " + KINDS[c.kind].word;
+  }
+
+  async function shred(c) {
+    busy = true; const cap = zone.querySelector(".qf-s-cap"); zone.classList.remove("hot"); cap.textContent = "Shredding…";
+    const r = c.el.getBoundingClientRect(), zr = zone.getBoundingClientRect();
+    const gx = zr.left + zr.width / 2, gy = zr.top + zr.height - 62;
+    const small = reduce();
+    if (r.width > 4 && r.height > 4) {
+      const ghost = c.el.cloneNode(true);
+      ["data-act", "data-drag", "data-drop", "draggable", "id"].forEach(a => ghost.removeAttribute(a));
+      ghost.classList.remove("dragging"); ghost.classList.add("qf-s-ghost");
+      Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", visibility: "visible", opacity: "1" });
+      document.body.appendChild(ghost);
+      c.els.forEach(el => { el.style.visibility = "hidden"; });
+      const s = Math.min(1, 140 / r.width, 62 / r.height), dx = gx - (r.left + r.width / 2), dy = gy - 8 - (r.top + r.height / 2);
+      await anim(ghost, [{ transform: "translate(0,0) scale(1)" }, { transform: `translate(${dx}px,${dy}px) scale(${s})` }], { duration: small ? 120 : 280, easing: "cubic-bezier(.3,.7,.3,1)" });
+      zone.classList.add("chew");
+      const jobs = [];
+      if (small) jobs.push(anim(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 }));
+      else {
+        const N = 9, base = ghost.cloneNode(true);
+        for (let i = 0; i < N; i++) {
+          const L = i * 100 / N, R = 100 - (i + 1) * 100 / N, strip = base.cloneNode(true);
+          strip.style.clipPath = `inset(0 ${R}% 0 ${L}%)`; strip.style.webkitClipPath = strip.style.clipPath;
+          document.body.appendChild(strip);
+          const cx = (i + .5) / N * r.width * s - r.width * s / 2, pull = -cx * .7, rot = (i % 2 ? 1 : -1) * (5 + (i * 3) % 9);
+          jobs.push(anim(strip, [{ transform: `translate(${dx}px,${dy}px) scale(${s})`, opacity: 1 }, { transform: `translate(${dx + pull}px,${dy + 78}px) scale(${s * .75},${s * 1.25}) rotate(${rot}deg)`, opacity: 0 }], { duration: 560, delay: i * 38, easing: "cubic-bezier(.5,0,.9,.6)" }).then(() => strip.remove()));
+        }
+        ghost.remove();
+      }
+      await Promise.all(jobs); ghost.remove();
+      await wait(120);
+    } else c.els.forEach(el => { el.style.visibility = "hidden"; });
+    zone.classList.remove("on", "chew"); zone.classList.add("sink");
+    await wait(small ? 80 : 440);
+    zone.classList.remove("sink"); cap.textContent = "Drop to shred";
+    ask(c);
+  }
+
+  function regProps() {
+    if (regd) return; regd = true;
+    try { for (const n of ["--qf-a", "--qf-b"]) CSS.registerProperty({ name: n, syntax: "<angle>", inherits: false, initialValue: "0deg" }); } catch {}
+  }
+  function ask(c) {
+    regProps();
+    const kd = KINDS[c.kind], nm = label(c), rep = c.kind === "sched" && (h.sched[c.id] || {}).repeat;
+    const back = document.createElement("div"); back.className = "qf-conf-back";
+    back.innerHTML = `<div class="qf-conf-wrap"><div class="qf-conf" role="alertdialog" aria-modal="true" aria-labelledby="qf-cf-t" tabindex="-1">
+      <div class="qf-conf-ic"><svg viewBox="-40 -40 80 80" width="46" height="46" aria-hidden="true"><g transform="translate(-14 6) scale(.62)">${gearInner}</g><g transform="translate(16 -8) scale(.5)">${gearInner}</g></svg></div>
+      <h3 id="qf-cf-t">Delete this ${kd.word}?</h3><p class="qf-nm"></p>
+      <p class="qf-sub">${rep ? "Every repeat of it goes too." : "You can still undo it for a few seconds."}</p>
+      <div class="qf-conf-btns"><button type="button" class="btn" data-qf="undo">Undo</button><button type="button" class="btn danger" data-qf="del">Delete</button></div></div>
+      <div class="qf-hand"><i></i></div></div>`;
+    back.querySelector(".qf-nm").textContent = nm;
+    document.body.appendChild(back);
+    const box = back.querySelector(".qf-conf"), hand = back.querySelector(".qf-hand"), prevFocus = document.activeElement;
+    anim(back, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
+    anim(box, [{ transform: "scale(.82) translateY(14px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: reduce() ? 1 : 380, easing: "cubic-bezier(.34,1.5,.5,1)" });
+    box.focus({ preventScroll: true });
+    let done = false;
+    const mask = g => { box.style.webkitMaskImage = g; box.style.maskImage = g; };
+    const supported = (() => { try { return !!(window.CSS && CSS.registerProperty && (CSS.supports("mask-image", "conic-gradient(#000,#000)") || CSS.supports("-webkit-mask-image", "conic-gradient(#000,#000)"))); } catch { return false; } })();
+    function finish() { document.removeEventListener("keydown", key, true); back.remove(); try { prevFocus && prevFocus.focus && prevFocus.focus({ preventScroll: true }); } catch {} busy = false; }
+    async function del() {
+      if (done) return; done = true;
+      const copy = De((h[kd.coll] || {})[c.id]);
+      try { if (y.detail && y.detail.id === c.id) tt(!0); } catch {}
+      E.del(kd.coll, c.id); I();
+      const gone = !(h[kd.coll] || {})[c.id];
+      if (!gone) { await anim(back, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 }); c.els.forEach(el => { el.style.visibility = ""; }); finish(); return; }
+      hand.style.opacity = "1";
+      const dur = reduce() ? 200 : 1000;
+      if (supported && !reduce()) {
+        mask("conic-gradient(from 0deg,transparent 0deg,transparent var(--qf-a),#000 var(--qf-a),#000 360deg)");
+        await Promise.all([
+          anim(box, [{ "--qf-a": "0deg" }, { "--qf-a": "360deg" }], { duration: dur, easing: "steps(12,end)" }),
+          anim(hand, [{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: dur, easing: "steps(12,end)" }),
+        ]);
+        await Promise.all([anim(hand, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 }), anim(back, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 })]);
+      } else await anim(back, [{ opacity: 1 }, { opacity: 0 }], { duration: dur });
+      finish();
+      x(`Deleted “${vn(nm, 40)}”`, { action: () => { if (copy) { E.put(kd.coll, copy); I(); } } });
+    }
+    async function undo() {
+      if (done) return; done = true;
+      hand.style.opacity = "1";
+      const dur = reduce() ? 200 : 780;
+      if (supported && !reduce()) {
+        mask("conic-gradient(from 0deg,#000 0deg,#000 var(--qf-b),transparent var(--qf-b),transparent 360deg)");
+        await Promise.all([
+          anim(box, [{ "--qf-b": "360deg" }, { "--qf-b": "0deg" }], { duration: dur, easing: "cubic-bezier(.45,0,.35,1)" }),
+          anim(hand, [{ transform: "rotate(360deg)" }, { transform: "rotate(0deg)" }], { duration: dur, easing: "cubic-bezier(.45,0,.35,1)" }),
+        ]);
+        await Promise.all([anim(hand, [{ opacity: 1 }, { opacity: 0 }], { duration: 140 }), anim(back, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 })]);
+      } else await anim(back, [{ opacity: 1 }, { opacity: 0 }], { duration: dur });
+      finish();
+      /* the time slot pops out from below and back into place */
+      const found = [...document.querySelectorAll('[data-drag="' + c.kind + ":" + c.id + '"]')];
+      const list = found.length ? found : c.els.filter(e => e.isConnected);
+      list.forEach(el => { el.style.visibility = ""; });
+      list.forEach(el => anim(el, [{ transform: "translateY(90px) scale(.82)", opacity: 0 }, { transform: "translateY(-5px) scale(1.04)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: reduce() ? 1 : 620, easing: "cubic-bezier(.3,.8,.3,1)" }).then(() => { try { el.getAnimations().forEach(a => a.cancel()); } catch {} }));
+    }
+    back.addEventListener("click", e => { const b = e.target.closest("[data-qf]"); if (b) { e.stopPropagation(); b.dataset.qf === "del" ? del() : undo(); } else if (e.target === back) undo(); });
+    function key(e) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); undo(); }
+      else if (e.key === "Tab") { const f = [...back.querySelectorAll("button")]; if (!f.length) return; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+    }
+    document.addEventListener("keydown", key, true);
+  }
+})();
+
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
 
 </script>
