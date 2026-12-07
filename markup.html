@@ -2976,14 +2976,14 @@ const OtherOpt = {
   hub() { return typeof Hub !== 'undefined' && Hub.bridge && typeof Hub.bridge.dotOpts === 'function'; },
   custom(ck) { if (!this.hub()) return []; try { return (Hub.notify('dotOpts') || []).filter(x => x && x.field === ck).map(x => x.value); } catch (e) { return []; } },
   isCustom(ck, v) { return !!v && this.custom(ck).some(x => x.toLowerCase() === String(v).toLowerCase()); },
-  /* <option>s: the normal choices, then the company's own, the current value if it's something else, then "Other" */
+  /* <option>s: the normal choices, then the company's own (plain options, no extra group), the current value if it's something else, then "Other" */
   options(base, ck, cur, { blank = 'Not set' } = {}) {
     const plain = base.filter(o => o !== 'Other'), seen = new Set(plain.map(o => o.toLowerCase())), mine = [];
     for (const v of this.custom(ck)) if (!seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); mine.push(v); }
     if (cur && !seen.has(String(cur).toLowerCase())) mine.push(cur);
     const o = v => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${esc(v)}</option>`;
     const body = base.groups ? base.groups.map(g => g[1].length === 1 && g[0].includes('other') ? g[1].map(o).join('') : `<optgroup label="${esc(g[0])}">${g[1].map(o).join('')}</optgroup>`).join('') : plain.map(o).join('');
-    return `<option value="">${esc(blank)}</option>${body}${mine.length ? `<optgroup label="${esc(this.hub() ? 'Your company’s choices' : 'Typed in')}">${mine.map(o).join('')}</optgroup>` : ''}<option value="${this.SENT}">Other — type it in…</option>`;
+    return `<option value="">${esc(blank)}</option>${body}${mine.map(o).join('')}<option value="${this.SENT}">Other — type it in…</option>`;
   },
   /* make a <select> built with options() show a fill-in box when "Other" is picked */
   attach(sel, ck) {
