@@ -6407,6 +6407,7 @@ root.addEventListener("input",ev=>{if(ev.target.id==="qk-dsearch"){const q=ev.ta
 document.addEventListener("visibilitychange",()=>{document.visibilityState==="visible"&&(QK.ensure(),QK.sync())});window.addEventListener("online",()=>QK.sync());
 setInterval(()=>{const u=QK.uid();u!==QK.loaded&&(QK.ensure(),QK.paint())},2500);setTimeout(()=>{QK.ensure();QK.paint()},0);window.__qk=QK}
 ce.qdone=()=>QK.view();ce.qlist=()=>QK.page();
+(window.QFSP=window.QFSP||[]).push({sel:"#search",clearOnPick:!0,takeover:()=>y.view!=="search",onInput:q=>{const b=M("#search-box");b&&b.classList.toggle("has-q",!!q)},all:q=>{Us(q)},query(q){const t=ec(q),terms=t.terms,out=[];const jobs=terms.length?Object.values(h.jobs).map(d=>({o:d,sc:Jo([[d.name,6],[d.client,4],[d.address,3],[d.contact,3],[d.po,3],[Ut(d.notes),1]],terms)})).filter(d=>d.sc).sort((a,b)=>b.sc-a.sc):[];jobs.slice(0,4).forEach(({o})=>out.push({g:"Jobs & customers",icon:f(o.type==="project"?"project":"job"),t:o.name,sub:[o.client,o.address].filter(Boolean).join(" \xB7 "),act:"open-job",id:o.id}));t.lists.slice(0,2).forEach(({o})=>out.push({g:"Lists",icon:`<i style="--c:${p(o.color)}"></i>`,t:o.name,sub:os(o.id).length>1?Jt(o.id):"",act:"open-folder",id:o.id}));t.tasks.slice(0,5).forEach(({o})=>out.push({g:"Tasks",icon:f("checkbox"),t:o.title,sub:[o.job,o.due].filter(Boolean).join(" \xB7 "),act:"open-task",id:o.id}));t.notes.slice(0,3).forEach(({o})=>out.push({g:"Notes",icon:f("note"),t:o.title||"Untitled note",sub:"",act:"open-note",id:o.id}));return out}});
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
 
 </script>
@@ -7633,6 +7634,43 @@ input[type=color]{cursor:pointer}
 @media (max-width:560px){.qk-drow{flex-wrap:wrap}.qk-dtime{order:3}.qk-dbtn span{display:none}.qk-dbtn{width:40px;justify-content:center;padding:0}.qk-dbtn{height:40px}}
 @media (prefers-reduced-motion:reduce){.qk-row,.qk-row.new,.qk-donebtn.bump,.qk-drow{animation:none;transition:none}.qk-ck .tk{transition:none}}
 </style>
+<style id="qfs-css">
+/* ===== QFSearch: gear search effect (Hub + Site Markup) ===== */
+.qfs{position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000;pointer-events:none;--qfs-ease:cubic-bezier(.22,1,.3,1);--qfs-spring:cubic-bezier(.34,1.56,.64,1);--qfs-o:#F39A1E;--qfs-t:#2AAFCF}
+.qfs[hidden]{display:none}
+.qfs-g{position:absolute;width:30px;height:30px;margin:0;opacity:0;transform:translate(-50%,-50%) scale(.45) rotate(calc(var(--a,0deg) - 120deg));transition:opacity .34s ease,transform .5s var(--qfs-spring);will-change:transform,opacity;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
+.qfs-g svg{display:block;width:100%;height:100%;overflow:visible}
+.qfs.on .qfs-g{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(var(--a,0deg))}
+.qfs.on.rolling .qfs-g,.qfs.on.typing .qfs-g{transition:opacity .3s ease,transform .42s var(--qfs-ease)}
+.qfs.on.idle .qfs-g{transition:opacity .3s ease,transform .26s cubic-bezier(.3,1.9,.5,1)}
+.qfs-rod{position:absolute;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--qfs-o),var(--qfs-t));opacity:0;transform:scaleX(.05);transform-origin:50% 50%;transition:opacity .3s ease,transform .5s var(--qfs-ease);box-shadow:0 0 10px color-mix(in srgb,var(--qfs-t) 45%,transparent)}
+.qfs.on .qfs-rod{opacity:.9;transform:scaleX(1)}
+.qfs-panel{position:absolute;box-sizing:border-box;height:0;overflow:hidden;visibility:hidden;pointer-events:auto;background:var(--surface,var(--panel,#fff));color:var(--ink,var(--text,#161917));border:1px solid var(--line-2,var(--line,#ccd));border-top:0;border-radius:0 0 16px 16px;box-shadow:0 20px 44px rgba(0,0,0,.38),0 0 0 1px color-mix(in srgb,var(--qfs-t) 10%,transparent);transition:height .46s var(--qfs-ease);-webkit-tap-highlight-color:transparent}
+.qfs-panel.open{visibility:visible}
+.qfs-sc{height:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding:10px 6px 18px;scrollbar-width:thin}
+.qfs-roll{position:absolute;left:0;right:0;bottom:0;height:11px;pointer-events:none;border-radius:0 0 14px 14px;background:linear-gradient(180deg,color-mix(in srgb,var(--qfs-t) 6%,transparent),color-mix(in srgb,var(--qfs-t) 38%,var(--surface,var(--panel,#fff))) 55%,color-mix(in srgb,var(--qfs-o) 55%,var(--surface,var(--panel,#fff))));box-shadow:0 -6px 10px -6px rgba(0,0,0,.35) inset}
+.qfs-gh{padding:8px 10px 4px;font:700 10.5px/1 var(--f-body,system-ui,sans-serif);letter-spacing:.09em;text-transform:uppercase;color:var(--muted,#6a726d)}
+.qfs-it{display:flex;align-items:center;gap:11px;padding:8px 10px;min-height:46px;border-radius:12px;cursor:pointer;transition:background .14s,transform .14s var(--qfs-spring)}
+.qfs-it.on,.qfs-it:hover{background:var(--accent-soft,var(--hover,rgba(42,175,207,.14)))}
+.qfs-it:active{transform:scale(.985)}
+.qfs-panel.fresh .qfs-it,.qfs-panel.fresh .qfs-gh{animation:qfs-rise .42s var(--qfs-ease) both;animation-delay:calc(var(--i,0)*34ms + 90ms)}
+@keyframes qfs-rise{from{opacity:0;transform:translateY(-14px) scaleY(.9)}to{opacity:1;transform:none}}
+.qfs-ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent,#2aafcf) 14%,transparent);color:var(--accent,#2aafcf);position:relative}
+.qfs-ic svg{width:16px;height:16px}
+.qfs-ic i{display:block;width:12px;height:12px;border-radius:50%;background:var(--c,var(--accent,#2aafcf))}
+.qfs-tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.qfs-tx b{font:600 14.5px/1.25 var(--f-body,system-ui,sans-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qfs-tx b mark{background:color-mix(in srgb,var(--qfs-o) 35%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.qfs-tx small{font-size:12px;line-height:1.2;color:var(--muted,#6a726d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qfs-go{flex:none;color:var(--faint,#99a09b);font-style:normal;font-size:18px;line-height:1;opacity:.6}
+.qfs-it.on .qfs-go{opacity:1;color:var(--accent,#2aafcf)}
+.qfs-empty{padding:16px 12px 10px;text-align:center;font-size:13.5px;color:var(--muted,#6a726d)}
+.qfs-more{padding:6px 12px 2px;text-align:center;font-size:12px;color:var(--faint,#99a09b)}
+.qfs-ft{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 8px);margin:6px 4px 2px;min-height:42px;border-radius:12px;border:1px dashed var(--line-2,var(--line,#ccd));background:transparent;color:var(--accent,#2aafcf);font:600 13.5px/1 var(--f-body,system-ui,sans-serif);cursor:pointer;transition:background .15s}
+.qfs-ft:hover{background:var(--accent-soft,rgba(42,175,207,.14))}
+@media (max-width:520px),(pointer:coarse){.qfs-it{min-height:52px}.qfs-ic{width:34px;height:34px}.qfs-tx b{font-size:15.5px}.qfs-tx small{font-size:12.5px}}
+@media (prefers-reduced-motion:reduce){.qfs-g,.qfs-rod,.qfs-panel{transition:opacity .2s ease!important}.qfs-g{transform:translate(-50%,-50%) !important}.qfs-panel.fresh .qfs-it,.qfs-panel.fresh .qfs-gh{animation:none!important}}
+</style>
 <style id="qf-ql-page-css">
 .qk-title{background:none;border:0;padding:0 6px 0 0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;border-radius:10px;min-height:32px}
 .qk-title .qk-go{display:inline-flex;opacity:.6;transition:transform .2s,opacity .2s}
@@ -7731,6 +7769,95 @@ input[type=color]{cursor:pointer}
     var el=e.target.closest&&e.target.closest(SEL);
     if(el&&el.tagName!=="BUTTON"&&Date.now()-lastTouch<800){e.stopImmediatePropagation();e.preventDefault()}
   },true);
+})();
+</script>
+<script id="qfs-js">
+/* QFSearch - gear search effect. Works on every search box (Hub + Site Markup).
+   Per-box options live in window.QFSP: push({sel:"#search", query(q,input)->items, takeover(input)->bool,
+   onInput(q,input), all(q), clearOnPick:true}). Without one, the kit lists the matching rows already on the page. */
+(()=>{"use strict";
+if(window.QFSearch)return;
+const D=document,esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rm=()=>{try{return matchMedia("(prefers-reduced-motion:reduce)").matches}catch{return false}};
+const BARS=".search,.qsearch,.ch-search,.mv-search,.hp-search,.pg-search,.home-search";
+const MAX=8,S={cur:null,prov:null,items:[],sel:-1,ang:0,tickT:null,watchT:null,downT:null,gT:null,hideT:null,idleT:null,typT:null,lastQ:null,down:false,H:0,L:null};
+const qualifies=el=>!!el&&el.tagName==="INPUT"&&!el.disabled&&!el.readOnly&&!el.closest(".qfs")&&!el.hasAttribute("data-qfs-off")&&["search","text",""].includes(el.type)&&(el.type==="search"||/^(search|find|type a)/i.test(el.placeholder||"")||/(^|[-_])q$/i.test(el.id||"")||!!el.closest(BARS));
+const barOf=el=>{const b=el.closest(BARS);if(b){const r=b.getBoundingClientRect();if(r.height<=80)return b}return el};
+const provOf=el=>(window.QFSP||[]).find(p=>p&&p.sel&&el.matches(p.sel))||null;
+function gear(c,teeth){let t="";for(let i=0;i<teeth;i++)t+=`<rect x="-2.7" y="-15" width="5.4" height="6.4" rx="1.3" transform="rotate(${i*360/teeth})"/>`;
+ return `<svg viewBox="-16 -16 32 32" aria-hidden="true"><g fill="${c}">${t}<circle r="11.2"/></g><circle r="5.2" fill="var(--surface,var(--panel,#fff))"/><circle r="5.2" fill="none" stroke="${c}" stroke-width="1.4" opacity=".55"/><circle r="1.7" fill="${c}"/></svg>`}
+function layer(){if(S.L)return S.L;const L=D.createElement("div");L.className="qfs";L.hidden=true;L.setAttribute("aria-hidden","true");
+ L.innerHTML=`<div class="qfs-rod"></div><div class="qfs-g l">${gear("#F39A1E",10)}</div><div class="qfs-g r">${gear("#2AAFCF",9)}</div><div class="qfs-panel" role="listbox" aria-label="Matching results"><div class="qfs-sc"></div><div class="qfs-roll"></div></div>`;
+ D.body.appendChild(L);S.L=L;S.gl=L.querySelector(".qfs-g.l");S.gr=L.querySelector(".qfs-g.r");S.rod=L.querySelector(".qfs-rod");S.pn=L.querySelector(".qfs-panel");S.sc=L.querySelector(".qfs-sc");
+ const pn=S.pn;pn.addEventListener("pointerdown",()=>{S.down=true;clearTimeout(S.downT)});
+ const up=()=>{clearTimeout(S.downT);S.downT=setTimeout(()=>S.down=false,350)};pn.addEventListener("pointerup",up);pn.addEventListener("pointercancel",up);
+ pn.addEventListener("mousemove",e=>{const it=e.target.closest(".qfs-it");if(it){const i=+it.dataset.i;i!==S.sel&&mark(i,false)}});
+ pn.addEventListener("click",e=>{const it=e.target.closest(".qfs-it");if(it){pick(+it.dataset.i);return}if(e.target.closest(".qfs-ft")){const q=S.cur?S.cur.value.trim():"";const p=S.prov;shut(true);p&&p.all&&p.all(q)}});
+ return L}
+function setAng(){if(!S.L)return;S.gl.style.setProperty("--a",S.ang+"deg");S.gr.style.setProperty("--a",(-S.ang)+"deg")}
+function bump(d){if(rm())return;S.ang+=d;setAng()}
+function place(){const L=S.L;if(!L||!S.cur)return;if(!S.cur.isConnected){return}const bar=barOf(S.cur),r=bar.getBoundingClientRect(),vv=window.visualViewport,vw=vv?vv.width:innerWidth,vh=vv?vv.height:innerHeight,vo=vv?vv.offsetTop:0;
+ const G=r.width<300?26:30;S.gl.style.width=S.gl.style.height=S.gr.style.width=S.gr.style.height=G+"px";
+ const inset=G*.72,cy=r.bottom+3;let xl=r.left+inset,xr=r.right-inset;if(xr-xl<250){xr=Math.min(vw-10,xl+250)}
+ S.gl.style.left=xl+"px";S.gl.style.top=cy+"px";S.gr.style.left=xr+"px";S.gr.style.top=cy+"px";
+ S.rod.style.left=xl+"px";S.rod.style.width=(xr-xl)+"px";S.rod.style.top=(cy-1.5)+"px";
+ const pn=S.pn;pn.style.left=xl+"px";pn.style.width=(xr-xl)+"px";pn.style.top=cy+"px";S.maxH=Math.max(110,Math.min(460,vh-(cy-vo)-12));
+ L.hidden=false;sizePanel()}
+function sizePanel(){const pn=S.pn;if(!pn)return;const want=S.openWanted?Math.min(S.maxH||360,S.sc.scrollHeight+(S.sc.scrollHeight?0:0)):0;if(want!==S.H){const d=want-S.H;S.H=want;pn.style.height=want+"px";if(S.openWanted){pn.classList.add("open");clearTimeout(S.hideT)}else{clearTimeout(S.hideT);S.hideT=setTimeout(()=>{if(!S.openWanted)pn.classList.remove("open","fresh")},520)}
+  if(!rm()&&d){S.L.classList.add("rolling");clearTimeout(S.rollT);S.rollT=setTimeout(()=>S.L&&S.L.classList.remove("rolling"),520);bump(d*1.1)}}}
+function titleHtml(t,terms){const s=String(t||"");if(!terms||!terms.length)return esc(s);const low=s.toLowerCase();let out="",i=0;const hits=[];for(const w of terms){if(!w)continue;let k=low.indexOf(w);while(k>=0){hits.push([k,k+w.length]);k=low.indexOf(w,k+w.length)}}
+ hits.sort((a,b)=>a[0]-b[0]);const m=[];for(const h of hits){const l=m[m.length-1];if(l&&h[0]<=l[1])l[1]=Math.max(l[1],h[1]);else m.push(h.slice())}
+ for(const [a,b] of m){out+=esc(s.slice(i,a))+"<mark>"+esc(s.slice(a,b))+"</mark>";i=b}return out+esc(s.slice(i))}
+function render(items,q,more,hasAll,fresh){const terms=q.toLowerCase().split(/\s+/).filter(Boolean);let h="",g="";
+ items.forEach((it,i)=>{if(it.g&&it.g!==g){g=it.g;h+=`<div class="qfs-gh" style="--i:${i}">${esc(g)}</div>`}
+  h+=`<div class="qfs-it" role="option" id="qfs-o${i}" data-i="${i}" style="--i:${i}"><span class="qfs-ic">${it.icon||"<i></i>"}</span><span class="qfs-tx"><b>${it.tHtml||titleHtml(it.t,terms)}</b>${it.sub?`<small>${esc(it.sub)}</small>`:""}</span><em class="qfs-go">›</em></div>`});
+ if(!items.length&&q)h=`<div class="qfs-empty">No matches for “${esc(q)}”</div>`;
+ if(more>0)h+=`<div class="qfs-more">+${more} more on the page</div>`;
+ if(hasAll&&q)h+=`<button type="button" class="qfs-ft">See all results</button>`;
+ S.sc.innerHTML=h;if(fresh){S.pn.classList.add("fresh");clearTimeout(S.gT);S.gT=setTimeout(()=>S.pn&&S.pn.classList.remove("fresh"),1100)}}
+function mark(i,scroll){const els=S.sc.querySelectorAll(".qfs-it");els.forEach(e=>e.classList.remove("on"));S.sel=i;if(i>=0&&els[i]){els[i].classList.add("on");scroll!==false&&els[i].scrollIntoView({block:"nearest"});S.cur&&S.cur.setAttribute("aria-activedescendant","qfs-o"+i)}else S.cur&&S.cur.removeAttribute("aria-activedescendant")}
+function setItems(items,q,more){if(!S.cur)return;const was=S.openWanted;S.items=items;S.sel=-1;const show=!!q;S.openWanted=show;
+ render(items,q,more||0,!!(S.prov&&S.prov.all),show&&!was);place();requestAnimationFrame(()=>{S.sc.scrollTop=0;sizePanel()});S.cur.setAttribute("aria-expanded",String(show))}
+/* ---- default source: rows that are already on the page ---- */
+const CAND='[data-qfs-row],.pcard,.list-row,.task-body,.note-card,.jrow,.jcard,tr[data-id],[data-act][data-id],[data-open],[data-id],.pal-item,.pal-row,.dev-row,.lib-row,li[data-id],[role="option"],[role="row"]';
+const SKIP="nav,aside,header,#nav,.sidebar,.side-scroll,.topbar,.jtabs,.qfs,.bottom-bar,.tabbar,.toast,.sr";
+function rowTitle(el){const t=el.querySelector('[data-qfs-title],.name,.nm,.nm-t,h1,h2,h3,h4,b,strong,[class*="name"],[class*="title"]');let s=t&&t.textContent.trim();if(!s){s=(el.innerText||el.textContent||"").trim().split(/\n+/)[0]}return s.slice(0,90)}
+function rowSub(el,title){const lines=(el.innerText||el.textContent||"").split(/\n+/).map(s=>s.trim()).filter(Boolean);const x=lines.find(l=>l!==title&&!title.includes(l)&&l.length>=10&&/[a-z]/.test(l));return x?x.slice(0,90):""}
+function pageRows(input,q){const bar=barOf(input),terms=q.toLowerCase().split(/\s+/).filter(Boolean);const root=input.closest("dialog,.modal,.pop,.sheet,.dlg,[role=dialog],#home,main,#content,.content-inner")||D.body;
+ const inScope=!!input.closest(SKIP);let all=[...root.querySelectorAll(CAND)].filter(e=>{if(e===input||e.contains(input)||bar.contains(e)||e.closest(".qfs"))return false;if(!inScope&&e.closest(SKIP))return false;if(e.matches("button,a")&&!e.matches("[data-id],[data-open],.pcard,.list-row"))return false;const r=e.getBoundingClientRect();if(r.width<4||r.height<4)return false;const cs=getComputedStyle(e);if(cs.visibility==="hidden"||cs.display==="none")return false;return (e.textContent||"").trim().length>0&&(e.textContent||"").length<500});
+ all=all.filter(e=>!all.some(o=>o!==e&&e.contains(o)));
+ {const hit=all.filter(e=>terms.some(w=>(e.textContent||"").toLowerCase().includes(w)));all=hit.length?hit:(all.length<=12&&all.length>0&&terms.length?all:[])}
+ const items=all.slice(0,MAX).map(e=>{const t=rowTitle(e);return {t,sub:rowSub(e,t),el:e}});return {items,more:Math.max(0,all.length-MAX)}}
+let genT=null;
+function update(){const inp=S.cur;if(!inp)return;const q=inp.value.trim();S.lastQ=inp.value;const p=S.prov;
+ if(!q){clearTimeout(genT);setItems([],"");return}
+ if(p&&p.query){let r;try{r=p.query(q,inp)}catch(e){r=[]}setItems(r||[],q);return}
+ const run=()=>{if(!S.cur||S.cur.value.trim()!==q)return;const r=pageRows(S.cur,q);setItems(r.items,q,r.more)};clearTimeout(genT);genT=setTimeout(run,150);clearTimeout(S.gen2);S.gen2=setTimeout(run,520)}
+function pick(i){const it=S.items[i],inp=S.cur,p=S.prov;if(!it)return;shut(true);
+ if(it.go)it.go();else if(it.el&&it.el.isConnected){it.el.click()}else if(it.act){const b=D.createElement("button");b.type="button";b.dataset.act=it.act;if(it.id!=null)b.dataset.id=it.id;b.style.display="none";D.body.appendChild(b);b.click();b.remove()}
+ if(p&&p.clearOnPick&&inp){inp.value="";p.onInput&&p.onInput("",inp)}}
+function shut(blur){S.openWanted=false;S.items=[];S.sel=-1;sizePanel();if(blur&&S.cur){const i=S.cur;i.blur&&i.blur()}}
+function activate(inp){if(S.cur===inp&&S.L&&S.L.classList.contains("on"))return;const re=!!S.cur&&S.cur!==inp&&S.L.classList.contains("on");layer();clearTimeout(S.offT);S.cur=inp;S.prov=provOf(inp);inp.setAttribute("role","combobox");inp.setAttribute("aria-autocomplete","list");inp.setAttribute("aria-expanded","false");
+ S.L.hidden=false;place();
+ if(re){update();return}
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{S.L.classList.add("on","idle")}));
+ clearInterval(S.tickT);S.tickT=setInterval(()=>{if(S.cur&&!rm()&&!S.L.classList.contains("typing")){S.L.classList.add("idle");bump(15)}},1000);
+ clearInterval(S.watchT);S.watchT=setInterval(()=>{if(S.cur&&S.cur.isConnected&&S.cur.value!==S.lastQ)update()},160);
+ S.lastQ=inp.value;inp.value.trim()&&update()}
+function deactivate(){if(!S.L)return;const inp=S.cur;clearInterval(S.tickT);clearInterval(S.watchT);clearTimeout(genT);clearTimeout(S.gen2);S.openWanted=false;sizePanel();S.L.classList.remove("on","typing","rolling");inp&&inp.removeAttribute&&(inp.removeAttribute("aria-expanded"),inp.removeAttribute("aria-activedescendant"));S.cur=null;S.prov=null;S.items=[];S.sel=-1;
+ clearTimeout(S.offT);S.offT=setTimeout(()=>{if(!S.cur&&S.L){S.L.hidden=true;S.pn.classList.remove("open","fresh");S.H=0}},700)}
+D.addEventListener("focusin",e=>{if(qualifies(e.target))activate(e.target)},true);
+D.addEventListener("focusout",e=>{if(e.target!==S.cur)return;setTimeout(()=>{if(S.down)return;const a=D.activeElement;if(a&&qualifies(a)){activate(a);return}if(S.cur&&a===S.cur)return;deactivate()},200)},true);
+D.addEventListener("input",e=>{const t=e.target;if(t!==S.cur)return;const p=S.prov;
+ S.L.classList.remove("idle");S.L.classList.add("typing");bump(e.inputType&&e.inputType.startsWith("delete")?-40:40);clearTimeout(S.typT);S.typT=setTimeout(()=>{S.L&&S.L.classList.remove("typing");S.L&&S.L.classList.add("idle")},700);
+ if(p&&p.takeover&&p.takeover(t)){e.stopPropagation();p.onInput&&p.onInput(t.value,t)}update()},true);
+D.addEventListener("keydown",e=>{const t=e.target;if(t!==S.cur||!S.L)return;const open=S.openWanted&&S.items.length;
+ if((e.key==="ArrowDown"||e.key==="ArrowUp")&&open){e.preventDefault();e.stopPropagation();const n=S.items.length;mark(e.key==="ArrowDown"?(S.sel+1)%n:(S.sel<=0?n-1:S.sel-1));return}
+ if(e.key==="Enter"){const q=t.value.trim();if(open){e.preventDefault();e.stopPropagation();pick(S.sel>=0?S.sel:0);return}if(q&&S.prov&&S.prov.all&&S.prov.takeover&&S.prov.takeover(t)){e.preventDefault();e.stopPropagation();const p=S.prov;shut(false);p.all(q);return}}
+ if(e.key==="Escape"&&S.openWanted){e.preventDefault();e.stopPropagation();shut(false)}},true);
+D.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('[data-act="clear-search"]');if(b&&S.cur){S.openWanted=false;S.items=[];sizePanel();update()}},true);
+const re=()=>{S.cur&&requestAnimationFrame(place)};addEventListener("resize",re);addEventListener("scroll",re,true);if(window.visualViewport){visualViewport.addEventListener("resize",re);visualViewport.addEventListener("scroll",re)}
+window.QFSearch={update,place,state:S};
 })();
 </script>
 </body>
