@@ -6593,11 +6593,30 @@ const QINV={
   ret:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   adjust:'<path d="M5 6h9m4 0h1M5 12h3m4 0h7M5 18h11m4 0h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   edit:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
-  user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'},
+  user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  box:'<path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
+  tag:'<path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8" cy="8" r="1.4"/>',
+  hash:'<path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16"/>',
+  truck:'<path d="M3 6.5h11v10H3zM14 10h4l3 3v3.5h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
+  pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  shelf:'<path d="M4 4v16M20 4v16M4 9h16M4 15h16"/><path d="M7 6.5h4M13 12h4M7 17.5h5"/>'},
  svg(k){return`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${QINV.ICON[k]}</svg>`},
  dock(id){const tiles=[["stk-receive","receive","Receive","New stock in","#30A46C",!0],["stk-use","use","Use on job","Take it for a job","#F76B15",!0],["stk-transfer","move","Move","Change spot","#8E4EC6",R.locs().length>1],["qi-reserve","reserve","Reserve","Hold it for a job","#7C66DC",!0],["qi-return","ret","Return","Leftovers back","#05A2C2",QINV.usedJobs(id).length>0],["stk-adjust","adjust","Adjust","Fix the count","#E8A317",!0]].filter(t=>t[5]);
   return`<div class="qi-dock" role="group" aria-label="Stock actions">${tiles.map((t,i)=>`<button type="button" class="qi-act" data-act="${t[0]}" data-id="${id}" data-back="1" style="--c:${t[4]};--i:${i}"><span class="qi-ic">${QINV.svg(t[1])}</span><span class="qi-tx"><b>${t[2]}</b><small>${t[3]}</small></span></button>`).join("")}</div>`},
- decoProduct(id){const w=[...document.querySelectorAll("#modal-layer .modal-wrap")].pop(),f0=w&&w.querySelector(".modal-actions");if(!f0)return;f0.classList.add("qi-pfoot");const b=[...f0.querySelectorAll(".btn")].pop();if(!b)return;
+ /* header band at the top of a window: icon tile, kind + tag + status, title, chips. Stays pinned while the window scrolls. */
+ headBand(w,o){const m=w&&w.querySelector(".modal"),h2=m&&m.querySelector(":scope>h2");if(!h2||m.querySelector(":scope>.qi-ph"))return;
+  m.style.setProperty("--mp",(parseFloat(getComputedStyle(m).paddingTop)||20)+"px");
+  const hd=document.createElement("header");hd.className="qi-ph";hd.style.setProperty("--tc",o.tone||"#2AAFCF");
+  hd.innerHTML=`<span class="qi-ph-ic" aria-hidden="true">${QINV.svg(o.icon||"box")}</span><div class="qi-ph-m"><div class="qi-ph-eye"><span class="qi-ph-k">${p(o.kind||"")}</span>${o.tag||""}<span class="qi-ph-sp"></span>${o.status?`<span class="qi-ph-st" style="--sc:${o.status[1]}"><i></i>${p(o.status[0])}</span>`:""}</div></div>`;
+  const mm=hd.querySelector(".qi-ph-m");mm.appendChild(h2);
+  const ch=(o.chips||[]).filter(c=>c&&c.t);if(ch.length){const d=document.createElement("div");d.className="qi-ph-chips";d.innerHTML=ch.map((c,i)=>`<span class="qi-pc${c.mono?" mono":""}" style="--i:${i}" ${c.title?`title="${p(c.title)}"`:""}>${c.ic?QINV.svg(c.ic):""}${p(c.t)}</span>`).join("");mm.appendChild(d)}
+  m.insertBefore(hd,m.firstChild);const onS=()=>hd.classList.toggle("stuck",m.scrollTop>2);m.addEventListener("scroll",onS,{passive:!0});onS()},
+ prodHead(w,id){const itm=h.items[id];if(!itm)return;const on=Mt(R.stock(id).on),u=itm.unit&&itm.unit!=="ea"?" "+itm.unit:"",out=on<=0,low=!out&&R.isLow(itm),
+   st=out?["Out of stock","#E5484D"]:low?[`Low · ${ee(on)}${u} left`,"#E8A317"]:[`In stock · ${ee(on)}${u}`,"#30A46C"];
+  QINV.headBand(w,{kind:"Product",icon:"box",tone:out?"#E5484D":low?"#E8A317":"#2AAFCF",tag:QINV.useChip(itm),status:st,
+   chips:[{t:itm.mfr,ic:"tag",title:"Brand"},{t:itm.sku,ic:"hash",mono:1,title:"Part #"},{t:itm.vendor,ic:"truck",title:"Vendor"},{t:itm.category,title:"Category"}]});
+  const sub=w.querySelector(".inv-card>.inv-sub");sub&&(sub.hidden=!0)},
+ decoProduct(id){const w=[...document.querySelectorAll("#modal-layer .modal-wrap")].pop();QINV.prodHead(w,id);const f0=w&&w.querySelector(".modal-actions");if(!f0)return;f0.classList.add("qi-pfoot");const b=[...f0.querySelectorAll(".btn")].pop();if(!b)return;
   b.className="btn qi-editbtn";b.dataset.act="item-open";b.dataset.id=id;b.innerHTML=QINV.svg("edit")+"<span>Edit item</span>"},
  /* ---------- job Materials tab (managers) ---------- */
  materials(e){const job=e.id,q=QINV.quoted(job),pos=Ie.on("po")?We.forJob(job):[],rows=new Map,row=(k,name,sku)=>(rows.has(k)||rows.set(k,{k,name,sku,quoted:0,qcost:0,ordered:0,recv:0,held:0,used:0,ret:0,cost:0}),rows.get(k));
@@ -6727,6 +6746,27 @@ const QINV={
 .qi-act:hover .qi-ic{transform:rotate(-8deg) scale(1.08)}
 .qi-tx{display:flex;flex-direction:column;gap:2px;min-width:0}.qi-tx b{font:700 14.5px/1.15 var(--f-body)}.qi-tx small{font-size:11.5px;color:var(--muted);line-height:1.25}
 @keyframes qiRise{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.qi-ph{position:sticky;top:calc(-1*var(--mp,20px));z-index:3;display:flex;gap:14px;align-items:flex-start;margin:calc(-1*var(--mp,20px)) calc(-1*var(--mp,20px)) 16px;padding:calc(var(--mp,20px) + 2px) var(--mp,20px) 15px;border-radius:13px 13px 0 0;background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 20%,var(--raised,#14284a)) 0%,var(--raised,#14284a) 72%);border-bottom:1px solid color-mix(in srgb,var(--tc) 28%,var(--line-2,#2a3c5c));transition:box-shadow .25s ease}
+.qi-ph::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:13px 13px 0 0;background:linear-gradient(90deg,#F39A1E,var(--tc) 55%,#2AAFCF)}
+.qi-ph.stuck{box-shadow:0 14px 26px -16px rgba(0,0,0,.7)}
+.qi-ph-ic{flex:0 0 52px;height:52px;display:grid;place-items:center;border-radius:15px;color:#fff;background:linear-gradient(150deg,color-mix(in srgb,var(--tc) 88%,#fff),color-mix(in srgb,var(--tc) 62%,#000));box-shadow:0 10px 22px -8px color-mix(in srgb,var(--tc) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.25);animation:qiPhPop .5s cubic-bezier(.34,1.56,.64,1) both}
+.qi-ph-ic svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.qi-ph-m{flex:1;min-width:0}
+.qi-ph-eye{display:flex;align-items:center;gap:8px;min-height:24px;margin-bottom:5px}.qi-ph-sp{flex:1}
+.qi-ph-k{font:700 10.5px/1 var(--f-mono,monospace);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--tc) 65%,var(--ink,#fff))}
+.qi-ph-eye .chip{margin:0}
+.qi-ph h2{margin:0;font:700 21px/1.22 var(--f-display);letter-spacing:-.01em;overflow-wrap:anywhere;animation:qiPhRise .4s ease both .05s}
+.qi-ph-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.qi-pc{display:inline-flex;align-items:center;gap:5px;min-height:27px;padding:0 10px;border-radius:99px;font:500 12.5px/1 var(--f-body);color:var(--ink-2);background:color-mix(in srgb,var(--ink,#fff) 6%,transparent);border:1px solid var(--line-2,#2a3c5c);animation:qiPhRise .4s ease both;animation-delay:calc(var(--i,0)*50ms + 120ms)}
+.qi-pc.mono{font-family:var(--f-mono,monospace);font-size:12px;letter-spacing:.02em}
+.qi-pc svg.i{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.qi-ph-st{display:inline-flex;align-items:center;gap:7px;min-height:26px;padding:0 11px;border-radius:99px;font:700 12px/1 var(--f-body);color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,transparent);border:1px solid color-mix(in srgb,var(--sc) 42%,transparent);white-space:nowrap}
+.qi-ph-st i{width:7px;height:7px;border-radius:50%;background:var(--sc);animation:qiPhPulse 2.4s ease-out infinite}
+@keyframes qiPhPop{0%{transform:scale(.55) rotate(-14deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes qiPhRise{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
+@keyframes qiPhPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--sc) 65%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
+@media (max-width:720px){.qi-ph{gap:12px;padding-bottom:14px}.qi-ph-ic{flex-basis:44px;height:44px;border-radius:13px}.qi-ph-ic svg.i{width:23px;height:23px}.qi-ph h2{font-size:19px}}
+@media (prefers-reduced-motion:reduce){.qi-ph-ic,.qi-ph h2,.qi-pc,.qi-ph-st i{animation:none!important}}
 .modal-actions.qi-pfoot{justify-content:space-between;align-items:center}
 .qi-editbtn{display:inline-flex;align-items:center;gap:9px;height:48px;padding:0 22px 0 18px;border-radius:99px;border:1px solid transparent!important;background:linear-gradient(180deg,#5C9BFF,#3B7BFF)!important;color:#fff!important;font:700 15px/1 var(--f-body);box-shadow:0 10px 26px rgba(30,80,200,.38),0 2px 6px rgba(0,0,0,.3);transition:transform .14s,box-shadow .14s}
 .qi-editbtn svg.i{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -6826,7 +6866,10 @@ Object.assign(QINV,{
    <div class="qi-lvt"><div class="qi-lvr head"><span>Part</span><span>Here</span><span>Min</span><span>Max</span></div>${items.map(i=>{const v=QINV.lvOf(i,loc)||{},have=Mt(R.stock(i.id).locs[loc]||0);return`<div class="qi-lvr" data-id="${i.id}"><span class="ir-name"><b>${p(i.name)}</b><small>${p(i.sku||"")}</small></span><span class="${v.min&&have<v.min?"neg":""}"><b>${ee(have)}</b></span><input data-lv="min" inputmode="decimal" value="${v.min||""}" placeholder="—" aria-label="Minimum"><input data-lv="max" inputmode="decimal" value="${v.max||""}" placeholder="—" aria-label="Maximum"></div>`}).join("")}</div>
    <div class="field"><label for="lp-add">Add a part to this location’s list</label><input id="lp-add" data-own-enter placeholder="Name, part # or barcode, then Enter" autocomplete="off"></div>`,
    actions:[{label:"Close",kind:"primary"}]});if(!m)return;
-  m.querySelector("#lp-own").addEventListener("change",e=>{const o={...R.cfg().locOwner||{}};for(const k of Object.keys(o))QINV.L(k)===loc&&delete o[k];e.target.value&&(o[loc]=e.target.value);R.saveCfg({locOwner:o});x(e.target.value?`${loc} is now ${h.people[e.target.value].name}’s`:`${loc} has no driver`)});
+  {const who=QINV.ownerName(loc),anyLv=items.some(i=>{const v=QINV.lvOf(i,loc);return v&&v.min});QINV.headBand(m,{kind:"Location",icon:/van|truck|car/i.test(loc)?"truck":/shelf|stock|ware|shop|room/i.test(loc)?"shelf":"pin",tone:"#8E4EC6",
+   tag:R.defLoc()===loc?'<span class="chip">Default</span>':"",status:low?[`${low} below minimum`,"#E8A317"]:anyLv?["Stocked","#30A46C"]:null,
+   chips:[{t:who||"No driver",ic:"user",title:"Driven / looked after by"},{t:`${items.length} part${items.length===1?"":"s"} on its list`,ic:"box"}]})}
+  m.querySelector("#lp-own").addEventListener("change",e=>{const o={...R.cfg().locOwner||{}};for(const k of Object.keys(o))QINV.L(k)===loc&&delete o[k];e.target.value&&(o[loc]=e.target.value);R.saveCfg({locOwner:o});x(e.target.value?`${loc} is now ${h.people[e.target.value].name}’s`:`${loc} has no driver`);const c=m.querySelector('.qi-pc[title^="Driven"]');c&&(c.lastChild.textContent=e.target.value?h.people[e.target.value].name:"No driver")});
   m.addEventListener("change",e=>{const t=e.target;if(!t.dataset.lv)return;const row=t.closest(".qi-lvr"),mn=row.querySelector('[data-lv="min"]').value.trim(),mx=row.querySelector('[data-lv="max"]').value.trim(),it=h.items[row.dataset.id];
    const a=mn?QINV.qty(mn,it.unit,{allowZero:!0}):0,b=mx?QINV.qty(mx,it.unit,{allowZero:!0}):0;if(typeof a=="string")return x(a);if(typeof b=="string")return x(b);if(b&&a>b)return x("The maximum must be at least the minimum");QINV.setLv(it.id,loc,a,b);t.classList.add("qi-saved");setTimeout(()=>t.classList.remove("qi-saved"),900)});
   m.querySelector("#lp-add").addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault(),e.stopPropagation();const v=e.target.value.trim();if(!v)return;const hit=R.find(v)||Xs(v,{limit:50}).find(i=>i.track);if(!hit||!hit.track)return x("No tracked part matches that");if(!QINV.lvOf(hit,loc))QINV.setLv(hit.id,loc,1,0);pt();setTimeout(()=>QINV.locPage(loc),40)})},
