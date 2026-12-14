@@ -1729,7 +1729,8 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .dk-svg.walls .dk-structure { opacity: 1; }
 .dk-svg.walls .dk-wallface { opacity: .13; }
 .dk-svg.walls .dk-doorg { opacity: .24; }
-.dk-svg.walls .dk-routes { animation: dkFadeIn .6s .15s both; }
+/* the wires fade in only when switching to the wall view, never on a redraw */
+.dk-svg.walls.fresh .dk-routes { animation: dkFadeIn .6s .15s both; }
 .dk-plenum { fill: #6f86ab; font-family: var(--font); font-weight: 700; letter-spacing: .25px; }
 .dk-tag { fill: #9fb3d1; font-family: var(--font); font-weight: 600; }
 .dk-hit { fill: transparent; stroke: none; }
@@ -2041,6 +2042,20 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .phone .dk-st-foot .dk-sum, .phone .dk-st-foot .dk-legend span { flex: none; }
 .phone .dk-st-foot { gap: 8px; }
 .phone .dk-where { font-size: 12px; }
+
+/* ---------- zoom in the big view ---------- */
+.dk-st-canvas { touch-action: none; overflow: hidden; }
+.dk-zoom { position: absolute; right: 14px; bottom: 12px; z-index: 6; display: inline-flex; align-items: center; padding: 3px; gap: 2px; border-radius: 99px; background: rgba(8,14,26,.82); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(8px); box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+.dk-zoom button { min-width: 36px; height: 36px; padding: 0 10px; border: 0; border-radius: 99px; background: transparent; color: #dbe6f6; font: 700 12.5px var(--font); cursor: pointer; display: inline-grid; place-items: center; transition: background .15s, color .15s; }
+.dk-zoom button svg { width: 18px; height: 18px; }
+.dk-zoom button:hover { background: rgba(255,255,255,.1); color: #fff; }
+.dk-zoom .dk-zpct { min-width: 56px; font-variant-numeric: tabular-nums; }
+.dk-stage.zoomed .dk-zoom .dk-zpct { color: #9fe6ff; }
+.touch .dk-zoom button { min-width: 44px; height: 44px; }
+.touch .dk-zoom .dk-zpct { min-width: 60px; }
+.dk-stage.zoomed .dk-st-canvas { cursor: grab; }
+.dk-stage.panning .dk-st-canvas, .dk-stage.panning .dk-st-canvas * { cursor: grabbing !important; }
+.phone .dk-zoom { right: 8px; bottom: 8px; }
 </style></head>
 <body data-view="home">
 
@@ -18291,7 +18306,7 @@ const DKArt = {
     const parts = k.parts.slice().sort((a, c) => (DoorKit.info(a).face === 'frame') - (DoorKit.info(c).face === 'frame')).map(p => this.part(k, p, Y, P, { sel: o.sel, big: o.big, labels: o.labels, mag: o.mag || 1, up })).join('');
     const dimP = o.dims && k.parts.find(p => p.id === o.dims);
     const floorBand = below ? `<rect x="${b.x0}" y="${Y(0)}" width="${b.x1 - b.x0}" height="16" fill="url(#${P}-plenum)"/><text x="${b.x0 + 2.5}" y="${Y(-10)}" class="dk-plenum" font-size="2.6">BELOW THE FLOOR · head end is down here</text>` : '';
-    return `<svg class="dk-svg${wall ? ' walls' : ''}${o.big ? ' big' : ''}" viewBox="${vb.map(v => this.n(v)).join(' ')}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" data-top="${top}" data-vb="${vb.map(v => this.n(v)).join(' ')}">
+    return `<svg class="dk-svg${wall ? ' walls' : ''}${o.big ? ' big' : ''}${o.fresh ? ' fresh' : ''}" viewBox="${vb.map(v => this.n(v)).join(' ')}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" data-top="${top}" data-vb="${vb.map(v => this.n(v)).join(' ')}">
       ${this.defs(P, k)}
       ${floorBand}
       <rect x="${b.x0}" y="${Y(0)}" width="${b.x1 - b.x0}" height="${below ? 1.2 : 3}" fill="url(#${P}-floor)"/>
@@ -18301,7 +18316,7 @@ const DKArt = {
       <g class="dk-doorg">${this.door(k, P, Y, g)}</g>
       <g class="dk-routes">${wall ? this.routes(k, P, Y, o) : ''}</g>
       <g class="dk-parts">${parts}</g>
-      ${dimP ? this.dims(k, dimP, Y, o) : ''}
+      <g class="dk-dimwrap">${dimP ? this.dims(k, dimP, Y, o) : ''}</g>
     </svg>`;
   },
 
@@ -18363,7 +18378,7 @@ const DKPanel = {
     const pct = Math.round((done / Math.max(1, total)) * 100);
     return `
       <div class="dk-card${this.view === 'wall' ? ' walls' : ''}">
-        <div class="dk-scene" id="dk-scene">${DKArt.scene(k, { id: 'dkp' + d.id.replace(/\W/g, ''), mode: this.view, sel: this.sel, tight: true, mag: 1.9, aspect: this.aspect(), dims: this.sel })}</div>
+        <div class="dk-scene" id="dk-scene">${DKArt.scene(k, { id: 'dkp' + d.id.replace(/\W/g, ''), mode: this.view, sel: this.sel, tight: true, mag: 1.9, aspect: this.aspect(), dims: this.sel, fresh: this.freshView() })}</div>
         <div class="dk-ctop"><span class="dk-vlabel">${this.view === 'wall' ? 'Inside the wall' : 'Door · outside view'}</span>
           <button class="dk-big" id="dk-big" title="Make larger: move parts and pick models">${ic('ArrowsMaximize')}<span>Make larger</span></button></div>
         <div class="dk-vseg" role="group" aria-label="View"><button data-dkview="door" aria-pressed="${this.view === 'door'}">${ic('Door')}<span>Door</span></button><button data-dkview="wall" aria-pressed="${this.view === 'wall'}">${ic('Wall')}<span>Inside the wall</span></button></div>
@@ -18385,6 +18400,8 @@ const DKPanel = {
       <div class="dk-trayrow"><button class="btn sm dk-add" id="dk-traybtn" aria-expanded="${this.open === 'tray'}">${ic('Plus')}<span>Add a part</span></button>${!k.alarm ? `<button class="btn sm ghost" id="dk-addalarm">${ic('Bell')}<span>Alarm contact</span></button>` : ''}</div>
       ${this.open === 'tray' ? `<div class="dk-tray">${DK_EXTRAS.map(x => `<button class="dk-tile" data-dkextra="${x}"><span class="dk-tsvg">${this.partIcon(x)}</span><span>${esc(DK_KINDS[x].n)}</span></button>`).join('')}</div>` : ''}`;
   },
+  /* true once right after switching Door / Inside the wall, so the wires fade in then and not on every change */
+  freshView() { const f = this._lastView !== this.view; this._lastView = this.view; return f; },
   /* the picture fills the panel's width: wide panel = more wall, narrow panel = closer in on the door */
   aspect() { const w = ((Side.el && Side.el.clientWidth) || 380) - 34, h = Device.phone ? 184 : 214; return Math.max(0.9, w / h); },
   partIcon(kind, chosen = false) {
@@ -18636,12 +18653,12 @@ const DKInstall = {
 
 const DKStage = {
   MAG: 1.35,
-  d: null, el: null, sel: null, bar: null, draft: null, vbLock: null, _raf: 0,
+  d: null, el: null, sel: null, bar: null, draft: null, vbLock: null, _raf: 0, zoom: 1, zc: null, _view: null,
 
   open(d, { part = null, bar = false } = {}) {
     this.close(true);
     this.d = d; DoorKit.ensure(d);
-    this.sel = part || null;
+    this.sel = part || null; this.zoom = 1; this.zc = null; this._view = null;
     const el = this.el = document.createElement('div');
     el.className = 'dk-stage';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Door kit: ' + (d.label || ''));
@@ -18651,7 +18668,8 @@ const DKStage = {
         <div class="dk-vseg" role="group" aria-label="View"><button data-stview="door">${ic('Door')}<span>Door</span></button><button data-stview="wall">${ic('Wall')}<span>Inside the wall</span></button></div>
         <button class="dk-big dk-shrink" id="dk-st-done" title="Back to the panel (Esc)">${ic('ArrowsMinimize')}<span>Done</span></button>
       </div>
-      <div class="dk-st-canvas" id="dk-st-canvas"><div class="dk-st-svg" id="dk-st-svg"></div><div class="dk-st-bars" id="dk-st-bars"></div></div>
+      <div class="dk-st-canvas" id="dk-st-canvas"><div class="dk-st-svg" id="dk-st-svg"></div><div class="dk-st-bars" id="dk-st-bars"></div>
+        <div class="dk-zoom" role="group" aria-label="Zoom"><button data-z="out" aria-label="Zoom out">${ic('Minus')}</button><button data-z="fit" class="dk-zpct" aria-label="Fit the whole door">Fit</button><button data-z="in" aria-label="Zoom in">${ic('Plus')}</button></div></div>
       <div class="dk-st-foot" id="dk-st-foot"></div>
     </div>`;
     document.body.appendChild(el);
@@ -18659,7 +18677,13 @@ const DKStage = {
     el.querySelector('.dk-st-back').onclick = () => this.close();
     el.querySelector('#dk-st-done').onclick = () => this.close();
     el.querySelectorAll('[data-stview]').forEach(b => b.onclick = () => { DKPanel.view = b.dataset.stview; this.closeBar(true); this.paint(); if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true); });
+    el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { const z = b.dataset.z; this.zoomTo(z === 'fit' ? 1 : this.zoom * (z === 'in' ? 1.6 : 1 / 1.6)); });
     this._key = e => {
+      if (!e.target.closest('input, textarea, select') && !e.ctrlKey && !e.metaKey) {
+        if (e.key === '+' || e.key === '=') { e.preventDefault(); this.zoomTo(this.zoom * 1.6); return; }
+        if (e.key === '-' || e.key === '_') { e.preventDefault(); this.zoomTo(this.zoom / 1.6); return; }
+        if (e.key === '0') { e.preventDefault(); this.zoomTo(1); return; }
+      }
       if (e.key !== 'Escape') return;
       e.preventDefault(); e.stopPropagation();
       if (this.bar) this.closeBar(); else this.close();
@@ -18684,7 +18708,8 @@ const DKStage = {
     if (d && Side.mode === 'device' && Side.id === d.id) { if (this.sel) DKPanel.sel = this.sel; Side.renderDevice(true); }
   },
 
-  paint() {
+  /* full redraw; with live = true (while dragging) only the moving layers are swapped so nothing else flickers or shifts */
+  paint(live = false) {
     if (!this.el || !this.d) return;
     const d = this.d, k = d.kit, view = DKPanel.view;
     this.el.querySelectorAll('[data-stview]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.stview === view)));
@@ -18692,11 +18717,80 @@ const DKStage = {
     const hr = host.getBoundingClientRect(), asp = hr.width && hr.height ? hr.width / hr.height : 1.6;
     const sel = this.sel && k.parts.find(p => p.id === this.sel);
     const edit = view === 'wall' && sel && DKRoute.cableType(k, sel) ? sel.id : null;
-    host.innerHTML = DKArt.scene(k, { id: 'dkst', mode: view, sel: this.sel, big: true, labels: true, mag: this.MAG, tight: asp < 1.05, aspect: asp,
-      dims: this.sel, edit, draft: this.draft, vbMin: this.vbLock });
-    host.classList.toggle('walls', view === 'wall');
+    const fresh = this._view !== view; this._view = view;
+    const html = DKArt.scene(k, { id: 'dkst', mode: view, sel: this.sel, big: true, labels: true, mag: this.MAG, tight: asp < 1.05, aspect: asp,
+      dims: this.sel, edit, draft: this.draft, vbMin: this.vbLock, fresh });
+    const old = host.querySelector('svg');
+    if (live && old) {
+      const t = document.createElement('template'); t.innerHTML = html.trim();
+      const ns = t.content.querySelector('svg');
+      for (const c of ['.dk-doorg', '.dk-routes', '.dk-parts', '.dk-dimwrap']) { const a = old.querySelector(c), b = ns.querySelector(c); if (a && b) a.innerHTML = b.innerHTML; }
+      old.dataset.vb = ns.dataset.vb;
+      this.applyZoom(old);
+    } else {
+      host.innerHTML = html;
+      host.classList.toggle('walls', view === 'wall');
+      this.applyZoom(host.querySelector('svg'));
+      this.paintFoot();
+    }
     this.sizeHandles(host);
-    this.paintFoot();
+    if (this.bar) this.placeBar();
+  },
+
+  /* ---------- zoom: pinch, wheel / trackpad, buttons, keys; drag an empty spot to slide around ---------- */
+  ZMAX: 8,
+  applyZoom(svg) {
+    if (!svg) return;
+    const base = svg.dataset.vb.split(' ').map(Number);
+    if (this.zoom <= 1.001) { this.zoom = 1; this.zc = null; svg.setAttribute('viewBox', base.join(' ')); }
+    else {
+      /* zoomed in, the view fills the whole space (no empty bands), sized from the fitted scale */
+      const r = svg.getBoundingClientRect(), fit = Math.min(r.width / base[2], r.height / base[3]) || 1, sc = fit * this.zoom;
+      const w = r.width ? r.width / sc : base[2] / this.zoom, h = r.height ? r.height / sc : base[3] / this.zoom;
+      let [cx, cy] = this.zc || [base[0] + base[2] / 2, base[1] + base[3] / 2];
+      const mid = (lo, len, v) => len >= base[lo + 2] ? base[lo] + base[lo + 2] / 2 : clamp(v, base[lo] + len / 2, base[lo] + base[lo + 2] - len / 2);
+      cx = mid(0, w, cx); cy = mid(1, h, cy);
+      this.zc = [cx, cy];
+      svg.setAttribute('viewBox', `${cx - w / 2} ${cy - h / 2} ${w} ${h}`);
+    }
+    const pct = this.el && this.el.querySelector('.dk-zpct');
+    if (pct) { pct.textContent = this.zoom > 1.001 ? Math.round(this.zoom * 100) + '%' : 'Fit'; this.el.classList.toggle('zoomed', this.zoom > 1.001); }
+  },
+  /* screen point -> viewBox point (the drawing's own coordinates, before the floor flip) */
+  vbPoint(svg, cx, cy) { const p = svg.createSVGPoint(); p.x = cx; p.y = cy; return p.matrixTransform(svg.getScreenCTM().inverse()); },
+  /* zoom so the spot under (cx, cy) stays put */
+  zoomAt(z, cx, cy) {
+    const svg = this.svg(); if (!svg) return;
+    z = clamp(z, 1, this.ZMAX);
+    if (cx == null) { const r = svg.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    const before = this.vbPoint(svg, cx, cy);
+    if (!this.zc) { const b = svg.dataset.vb.split(' ').map(Number); this.zc = [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
+    this.zoom = z; this.applyZoom(svg);
+    const after = this.vbPoint(svg, cx, cy);
+    if (this.zc) { this.zc = [this.zc[0] + before.x - after.x, this.zc[1] + before.y - after.y]; this.applyZoom(svg); }
+    this.afterZoom();
+  },
+  /* smooth zoom for the buttons and keys */
+  zoomTo(z, cx, cy) {
+    z = clamp(z, 1, this.ZMAX);
+    const z0 = this.zoom, t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
+    cancelAnimationFrame(this._zr);
+    const step = now => {
+      const t = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - t, 3);
+      this.zoomAt(z0 * Math.pow(z / z0, e), cx, cy);
+      if (t < 1) this._zr = requestAnimationFrame(step);
+    };
+    this._zr = requestAnimationFrame(step);
+  },
+  panBy(dx, dy) {
+    const svg = this.svg(); if (!svg || this.zoom <= 1.001 || !this.zc) return;
+    const m = svg.getScreenCTM(); if (!m) return;
+    this.zc = [this.zc[0] - dx / m.a, this.zc[1] - dy / m.d];
+    this.applyZoom(svg); this.afterZoom();
+  },
+  afterZoom() {
+    const host = this.el && this.el.querySelector('#dk-st-svg'); if (!host) return;
+    this.sizeHandles(host);
     if (this.bar) this.placeBar();
   },
   /* wire handles are drawn in inches; make them a comfortable size on screen (about 44px to tap, bigger knobs on touch) */
@@ -18707,7 +18801,8 @@ const DKStage = {
     if (!ppi) return;
     const s = clamp(44 / (4.4 * ppi), 0.8, 4), vis = clamp(Device.touch ? s : Math.sqrt(s), 0.8, 2.4);
     hs.forEach(h => {
-      h.setAttribute('transform', h.getAttribute('transform') + ` scale(${vis.toFixed(3)})`);
+      if (!h.dataset.t0) h.dataset.t0 = h.getAttribute('transform');
+      h.setAttribute('transform', h.dataset.t0 + ` scale(${vis.toFixed(3)})`);
       const hit = h.querySelector('.dk-rhit'); if (hit) hit.setAttribute('transform', `scale(${(s / vis).toFixed(3)})`);
     });
   },
@@ -18722,13 +18817,14 @@ const DKStage = {
       const tip = sel && DKRoute.cableType(k, sel)
         ? (T ? 'Drag a wire to reroute it · <b>press and hold</b> a wire to add a bend · press and hold a bend to take it out' : 'Drag a wire to reroute it · <b>double-click</b> a wire to add a bend · double-click a bend to take it out')
         : 'Tap a part or a wire to shape its route';
-      foot.innerHTML = `<div class="dk-fl2"><p class="dk-hint">${tip}</p>${sel && DKRoute.custom(k, sel) ? '<button class="btn sm ghost" id="dk-st-rreset">Reset this wire</button>' : ''}</div>${where}
+      const zt = T ? ' · pinch to zoom' : ' · scroll to zoom';
+      foot.innerHTML = `<div class="dk-fl2"><p class="dk-hint">${tip}${zt}</p>${sel && DKRoute.custom(k, sel) ? '<button class="btn sm ghost" id="dk-st-rreset">Reset this wire</button>' : ''}</div>${where}
         <div class="dk-legend">${[['reader', 'Readers'], ['lock', 'Lock power'], ['rex', 'REX'], ['dps', 'Door contacts'], ['alarm', 'Alarm']].filter(([r]) => k.parts.some(p => p.role.startsWith(r) && DKRoute.cableType(k, p))).map(([r, n]) => `<span><i style="background:${DK_ROUTE_COLORS[r]}"></i>${n}</span>`).join('')}<span><i class="dr"></i>Drill</span></div>
         <div class="dk-sums">${sum(t.cable, ' ft')}${sum(t.race, ' ft')}${sum(t.boxes, '')}</div>`;
       const rr = foot.querySelector('#dk-st-rreset');
       if (rr) rr.onclick = () => { DKRoute.reset(k, sel); DoorKit.changed(d); toast('Wire back to the automatic route'); };
     } else {
-      foot.innerHTML = `<p class="dk-hint">${T ? 'Drag a part to move it · <b>press and hold</b> a part to pick its model' : 'Drag a part to move it · <b>double-click</b> a part to pick its model'}</p>${where}
+      foot.innerHTML = `<p class="dk-hint">${T ? 'Drag a part to move it · <b>press and hold</b> a part to pick its model · pinch to zoom' : 'Drag a part to move it · <b>double-click</b> a part to pick its model · scroll to zoom'}</p>${where}
         <div class="dk-legend"><span><i class="g"></i>Glowing gold: still needs a model</span><span><i class="s"></i>Solid: chosen</span><span><i class="in">IN</i>Inside face</span></div>`;
     }
   },
@@ -18739,17 +18835,45 @@ const DKStage = {
   /* redraw at most once a frame while something is being dragged; the view keeps its size so nothing jumps */
   live() {
     if (this._raf) return;
-    this._raf = requestAnimationFrame(() => { this._raf = 0; this.paint(); });
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this.paint(true); });
   },
   wireCanvas() {
     const cv = this.el.querySelector('#dk-st-canvas');
-    let drag = null, holdT = 0;
+    let drag = null, holdT = 0, pinch = null, pan = null, lastEmpty = null;
+    const ptrs = new Map();
     const snap = v => Math.round(v * 4) / 4;
+    const capture = id => { try { cv.setPointerCapture(id); } catch (er) { /* no live pointer */ } };
+    /* a drag that was moving when a second finger came down: keep what it did */
+    const finish = dr => {
+      if (!dr || !dr.moved) return;
+      this.el.classList.remove('dragging');
+      if (dr.kind === 'part') dr.p.moved = true;
+      else if (this.draft) { DKRoute.save(this.d.kit, dr.p, this.draft.P); this.draft = null; }
+      this.vbLock = null; DoorKit.changed(this.d);
+    };
+    const two = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
     cv.addEventListener('pointerdown', e => {
-      if (!this.d || e.button > 0) return;
-      const k = this.d.kit, svg = this.svg(); if (!svg) return;
+      if (!this.d || e.button > 0 || e.target.closest('.dk-zoom, .dk-bar')) return;
+      if (e.isPrimary) { ptrs.clear(); pinch = null; }   /* a new first touch: forget any finger whose lift was missed */
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const svg = this.svg(); if (!svg) return;
+      /* two fingers: pinch to zoom (and slide) */
+      if (ptrs.size === 2) {
+        clearTimeout(holdT); finish(drag); drag = null; pan = null;
+        const t = two(), m = this.vbPoint(svg, t.x, t.y);
+        if (!this.zc) { const b = svg.dataset.vb.split(' ').map(Number); this.zc = [b[0] + b[2] / 2, b[1] + b[3] / 2]; }
+        pinch = { d0: t.d, z0: this.zoom, mx: m.x, my: m.y };
+        capture(e.pointerId); e.preventDefault(); return;
+      }
+      if (ptrs.size > 2) return;
+      const k = this.d.kit;
       const rh = e.target.closest('[data-rh]'), wire = !rh && e.target.closest('[data-rw]'), g = !rh && !wire && e.target.closest('.dk-part');
-      if (!rh && !wire && !g) return;
+      if (!rh && !wire && !g) {
+        /* an empty spot: slide the view around when zoomed in; a double tap zooms */
+        pan = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, pid: e.pointerId, moved: false };
+        if (this.zoom > 1.001) { capture(e.pointerId); this.el.classList.add('panning'); }
+        return;
+      }
       if (this.bar && !(g && this.bar.part === g.dataset.part)) this.closeBar();
       const s = this.toScene(svg, e.clientX, e.clientY);
       const base = { x0: e.clientX, y0: e.clientY, moved: false, pid: e.pointerId, s0: s };
@@ -18766,12 +18890,27 @@ const DKStage = {
         const p = k.parts.find(q => q.id === g.dataset.part); if (!p) return;
         drag = { ...base, kind: 'part', id: p.id, p, dx: s.x - p.x, dy: s.y - p.y };
       }
-      try { cv.setPointerCapture(e.pointerId); } catch (er) { /* no live pointer (synthetic event) */ }
+      capture(e.pointerId);
       clearTimeout(holdT);
       if (e.pointerType !== 'mouse') holdT = setTimeout(() => { if (drag && !drag.moved) { const dr = drag; drag = null; this.hold(dr); } }, 520);
       e.preventDefault();
     });
     cv.addEventListener('pointermove', e => {
+      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch) {
+        if (ptrs.size < 2) return;
+        const svg = this.svg(); if (!svg) return;
+        const t = two();
+        this.zoom = clamp(pinch.z0 * t.d / pinch.d0, 1, this.ZMAX); this.applyZoom(svg);
+        if (this.zc) { const a = this.vbPoint(svg, t.x, t.y); this.zc = [this.zc[0] + pinch.mx - a.x, this.zc[1] + pinch.my - a.y]; this.applyZoom(svg); }
+        this.afterZoom(); e.preventDefault(); return;
+      }
+      if (pan && e.pointerId === pan.pid) {
+        if (!pan.moved && Math.hypot(e.clientX - pan.x0, e.clientY - pan.y0) < 4) return;
+        pan.moved = true;
+        this.panBy(e.clientX - pan.x, e.clientY - pan.y); pan.x = e.clientX; pan.y = e.clientY;
+        return;
+      }
       if (!drag || e.pointerId !== drag.pid) return;
       if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < (e.pointerType === 'mouse' ? 3 : 8)) return;
       const k = this.d.kit, svg = this.svg(); if (!svg) return;
@@ -18802,6 +18941,17 @@ const DKStage = {
       this.live();
     });
     const end = e => {
+      if (e) ptrs.delete(e.pointerId);
+      if (pinch) { if (ptrs.size < 2) { pinch = null; pan = null; drag = null; } return; }
+      if (pan && e && e.pointerId === pan.pid) {
+        const pn = pan; pan = null; this.el.classList.remove('panning');
+        if (!pn.moved && e.type === 'pointerup') {
+          const now = Date.now(), l = lastEmpty;
+          if (l && now - l.t < 400 && Math.hypot(l.x - e.clientX, l.y - e.clientY) < 30) { lastEmpty = null; this.zoomTo(this.zoom < 3 ? this.zoom * 2 : 1, e.clientX, e.clientY); }
+          else lastEmpty = { t: now, x: e.clientX, y: e.clientY };
+        }
+        return;
+      }
       clearTimeout(holdT);
       if (!drag || (e && e.pointerId !== drag.pid)) return;
       const dr = drag; drag = null;
@@ -18820,6 +18970,14 @@ const DKStage = {
       this.clickTwice(dr, e);
     };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    /* mouse wheel zooms; a trackpad pinch zooms; two-finger trackpad scrolling slides the view when zoomed in */
+    cv.addEventListener('wheel', e => {
+      if (e.target.closest('.dk-bar')) return;
+      e.preventDefault();
+      const line = e.deltaMode === 1, wheelish = line || (Math.abs(e.deltaY) >= 40 && Math.abs(e.deltaX) < 1 && Number.isInteger(e.deltaY));
+      if (e.ctrlKey || wheelish) this.zoomAt(this.zoom * Math.exp(-(line ? e.deltaY * 16 : e.deltaY) * (e.ctrlKey ? 0.012 : 0.0022)), e.clientX, e.clientY);
+      else this.panBy(-e.deltaX, -e.deltaY);
+    }, { passive: false });
     cv.addEventListener('click', e => { if (!e.target.closest('.dk-part') && !e.target.closest('.dk-bar') && !e.target.closest('[data-rw],[data-rh]') && this.bar) this.closeBar(); });
     cv.addEventListener('keydown', e => { const g = e.target.closest('.dk-part'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.select(g.dataset.part); this.openBar(g.dataset.part); } });
   },
