@@ -17010,6 +17010,318 @@ const HubField = {
   },
 };
 
+/* ---- 18y-guide.js ---- */
+/* ===== Install guide: turns everything on a map into a step-by-step install guide, in four phases =====
+   - InstallGuide.build(project) → { name, client, address, plans, phases: [{ id, name, steps }] }
+   - Steps have stable ids made from the map's own ids, so check marks in the Hub survive edits to the map:
+       c.<run>  conduit   ·  r.<run>.<wire> / r.<device>  pull cable  ·  b.<device>  box / mount
+       m.<device>  mount & terminate  ·  p.<device>  set up head-end gear  ·  s.<system>  set up / enroll a system's devices
+       t.<device>  test  ·  door kit parts use <kit>~<part> as the device id  ·  x.<id>  steps a PM added
+   - Each step lists the devices it counts toward (devs) and its share (role: box, mount, prog, test) for the progress report;
+     pull steps carry their cable type and feet instead.
+   - No prices anywhere: techs read this. ===== */
+const InstallGuide = {
+  PHASES: [['rough', 'Rough-in'], ['trim', 'Trim-out'], ['prog', 'Program & set up'], ['test', 'Test & close out']],
+  /* things on a map that nobody installs (structure, not gear) */
+  SKIP_TYPES: new Set(['door', 'door-double', 'overhead', 'gate', 'outlet', 'elec-panel', 'pano360']),
+  SKIP_STATUS: new Set(['existing', 'remove']),
+  HEAD_TYPES: new Set(['nvr', 'acu', 'alarm-panel', 'switch', 'server', 'router', 'amp', 'ic-server', 'ic-master', 'psu', 'ups', 'page-ctl', 'vms-ws', 'receiver', 'communicator', 'patch', 'rack', 'elevator-ctl']),
+  HEAD_RX: /recorder|\bnvr\b|\bdvr\b|server|switch|panel|controller|power supply/i,
+  /* what setting up each system's devices means, in the crew's words */
+  SETUP: {
+    video: ['Add the cameras to the recorder', 'Name each camera, set its address, aim and focus it, and set recording.'],
+    access: ['Enroll the doors and readers', 'Add each door to the access software, set lock times and schedules, and test a badge.'],
+    alarm: ['Program the zones', 'Program each device as a zone with its name, then check the panel sees it.'],
+    pa: ['Set up the speaker zones', 'Set each zone, tap and volume.'],
+    intercom: ['Program the stations', 'Name each station and set who it calls.'],
+    network: ['Set up the network gear', 'Patch, label and set up each port and access point.'],
+    power: ['Set up power', 'Check outputs, batteries and supervision.'],
+    doors: ['Adjust the door hardware', 'Set closers, operators and hold-opens.'],
+  },
+  ROLE_ORDER: { conduit: 0, box: 1, pull: 2, mount: 3, program: 4, setup: 5, test: 6, custom: 7 },
+
+  /* ---------- helpers ---------- */
+  natural(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }); },
+  inPoly(pt, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
+    }
+    return inside;
+  },
+  ft(n) { return n == null ? 'length not measured' : `${Math.round(n)} ft`; },
+  /* a device's name for the crew: its label, or its type and a number */
+  namer(p) {
+    const seen = new Map(), names = new Map();
+    for (const pl of p.plans) for (const d of pl.devices) {
+      if (d.label) { names.set(d.id, d.label); continue; }
+      const t = HubField.typeOf(p, d.type) || {}, base = t.name || 'Device', n = (seen.get(base) || 0) + 1;
+      seen.set(base, n); names.set(d.id, `${base} ${n}`);
+    }
+    return id => names.get(id) || 'Device';
+  },
+  /* feet per wire on a cable run, the same way Make quote counts it */
+  wiresOf(pl, m) {
+    const ppf = pl.scale && pl.scale.pxPerFt;
+    const dotFt = idx => { let f = 0; for (let i = 0; i <= idx && m.dots; i++) { const dd = m.dots[i]; if (dd && (dd.kind === 'updown' || dd.kind === 'slack')) f += Math.max(0, +(dd.f && dd.f.len) || 0); } return f; };
+    let splitFt = 0;
+    if (m.splitFrom && ppf) {
+      const pm = pl.markups.find(x => x.id === m.splitFrom.runId);
+      if (pm && pm.points) { const si = Math.min(m.splitFrom.pointIndex, pm.points.length - 1); let sdf = 0; for (let i = 0; i <= si && pm.dots; i++) { const dd = pm.dots[i]; if (dd && (dd.kind === 'updown' || dd.kind === 'slack')) sdf += Math.max(0, +(dd.f && dd.f.len) || 0); } splitFt = polyLength(pm.points.slice(0, si + 1)) / ppf + sdf; }
+    }
+    const baseFt = ppf ? splitFt + polyLength(m.points) / ppf + (typeof Dots !== 'undefined' ? Dots.feet(m) : 0) : null;
+    return (m.wires || []).map(w => {
+      const n = Math.max(1, w.count || 1);
+      let b = baseFt;
+      if (w.pointIndex != null && ppf) { const idx = Math.min(w.pointIndex, m.points.length - 1); b = splitFt + polyLength(m.points.slice(0, idx + 1)) / ppf + dotFt(idx); }
+      return { id: w.id, type: w.type || '', count: n, ft: b != null ? Math.round((b + (w.extraFt || 0)) * n) : null, device: w.device || null };
+    });
+  },
+  roomName(pl, d) {
+    const rooms = pl.layout && Array.isArray(pl.layout.rooms) ? pl.layout.rooms : [];
+    for (const r of rooms) if (r.pts && r.pts.length >= 3 && r.name && this.inPoly([d.x, d.y], r.pts)) return r.name;
+    return '';
+  },
+  isHead(t) { return this.HEAD_TYPES.has(t.id) || (!!t.custom && this.HEAD_RX.test(t.name || '')); },
+
+  /* ---------- the guide ---------- */
+  build(p0) {
+    const p = clone(p0); normalizeProject(p);
+    const name = this.namer(p), steps = [], sysDevs = new Map(), units = {};
+    const add = s => steps.push({ detail: [], devs: [], devId: '', kitId: '', runId: '', system: '', weight: {}, ...s });
+    p.plans.forEach((pl, pi) => {
+      const planName = pl.name || `Plan ${pi + 1}`;
+      const live = pl.devices.filter(d => !this.SKIP_STATUS.has(d.status) && !this.SKIP_TYPES.has(d.type) && !(HubField.typeOf(p, d.type) || {}).missing);
+      const areaOf = d => this.roomName(pl, d) || (d.fields && d.fields.location) || planName;
+      const base = { plan: pl.id, planName, planIndex: pi };
+      const byId = new Map(pl.devices.map(d => [d.id, d]));
+      const wiredTo = new Set();
+
+      /* cable runs: conduit, then one pull per wire */
+      for (const m of pl.markups) {
+        if (m.kind !== 'cable' || !m.points || m.points.length < 2) continue;
+        const ppf = pl.scale && pl.scale.pxPerFt;
+        const near = (pt, maxPx) => { let best = null, bd = maxPx; for (const d of pl.devices) { const dd = Math.hypot(d.x - pt[0], d.y - pt[1]); if (dd < bd) { bd = dd; best = d; } } return best; };
+        const tol = ppf ? ppf * 3 : 40;
+        const startDev = near(m.points[0], tol), endDev = near(m.points[m.points.length - 1], tol);
+        const runName = m.label || 'cable run';
+        const startArea = startDev ? areaOf(startDev) : planName;
+        let conduits = [];
+        try { conduits = Conduit.exportRun(m, ppf) || []; } catch (e) { conduits = []; }
+        if (conduits.length) {
+          const det = conduits.map(c => {
+            const pipe = [c.size, c.type].filter(Boolean).join(' ') || 'Conduit', n = c.counts || {};
+            const bits = [n.couplings ? `${n.couplings} coupling${n.couplings === 1 ? '' : 's'}` : '', n.connectors ? `${n.connectors} connector${n.connectors === 1 ? '' : 's'}` : '', !c.buried && n.supports ? `${n.supports} ${String(c.support || 'supports').toLowerCase()}` : '', ...(c.boxes || []).map(b => b)].filter(Boolean);
+            return `${pipe} · ${this.ft(c.ft)}${c.buried ? ' · buried' : ''}${bits.length ? ' · ' + bits.join(', ') : ''}`;
+          });
+          add({ ...base, id: `c.${m.id}`, phase: 'rough', kind: 'conduit', area: startArea, runId: m.id, title: `Install conduit for ${runName}`, detail: det });
+        }
+        const wires = this.wiresOf(pl, m);
+        if (!wires.length) {
+          add({ ...base, id: `r.${m.id}`, phase: 'rough', kind: 'pull', area: startArea, runId: m.id, title: `Pull cable · ${runName}`,
+            detail: [`Cable type not picked yet · ${this.ft(ppf ? polyLength(m.points) / ppf : null)}`], weight: { cab: { type: '', ft: ppf ? Math.round(polyLength(m.points) / ppf) : 0 } } });
+          continue;
+        }
+        for (const w of wires) {
+          if (/^wireless$/i.test(w.type)) continue;
+          const to = w.device && byId.get(w.device) ? byId.get(w.device) : endDev;
+          if (to) wiredTo.add(to.id);
+          const type = w.type || 'cable (type not picked)';
+          const from = startDev && (!to || startDev.id !== to.id) ? name(startDev.id) : '';
+          add({ ...base, id: `r.${m.id}.${w.id}`, phase: 'rough', kind: 'pull', area: startArea, runId: m.id, devId: to ? to.id : '',
+            title: `Pull ${w.count > 1 ? w.count + ' × ' : ''}${type}${to ? ' to ' + name(to.id) : ' · ' + runName}`,
+            detail: [[from ? 'From ' + from : '', to ? 'to ' + name(to.id) + (to && areaOf(to) !== startArea ? ` (${areaOf(to)})` : '') : '', `${this.ft(w.ft)}${w.count > 1 && w.ft != null ? ' total' : ''}`].filter(Boolean).join(' · '), m.label ? `Run: ${m.label}` : ''].filter(Boolean),
+            weight: { cab: { type: w.type || '', ft: w.ft || 0 } } });
+        }
+      }
+
+      /* devices */
+      for (const d of live) {
+        const t = HubField.typeOf(p, d.type) || {}, f = d.fields || {}, area = areaOf(d), nm = name(d.id);
+        const model = [f.manufacturer, f.model].filter(Boolean).join(' ');
+        const isKit = typeof DoorKit !== 'undefined' && DoorKit.is && DoorKit.is(d);
+        units[d.id] = { plan: pl.id, label: nm, typeName: t.name || 'Device', status: d.status || 'planned' };
+        if (isKit) { this.kitSteps(p, d, add, { ...base, area, nm }, sysDevs); continue; }
+        const height = f.mountHeight ? `at ${f.mountHeight}` : '';
+        /* a cable typed on the device itself (no run drawn to it) */
+        if (f.cableType && !/^wireless$/i.test(f.cableType) && !wiredTo.has(d.id) && (+f.cableLength > 0)) {
+          add({ ...base, id: `r.${d.id}`, phase: 'rough', kind: 'pull', area, devId: d.id, title: `Pull ${f.cableType} to ${nm}`, detail: [`${this.ft(+f.cableLength)} (from the device's cable length)`], weight: { cab: { type: f.cableType, ft: +f.cableLength } } });
+          wiredTo.add(d.id);
+        }
+        if (d.mount || wiredTo.has(d.id)) {
+          const mt = d.mount || {};
+          const mount = mt.type === 'Other' ? mt.typeOther : mt.type, box = mt.box === 'Other' ? mt.boxOther : mt.box;
+          add({ ...base, id: `b.${d.id}`, phase: 'rough', kind: 'box', role: 'box', area, devId: d.id, devs: [d.id],
+            title: `${box ? 'Set ' + box : mount ? 'Set mounting' : 'Prep the mounting spot'} for ${nm}${height ? ' ' + height : ''}`,
+            detail: [[mount, mt.surface].filter(Boolean).join(' · '), mt.notes || ''].filter(Boolean) });
+        }
+        add({ ...base, id: `m.${d.id}`, phase: 'trim', kind: 'mount', role: 'mount', area, devId: d.id, devs: [d.id], system: t.system || '',
+          title: `Mount & terminate ${nm}`, detail: [[t.name && t.name !== nm.replace(/ \d+$/, '') ? t.name : '', model, height].filter(Boolean).join(' · '), d.notes ? String(d.notes).slice(0, 300) : ''].filter(Boolean) });
+        if (this.isHead(t)) add({ ...base, id: `p.${d.id}`, phase: 'prog', kind: 'program', role: 'prog', area, devId: d.id, devs: [d.id], system: t.system || '', title: `Set up ${nm}`, detail: [model, 'Power up, update firmware, set its address and passwords.'].filter(Boolean) });
+        else { const sid = t.system || 'other'; if (!sysDevs.has(sid)) sysDevs.set(sid, { list: [], base: { ...base, area } }); sysDevs.get(sid).list.push({ id: d.id, nm }); }
+        add({ ...base, id: `t.${d.id}`, phase: 'test', kind: 'test', role: 'test', area, devId: d.id, devs: [d.id], system: t.system || '', title: `Test & label ${nm}`, detail: ['Check it works, put the label on and take a photo.'] });
+      }
+    });
+
+    /* one set-up step per system, listing its devices */
+    for (const [sid, g] of sysDevs) {
+      const sys = HubField.sysOf(p, sid) || {}, s = this.SETUP[sid] || [`Set up the ${String(sys.name || 'other').toLowerCase()} devices`, 'Set up each device listed.'];
+      const names = [...new Set(g.list.map(x => x.nm))].sort((a, b) => this.natural(a, b));
+      add({ ...g.base, id: `s.${sid}`, phase: 'prog', kind: 'setup', role: 'prog', area: sys.name || 'All areas', system: sid, devs: g.list.map(x => x.id),
+        title: `${s[0]}${sys.name ? ' · ' + sys.name : ''}`, detail: [s[1], `${names.length} device${names.length === 1 ? '' : 's'}: ${names.slice(0, 40).join(', ')}${names.length > 40 ? ' …' : ''}`], planIndex: -1, planName: 'Whole job' });
+    }
+
+    const phases = this.PHASES.map(([id, nm]) => ({ id, name: nm, steps: steps.filter(s => s.phase === id).sort((a, b) =>
+      (a.planIndex - b.planIndex) || this.natural(a.area, b.area) || (this.ROLE_ORDER[a.kind] - this.ROLE_ORDER[b.kind]) || this.natural(a.title, b.title) || (a.id < b.id ? -1 : 1)) }));
+    return { name: p.name || 'Map', client: p.client || '', address: p.address || '', plans: p.plans.map((pl, i) => ({ id: pl.id, name: pl.name || `Plan ${i + 1}` })), units, phases };
+  },
+
+  /* a door kit: every part gets its own box/drill, pull and mount steps; the door gets one test */
+  kitSteps(p, d, add, base, sysDevs) {
+    let x;
+    try { x = DoorKit.installSpec(d); } catch (e) { return; }
+    const door = base.nm, pid = q => `${d.id}~${q.id}`;
+    const head = [x.doorType, x.width ? `${x.width}" wide` : '', x.handle ? `handle at ${typeof dkIn === 'function' ? dkIn(x.handle) : Math.round(x.handle) + '"'}` : '', x.wall].filter(Boolean).join(' · ');
+    const all = [];
+    for (const q of x.items) {
+      const id = pid(q); all.push(id);
+      const where = q.line || [q.name, q.where].filter(Boolean).join(' · ');
+      const drills = (q.drills || []).length ? `${q.drills.length === 1 ? 'Hole' : q.drills.length + ' holes'}: ${q.drills.map(z => String(z.what || 'drill') + (z.aff != null && !/\d"/.test(z.what || '') ? ` at ${typeof dkIn === 'function' ? dkIn(z.aff) : Math.round(z.aff) + '"'}` : '')).join('; ')}` : '';
+      add({ ...base, id: `b.${id}`, phase: 'rough', kind: 'box', role: 'box', devId: id, kitId: d.id, devs: [id], system: 'access',
+        title: `${door}: rough-in for the ${String(q.name || q.kind).toLowerCase()}`, detail: [where, drills, all.length === 1 ? head : ''].filter(Boolean) });
+      if (q.cable) add({ ...base, id: `r.${id}`, phase: 'rough', kind: 'pull', devId: id, kitId: d.id, system: 'access',
+        title: `${door}: pull ${q.cable} to the ${String(q.name || q.kind).toLowerCase()}`, detail: [[q.way, q.path ? (q.path === 'frame' ? 'through the frame' : q.path === 'bay' ? 'through the wall bay' : q.path) : '', this.ft(q.ft)].filter(Boolean).join(' · ')], weight: { cab: { type: q.cable, ft: q.ft || 0 } } });
+      add({ ...base, id: `m.${id}`, phase: 'trim', kind: 'mount', role: 'mount', devId: id, kitId: d.id, devs: [id], system: 'access',
+        title: `${door}: mount & terminate the ${String(q.name || q.kind).toLowerCase()}`, detail: [q.model, where].filter(Boolean) });
+    }
+    if (!sysDevs.has('access')) sysDevs.set('access', { list: [], base: { ...base } });
+    for (const id of all) sysDevs.get('access').list.push({ id, nm: door, kit: true });
+    add({ ...base, id: `t.${d.id}`, phase: 'test', kind: 'test', role: 'test', devId: d.id, kitId: d.id, devs: all, system: 'access',
+      title: `Test ${door}: badge in, exit, door position and lock`, detail: ['Badge in, push to exit, prop the door to check the alarm, and check the lock releases and relocks. Photo the door.', ...(x.notes || []).slice(0, 3)] });
+  },
+
+  /* a PM's changes for a job: rename / skip phases, hide steps, add steps */
+  apply(g0, cfg) {
+    const g = JSON.parse(JSON.stringify(g0)), c = cfg || {}, ph = c.phases || {}, hide = c.hide || {};
+    g.hidden = [];
+    for (const p of g.phases) {
+      const o = ph[p.id] || {};
+      if (o.name && String(o.name).trim()) p.name = String(o.name).trim().slice(0, 60);
+      p.skipped = !!o.skip;
+      p.steps = p.steps.filter(s => { if (hide[s.id]) { g.hidden.push({ id: s.id, title: s.title, phase: p.id }); return false; } return true; });
+    }
+    for (const x of c.extra || []) {
+      const p = g.phases.find(q => q.id === x.phase); if (!p || !x.id || !x.text) continue;
+      if (hide[x.id]) { g.hidden.push({ id: x.id, title: x.text, phase: p.id }); continue; }
+      p.steps.push({ id: x.id, phase: p.id, kind: 'custom', title: String(x.text).slice(0, 200), detail: [], devs: [], area: 'Added for this job', planName: 'Whole job', planIndex: 99, weight: {}, custom: true });
+    }
+    g.skippedPhases = g.phases.filter(p => p.skipped).map(p => ({ id: p.id, name: p.name }));
+    g.phases = g.phases.filter(p => !p.skipped);
+    return g;
+  },
+
+  /* ---------- the printout ---------- */
+  printHtml(g, { images = [], checks = {}, title = '' } = {}) {
+    const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const day = t => { try { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } };
+    const all = g.phases.flatMap(p => p.steps), done = all.filter(s => checks[s.id]).length;
+    const pct = all.length ? Math.round(done / all.length * 100) : 0;
+    const group = steps => { const m = new Map(); for (const s of steps) { const k = (s.planName || '') + ' › ' + (s.area || ''); if (!m.has(k)) m.set(k, []); m.get(k).push(s); } return m; };
+    const body = g.phases.map((p, i) => {
+      const d = p.steps.filter(s => checks[s.id]).length;
+      return `<section class="ph"><h2><span class="n">${i + 1}</span>${e(p.name)}<small>${d} of ${p.steps.length} done</small></h2>${[...group(p.steps)].map(([k, list]) => `<h3>${e(k)}</h3><ul>${list.map(s => {
+        const c = checks[s.id];
+        return `<li class="${c ? 'done' : ''}"><span class="bx">${c ? '☑' : '☐'}</span><div><b>${e(s.title)}</b>${(s.detail || []).map(x => `<div class="dt">${e(x)}</div>`).join('')}${c ? `<div class="by">✓ ${e(c.byName || 'Done')}${c.at ? ' · ' + e(day(c.at)) : ''}</div>` : ''}</div></li>`;
+      }).join('')}</ul>`).join('') || '<p class="none">Nothing in this phase.</p>'}</section>`;
+    }).join('');
+    const pics = images.filter(x => x && x.src).map(x => `<section class="pic"><h3>${e(x.plan)}</h3><img src="${e(x.src)}" alt=""></section>`).join('');
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Install guide – ${e(title || g.name)}</title><style>
+*{box-sizing:border-box}body{font:14px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;color:#151a22;margin:0;padding:28px 34px;background:#fff}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:3px solid #F39A1E;padding-bottom:12px;margin-bottom:18px}
+h1{font-size:24px;margin:0}header .sub{color:#5b6573;margin-top:4px}.pct{text-align:right}.pct b{font-size:26px;display:block}.pct span{color:#5b6573;font-size:12px}
+.tools{position:sticky;top:0;background:#fff;padding:8px 0 12px;display:flex;gap:10px}.tools button{font:600 14px system-ui;padding:10px 18px;border-radius:999px;border:0;background:#F39A1E;color:#1b1203;cursor:pointer}
+.pic{page-break-after:always;margin:0 0 20px}.pic h3{margin:0 0 8px}.pic img{width:100%;border:1px solid #d9dee6;border-radius:6px}
+.ph{margin:0 0 22px}h2{display:flex;align-items:center;gap:10px;font-size:19px;margin:22px 0 6px;padding-bottom:6px;border-bottom:1px solid #d9dee6}h2 small{margin-left:auto;font-size:12px;color:#5b6573;font-weight:500}
+h2 .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#151a22;color:#fff;font-size:13px}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#5b6573;margin:14px 0 4px}ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;padding:7px 0;border-bottom:1px dashed #e4e8ee;page-break-inside:avoid}.bx{font-size:20px;line-height:1;width:22px;flex:none}
+li.done b{color:#2c7a43}.dt{color:#3c4552;font-size:13px}.by{color:#2c7a43;font-size:12px;font-weight:600}.none{color:#8a93a0}
+@media print{.tools{display:none}body{padding:0}@page{margin:14mm}}</style></head><body>
+<div class="tools"><button onclick="window.print()">Print</button></div>
+<header><div><h1>Install guide · ${e(title || g.name)}</h1><div class="sub">${e([g.client, g.address].filter(Boolean).join(' · '))}${g.client || g.address ? ' · ' : ''}${e(day(Date.now()))}</div></div><div class="pct"><b>${pct}%</b><span>${done} of ${all.length} steps done</span></div></header>
+${pics}${body}</body></html>`;
+  },
+
+  /* plan pictures for the printout (standalone; the Hub uses MarkupAPI.planImages) */
+  async images(p) {
+    const out = [], prev = App.project, open = prev && prev.id === p.id;
+    for (const pl of p.plans) {
+      if (!pl.bg || !pl.bg.w) continue;
+      try {
+        let x;
+        try { if (!open) { App.project = p; Reg.rebuild(p); } x = Exporter.planSvg(pl, { legend: true, title: true }); }
+        finally { if (!open) { App.project = prev; Reg.rebuild(prev || null); } }
+        const blob = await Exporter.rasterize(x.svg, x.w, x.h, Math.min(1.5, 2000 / Math.max(x.w, x.h)), 'image/jpeg', 0.85);
+        if (blob) out.push({ plan: pl.name || 'Plan', src: await readFileAsDataURL(blob) });
+      } catch (e) { console.warn('install guide picture', e); }
+    }
+    return out;
+  },
+
+  /* the map's menu item: in the Hub it opens the job's guide (with the crew's check marks); on its own, a printable page */
+  async open() {
+    const p = App.project; if (!p) return;
+    if (typeof HUB !== 'undefined' && HUB) { try { App.writeDraftNow && await App.writeDraftNow(); } catch (e) {} Hub.notify('installGuide', p.id); return; }
+    const w = window.open('', '_blank');
+    if (!w) { toast('Allow pop-ups to open the install guide'); return; }
+    try { w.document.open(); w.document.write('<!doctype html><title>Install guide</title><p style="font:15px system-ui;padding:30px">Building the install guide…</p>'); w.document.close(); } catch (e) {}
+    const g = this.build(p), imgs = await this.images(p);
+    w.document.open(); w.document.write(this.printHtml(g, { images: imgs })); w.document.close();
+  },
+
+  install() {
+    const ex = Editor.exportMenu, mo = Editor.moreMenu;
+    const item = () => ({ label: 'Install guide…', icon: 'ListCheck', onClick: () => InstallGuide.open() });
+    Editor.exportMenu = function (anchor) {
+      const sm = showMenu;
+      showMenu = (a, items, o) => { showMenu = sm; return sm(a, [item(), '-', ...items], o); };
+      try { return ex.call(this, anchor); } finally { showMenu = sm; }
+    };
+    Editor.moreMenu = function (anchor) {
+      if (!Device.phone) return mo.call(this, anchor);
+      const sm = showMenu;
+      showMenu = (a, items, o) => { showMenu = sm; const i = items.findIndex(x => x && x.label === 'Export…'); const list = items.slice(); list.splice(i < 0 ? 0 : i + 1, 0, item()); return sm(a, list, o); };
+      try { return mo.call(this, anchor); } finally { showMenu = sm; }
+    };
+    if (window.MarkupAPI) Object.assign(window.MarkupAPI, {
+      async installGuide({ id = '', text = '' } = {}) {
+        let p = null;
+        if (text) p = parseProjectFile(text).project;
+        else if (App.project && App.project.id === id) p = App.project;
+        else { const d = await Drafts.get(id).catch(() => null); p = d && d.project; }
+        if (!p) return null;
+        Reg.rebuild(App.project || null);
+        const prev = App.project, open = prev && prev.id === p.id;
+        try { if (!open) { App.project = p; Reg.rebuild(p); } return InstallGuide.build(p); }
+        finally { if (!open) { App.project = prev; Reg.rebuild(prev || null); } }
+      },
+      guideApply(g, cfg) { return InstallGuide.apply(g, cfg); },
+      async installGuidePrint({ id = '', text = '', checks = {}, cfg = null, extra = true, title = '' } = {}) {
+        let p = null;
+        if (text) { p = parseProjectFile(text).project; normalizeProject(p); }
+        else if (App.project && App.project.id === id) p = App.project;
+        else { const d = await Drafts.get(id).catch(() => null); p = d && d.project; if (p) normalizeProject(p); }
+        if (!p) return '';
+        const g = await this.installGuide(text ? { text } : { id });
+        const c = cfg ? { ...cfg, extra: extra ? cfg.extra : [] } : null;
+        return InstallGuide.printHtml(c ? InstallGuide.apply(g, c) : g, { images: await InstallGuide.images(p), checks, title });
+      },
+    });
+  },
+};
+InstallGuide.install();
+
 /* ---- 18z-doorkit.js ---- */
 /* Door Kit: an access-control / alarm door as one icon with its real parts, heights, wire routes and quantities.
    Sources: /home/claude/dk/*.js (built by build_live.py). */

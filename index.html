@@ -7409,6 +7409,727 @@ window.QSELL=QSELL;QSELL.init();
 .qftp-r{display:inline-flex;align-items:center;gap:8px}`;document.head.appendChild(st)}
 
 (window.QFSP=window.QFSP||[]).push(window.__qfsMain={sel:"#search",clearOnPick:!0,takeover:()=>y.view!=="search",onInput:q=>{const b=M("#search-box");b&&b.classList.toggle("has-q",!!q)},all:q=>{Us(q)},query(q){const t=ec(q),terms=t.terms,out=[];const jobs=terms.length?Object.values(h.jobs).map(d=>({o:d,sc:Jo([[d.name,6],[d.client,4],[d.address,3],[d.contact,3],[d.po,3],[Ut(d.notes),1]],terms)})).filter(d=>d.sc).sort((a,b)=>b.sc-a.sc):[];jobs.slice(0,4).forEach(({o})=>out.push({g:"Jobs & customers",icon:f(o.type==="project"?"project":"job"),t:o.name,sub:[o.client,o.address].filter(Boolean).join(" \xB7 "),act:"open-job",id:o.id}));t.lists.slice(0,2).forEach(({o})=>out.push({g:"Lists",icon:`<i style="--c:${p(o.color)}"></i>`,t:o.name,sub:os(o.id).length>1?Jt(o.id):"",act:"open-folder",id:o.id}));t.tasks.slice(0,5).forEach(({o})=>out.push({g:"Tasks",icon:f("checkbox"),t:o.title,sub:[o.job,o.due].filter(Boolean).join(" \xB7 "),act:"open-task",id:o.id}));t.notes.slice(0,3).forEach(({o})=>out.push({g:"Notes",icon:f("note"),t:o.title||"Untitled note",sub:"",act:"open-note",id:o.id}));return window.QINV&&QINV.searchParts?out.concat(QINV.searchParts(q)):out}});window.QFGSEL=["#jobs-q","#inv-q","#quotes-q","#exp-q","#con-q","#pg-q",'input[placeholder^="Search tasks, notes, jobs"]'];window.QFGS={query:q=>window.__qfsMain.query(q),open(it){try{const b=document.createElement("button");b.type="button";b.dataset.act=it.act;if(it.id!=null)b.dataset.id=it.id;b.style.display="none";document.body.appendChild(b);b.click();b.remove()}catch(e){console.warn(e)}}};
+/* ===== Install guide (Hub) =====
+   The map tool turns each map into an install guide (MarkupAPI.installGuide). Here the crew checks the steps off on the visit,
+   a PM can rename / skip phases, hide steps and add steps for the job, and finishing every step of a device marks it Installed
+   on the map (through the field map's own path). Check marks are visit-log rows (one per step, so two phones never overwrite
+   each other) and belong to the job: a step checked on one visit is checked on every visit with that map. No prices here. */
+$d.push("step", "guide");
+{
+ const e = X.visitlog;
+ X.visitlog = t => {
+  const a = e(t);
+  return a.kind === "guide" && (a.cfg = IG.clean(t.cfg)), a
+ }
+}
+const IG = {
+ PH: ["rough", "trim", "prog", "test"],
+ cache: {},
+ api: null,
+ views: new Set(),
+ /* ---------- data ---------- */
+ clean(c) {
+  const o = {
+   phases: {},
+   hide: {},
+   extra: []
+  };
+  if (!c || typeof c != "object") return o;
+  for (const k of this.PH) {
+   const v = c.phases && c.phases[k];
+   if (v && typeof v == "object") {
+    const n = {};
+    typeof v.name == "string" && v.name.trim() && (n.name = v.name.trim().slice(0, 60)), v.skip && (n.skip = !0), Object.keys(n).length && (o.phases[k] = n)
+   }
+  }
+  if (c.hide && typeof c.hide == "object")
+   for (const k of Object.keys(c.hide).slice(0, 3e3)) be(k) && c.hide[k] && (o.hide[k] = 1);
+  if (Array.isArray(c.extra))
+   for (const x of c.extra.slice(0, 300)) x && /^x\.[a-z0-9]{3,24}$/.test(x.id) && this.PH.includes(x.phase) && typeof x.text == "string" && x.text.trim() && o.extra.push({
+    id: x.id,
+    phase: x.phase,
+    text: x.text.trim().slice(0, 200)
+   });
+  return o
+ },
+ cfg(j) {
+  const r = h.visitlog["gd_" + j];
+  return r && r.cfg ? r.cfg : this.clean(null)
+ },
+ saveCfg(j, c) {
+  Ha({
+   id: "gd_" + j,
+   kind: "guide",
+   jobId: j,
+   cfg: this.clean(c),
+   by: Me.id(),
+   byName: Me.name(),
+   at: Date.now()
+  })
+ },
+ sid: (j, m, s) => "sp_" + j + "_" + m + "_" + s,
+ rows(j, m) {
+  const o = {};
+  for (const r of Object.values(h.visitlog)) r.kind === "step" && r.jobId === j && r.mapId === m && (o[r.itemId] = r);
+  return o
+ },
+ async ensure() {
+  return this.api || (this.api = await Se.ensure())
+ },
+ /* is this map's latest copy on this device (else read it from the cloud)? same rule as the field map */
+ async source(m) {
+  const t = h.maps[m];
+  if (!t) throw new Error("This map was removed from the job");
+  const n = await this.ensure(),
+   o = await n.localInfo(m).catch(() => null);
+  if (o && (!t.path || t.path.startsWith("local:") || o.savedAt >= (t.savedAt || 0) - 2e3)) return {
+   id: m
+  };
+  if (!t.path || t.path.startsWith("local:")) throw new Error("This map isn’t in the cloud yet — open it once on the device that made it.");
+  return {
+   text: await Se.fetchText(t)
+  }
+ },
+ load(m) {
+  const t = h.maps[m];
+  if (!t) return Promise.reject(new Error("This map was removed from the job"));
+  const k = Ld.key(t);
+  if (this.cache[k]) return this.cache[k];
+  const s = (async () => {
+   const n = await this.ensure(),
+    g = await n.installGuide(await this.source(m));
+   if (!g) throw new Error("Couldn’t read this map");
+   return JSON.parse(JSON.stringify(g))
+  })();
+  return this.cache[k] = s, s.catch(() => {
+   this.cache[k] === s && delete this.cache[k]
+  }), s
+ },
+ unitOf: e => String(e).split("~")[0],
+ devsOf(s) {
+  const a = new Set(s.devs || []);
+  return s.devId && a.add(s.devId), [...a]
+ },
+ stat(m, g, u) {
+  const r = h.visitlog[Ls(m, u)];
+  if (r && r.status) return r.status;
+  const x = g.units && g.units[u];
+  return x ? x.status === "service" ? "issue" : x.status : ""
+ },
+ /* a step is done when it's checked, or when every device it's for is marked Installed on the map */
+ derived(m, g, s) {
+  const d = this.devsOf(s);
+  return d.length > 0 && d.every(i => this.stat(m, g, this.unitOf(i)) === "installed")
+ },
+ /* the guide for one map with the job's changes and check marks */
+ view(j, m, raw, first) {
+  const c = this.cfg(j),
+   g = this.api.guideApply(raw, first ? c : {
+    ...c,
+    extra: []
+   }),
+   rows = this.rows(j, m),
+   st = {};
+  for (const p of g.phases)
+   for (const s of p.steps) {
+    const r = rows[s.id];
+    st[s.id] = r && r.done ? {
+     done: !0,
+     row: r
+    } : this.derived(m, raw, s) ? {
+     done: !0,
+     der: !0
+    } : {
+     done: !1
+    }
+   }
+  return {
+   g,
+   raw,
+   rows,
+   st
+  }
+ },
+ toggle(v, m, sid) {
+  const c = v.ctx,
+   G = v.data[m];
+  if (!G || !G.v) return;
+  const s = G.v.g.phases.flatMap(p => p.steps).find(z => z.id === sid);
+  if (!s) return;
+  const cur = G.v.st[sid];
+  if (cur.der && !cur.row) {
+   x("Already marked installed on the map");
+   return
+  }
+  const done = !cur.done;
+  Ha({
+   id: this.sid(c.jobId, m, sid),
+   kind: "step",
+   jobId: c.jobId,
+   visitId: c.visitId || "",
+   mapId: m,
+   itemId: sid,
+   label: s.title.slice(0, 80),
+   done,
+   by: Me.id(),
+   byName: Me.name(),
+   at: Date.now()
+  }), done && this.auto(v, m, s)
+ },
+ /* every step of a device (or door kit) done → mark it Installed on the map */
+ auto(v, m, s) {
+  const c = v.ctx,
+   G = v.data[m],
+   raw = G.raw,
+   g = this.api.guideApply(raw, this.cfg(c.jobId)),
+   rows = this.rows(c.jobId, m),
+   all = g.phases.flatMap(p => p.steps);
+  for (const u of new Set(this.devsOf(s).map(this.unitOf))) {
+   if (this.stat(m, raw, u) === "installed") continue;
+   const mine = all.filter(z => this.devsOf(z).some(d => this.unitOf(d) === u));
+   if (!mine.length || !mine.every(z => rows[z.id] && rows[z.id].done)) continue;
+   const info = raw.units && raw.units[u] || {};
+   Ha({
+    id: Ls(m, u),
+    kind: "device",
+    visitId: c.visitId || "",
+    jobId: c.jobId,
+    mapId: m,
+    planId: info.plan || "",
+    devId: u,
+    label: info.label || "",
+    typeName: info.typeName || "",
+    status: "installed",
+    instAt: Date.now(),
+    by: Me.id(),
+    byName: Me.name(),
+    at: Date.now()
+   }), sn.queue(m), x(`${info.label||"Device"} marked installed on the map`)
+  }
+ },
+ /* ---------- one guide on screen (the visit section or the overlay) ---------- */
+ make(ctx) {
+  const v = {
+   ctx,
+   data: {},
+   open: {},
+   left: !1,
+   editing: !1,
+   el: document.createElement("div")
+  };
+  return v.el.className = "ig", v.el.__igv = v, this.views.add(v), v
+ },
+ kick(v) {
+  for (const m of v.ctx.mapIds) v.data[m] || (v.data[m] = {
+   pending: !0
+  }, this.load(m).then(g => {
+   v.data[m] = {
+    raw: g
+   }, this.paint(v)
+  }, e => {
+   v.data[m] = {
+    err: e.message || String(e)
+   }, this.paint(v)
+  }))
+ },
+ refresh(v) {
+  for (const m of v.ctx.mapIds) {
+   const t = h.maps[m],
+    G = v.data[m];
+   G && G.raw && t && !this.cache[Ld.key(t)] && delete v.data[m]
+  }
+  this.kick(v)
+ },
+ totals(v) {
+  let d = 0,
+   n = 0;
+  for (const m of v.ctx.mapIds) {
+   const G = v.data[m];
+   if (G && G.v)
+    for (const p of G.v.g.phases)
+     for (const s of p.steps) n++, G.v.st[s.id].done && d++
+  }
+  return {
+   d,
+   n,
+   pct: n ? Math.round(d / n * 100) : 0
+  }
+ },
+ html(v) {
+  const c = v.ctx,
+   ids = c.mapIds.filter(m => h.maps[m]),
+   many = ids.length > 1,
+   mgr = ae.canSee();
+  ids.forEach((m, i) => {
+   const G = v.data[m];
+   G && G.raw && this.api && (G.v = this.view(c.jobId, m, G.raw, i === 0))
+  });
+  const errs = ids.filter(m => v.data[m] && v.data[m].err).map(m => `<div class="ig-err">${f("warn")}<span><b>${p(h.maps[m].name)}</b> — ${p(v.data[m].err)}</span></div>`).join(""),
+   wait = ids.some(m => !v.data[m] || v.data[m].pending);
+  if (!ids.length) return '<div class="ip-card"><div class="ip-empty">Add a map to this visit to get its install guide.</div></div>';
+  const ready = ids.filter(m => v.data[m] && v.data[m].v);
+  if (!ready.length) return errs + (wait ? '<div class="ig-wait"><span class="spin"></span>Building the install guide from the map…</div>' : "");
+  const T = this.totals(v),
+   order = [],
+   name = {};
+  for (const m of ready)
+   for (const ph of v.data[m].v.g.phases) order.includes(ph.id) || (order.push(ph.id), name[ph.id] = ph.name);
+  const phs = order.map((pid, i) => {
+   const list = [];
+   for (const m of ready) {
+    const V = v.data[m].v,
+     ph = V.g.phases.find(q => q.id === pid);
+    if (ph)
+     for (const s of ph.steps) list.push({
+      m,
+      s,
+      st: V.st[s.id]
+     })
+   }
+   return {
+    pid,
+    i,
+    name: name[pid],
+    list,
+    d: list.filter(z => z.st.done).length
+   }
+  });
+  const firstOpen = (phs.find(q => q.d < q.list.length) || phs[0] || {}).pid,
+   hidden = ready.reduce((a, m) => a + (v.data[m].v.g.hidden || []).length, 0),
+   skipped = ready.length ? v.data[ready[0]].v.g.skippedPhases || [] : [];
+  const ring = `<div class="ig-sum"><div class="ig-ring" style="--p:${T.pct}"><b>${T.pct}%</b></div><div class="ig-sum-t"><b>${T.d} of ${T.n} steps done</b><span>${phs.map(q=>`${p(q.name)} ${q.list.length?Math.round(q.d/q.list.length*100):0}%`).join(" \xB7 ")}</span></div></div>`;
+  const tools = `<div class="ig-tools"><button type="button" class="ig-chip ${v.left?"on":""}" data-ig="left" aria-pressed="${v.left}">${f("filter")}What’s left</button>${mgr?`<button type="button" class="ig-chip ${v.editing?"on":""}" data-ig="edit" aria-pressed="${v.editing}">${f("edit")}${v.editing?"Done editing":"Edit guide"}</button>`:""}${mgr&&v.editing&&(hidden||skipped.length)?`<button type="button" class="ig-chip" data-ig="hidden">${f("eye")}Hidden (${hidden+skipped.length})</button>`:""}<button type="button" class="ig-chip" data-ig="print">${f("print")}Print</button></div>`;
+  const body = phs.map(q => {
+   const open = v.open[q.pid] != null ? v.open[q.pid] : q.pid === firstOpen,
+    pc = q.list.length ? Math.round(q.d / q.list.length * 100) : 0;
+   let inner = "";
+   if (open) {
+    const groups = new Map;
+    for (const z of q.list) {
+     if (v.left && z.st.done) continue;
+     const k = (many ? h.maps[z.m].name + " \xB7 " : "") + (z.s.planName || "") + (z.s.area && z.s.area !== z.s.planName ? " › " + z.s.area : "");
+     groups.has(k) || groups.set(k, []), groups.get(k).push(z)
+    }
+    inner = [...groups].map(([k, zs]) => `<div class="ig-grp"><div class="ig-grp-h">${p(k)}</div>${zs.map(z=>this.stepHtml(v,z)).join("")}</div>`).join("") || `<div class="ig-none">${q.list.length?"Every step in this phase is done.":"Nothing in this phase."}</div>`;
+    v.editing && mgr && (inner = `<div class="ig-ph-tools"><button type="button" class="btn sm" data-ig="ph-edit" data-ph="${q.pid}">${f("edit")}Rename or skip</button><form class="ig-add" data-ig-add="${q.pid}"><input maxlength="200" placeholder="Add a step to ${p(q.name)}…" aria-label="New step"><button type="submit" class="btn sm primary">${f("plus")}Add</button></form></div>` + inner)
+   }
+   return `<div class="ig-ph ${open?"open":""} ${q.d===q.list.length&&q.list.length?"full":""}"><button type="button" class="ig-ph-h" data-ig="ph" data-ph="${q.pid}" aria-expanded="${open}"><span class="ig-n">${q.d===q.list.length&&q.list.length?f("check"):q.i+1}</span><span class="ig-ph-t"><b>${p(q.name)}</b><small>${q.d} of ${q.list.length} done</small></span><span class="ig-bar"><i style="width:${pc}%"></i></span>${f("chevDown")}</button>${open?`<div class="ig-ph-b">${inner}</div>`:""}</div>`
+  }).join("");
+  return errs + ring + tools + body
+ },
+ stepHtml(v, z) {
+  const s = z.s,
+   st = z.st,
+   r = st.row,
+   by = st.done ? st.der && !r ? '<div class="ig-by">✓ Installed on the map</div>' : `<div class="ig-by">✓ ${p(r.byName||"Done")}${r.at?" \xB7 "+p(we(r.at)):""}</div>` : "";
+  return `<div class="ig-st ${st.done?"done":""} ${s.custom?"cus":""}" data-ig="tog" data-m="${z.m}" data-s="${p(s.id)}" role="checkbox" tabindex="0" aria-checked="${st.done}"><span class="ig-ck">${f("check")}</span><div class="ig-tx"><b>${p(s.title)}</b>${(s.detail||[]).map(d=>`<div class="ig-dt">${p(d)}</div>`).join("")}${by}</div>${v.editing&&ae.canSee()?`<button type="button" class="ig-hide" data-ig="hide" data-m="${z.m}" data-s="${p(s.id)}" aria-label="Hide this step for this job">${f("close")}</button>`:""}</div>`
+ },
+ paint(v) {
+  if (!v.el.isConnected && v !== this.vv) return;
+  v.el.innerHTML = this.html(v);
+  const T = this.totals(v),
+   pc = v.head || document.querySelector(".ig-sec .ig-pct");
+  pc && (pc.textContent = T.n ? T.pct + "%" : "")
+ },
+ /* ---------- the visit section ---------- */
+ vv: null,
+ section(e, t) {
+  return (e.mapIds || []).filter(m => h.maps[m]).length ? `<section class="ip-sec ig-sec"><h2 class="ip-sec-h">${f("checklist")}Install guide <span class="count ig-pct"></span><span class="spacer"></span></h2><div id="ig-slot" data-visit="${e.id}"></div></section>` : ""
+ },
+ attach() {
+  const s = document.getElementById("ig-slot");
+  if (!s) return;
+  const e = h.sched[s.dataset.visit];
+  if (!e) return;
+  const t = us(e),
+   ids = (e.mapIds || []).filter(m => h.maps[m]);
+  (!this.vv || this.vv.ctx.visitId !== e.id || this.vv.ctx.mapIds.join() !== ids.join()) && (this.vv && this.views.delete(this.vv), this.vv = this.make({
+   jobId: t ? t.id : e.id,
+   visitId: e.id,
+   mapIds: ids
+  })), s.replaceWith(this.vv.el), this.vv.head = null, this.refresh(this.vv), this.api ? this.paint(this.vv) : this.ensure().then(() => this.paint(this.vv))
+ },
+ /* ---------- events ---------- */
+ viewOf: el => {
+  const r = el && el.closest(".ig");
+  return r && r.__igv
+ },
+ click(ev) {
+  const b = ev.target.closest("[data-ig]");
+  if (!b) return;
+  const v = this.viewOf(b);
+  if (!v) return;
+  const k = b.dataset.ig;
+  if (k === "tog") return this.toggle(v, b.dataset.m, b.dataset.s);
+  if (k === "ph") return v.open[b.dataset.ph] = b.getAttribute("aria-expanded") !== "true", this.paint(v);
+  if (k === "left") return v.left = !v.left, this.paint(v);
+  if (k === "edit") return v.editing = !v.editing, this.paint(v);
+  if (k === "print") return this.print(v);
+  if (k === "hide") return ev.stopPropagation(), this.hide(v, b.dataset.s);
+  if (k === "ph-edit") return this.phaseDialog(v, b.dataset.ph);
+  if (k === "hidden") return this.hiddenDialog(v)
+ },
+ /* ---------- a PM's changes (managers only) ---------- */
+ hide(v, sid) {
+  if (!ae.canSee()) return;
+  const j = v.ctx.jobId,
+   c = this.cfg(j);
+  c.hide = {
+   ...c.hide,
+   [sid]: 1
+  }, this.saveCfg(j, c), x("Step hidden for this job", {
+   action: () => {
+    const d = this.cfg(j);
+    delete d.hide[sid], this.saveCfg(j, d)
+   }
+  })
+ },
+ addStep(v, ph, text) {
+  if (!ae.canSee() || !text.trim()) return;
+  const j = v.ctx.jobId,
+   c = this.cfg(j);
+  c.extra = [...c.extra, {
+   id: "x." + Math.random().toString(36).slice(2, 10),
+   phase: ph,
+   text: text.trim()
+  }], v.open[ph] = !0, this.saveCfg(j, c), x("Step added")
+ },
+ phaseDialog(v, ph) {
+  const j = v.ctx.jobId,
+   c = this.cfg(j),
+   o = c.phases[ph] || {},
+   def = {
+    rough: "Rough-in",
+    trim: "Trim-out",
+    prog: "Program & set up",
+    test: "Test & close out"
+   } [ph];
+  re({
+   title: "Phase for this job",
+   body: `<div class="field"><label for="ig-pn">Name</label><input id="ig-pn" maxlength="60" value="${p(o.name||def)}"></div><label class="ig-skip"><input type="checkbox" id="ig-ps" ${o.skip?"checked":""}> <span><b>Skip this phase on this job</b><small>Its steps leave the guide and the progress count. You can bring it back any time.</small></span></label>`,
+   actions: [{
+    label: "Cancel"
+   }, {
+    label: "Save",
+    kind: "primary",
+    act: s => {
+     const n = s.querySelector("#ig-pn").value.trim(),
+      k = s.querySelector("#ig-ps").checked,
+      d = this.cfg(j);
+     d.phases = {
+      ...d.phases,
+      [ph]: {
+       ...n && n !== def ? {
+        name: n
+       } : {},
+       ...k ? {
+        skip: !0
+       } : {}
+      }
+     }, this.saveCfg(j, d)
+    }
+   }]
+  })
+ },
+ hiddenDialog(v) {
+  const j = v.ctx.jobId,
+   c = this.cfg(j),
+   names = [];
+  for (const m of v.ctx.mapIds) {
+   const G = v.data[m];
+   G && G.v && names.push(...(G.v.g.hidden || []))
+  }
+  const sk = this.PH.filter(k => c.phases[k] && c.phases[k].skip);
+  re({
+   title: "Hidden on this job",
+   body: `<p class="ig-p">Tick anything to bring it back.</p><div class="ig-hid">${sk.map(k=>`<label class="pm-row"><input type="checkbox" value="ph:${k}"><span class="pm-t"><b>${p((c.phases[k]||{}).name||{rough:"Rough-in",trim:"Trim-out",prog:"Program & set up",test:"Test & close out"}[k])}</b><small>Whole phase skipped</small></span></label>`).join("")}${names.map(n=>`<label class="pm-row"><input type="checkbox" value="st:${p(n.id)}"><span class="pm-t"><b>${p(n.title)}</b></span></label>`).join("")}</div>`,
+   actions: [{
+    label: "Cancel"
+   }, {
+    label: "Bring back",
+    kind: "primary",
+    act: s => {
+     const d = this.cfg(j);
+     for (const i of s.querySelectorAll("input:checked")) {
+      const [k, id] = [i.value.slice(0, 2), i.value.slice(3)];
+      k === "ph" ? d.phases[id] && delete d.phases[id].skip : delete d.hide[id]
+     }
+     this.saveCfg(j, d)
+    }
+   }]
+  })
+ },
+ /* ---------- printout ---------- */
+ async print(v) {
+  const w = window.open("", "_blank");
+  if (!w) {
+   x("Allow pop-ups to print the install guide");
+   return
+  }
+  try {
+   w.document.open(), w.document.write('<!doctype html><title>Install guide</title><p style="font:15px system-ui;padding:30px">Building the install guide…</p>'), w.document.close()
+  } catch {}
+  try {
+   const n = await this.ensure(),
+    out = [];
+   const ids = v.ctx.mapIds.filter(m => h.maps[m]);
+   for (let i = 0; i < ids.length; i++) {
+    const m = ids[i],
+     G = v.data[m];
+    if (!G || !G.v) continue;
+    const checks = {};
+    for (const [sid, st] of Object.entries(G.v.st)) st.done && (checks[sid] = st.row ? {
+     byName: st.row.byName || "Done",
+     at: st.row.at
+    } : {
+     byName: "Installed on the map",
+     at: 0
+    });
+    out.push(await n.installGuidePrint({
+     ...await this.source(m),
+     checks,
+     cfg: this.cfg(v.ctx.jobId),
+     extra: i === 0,
+     title: h.maps[m].name
+    }))
+   }
+   if (!out.length) throw new Error("The guide isn’t ready yet");
+   const bodyOf = s => s.slice(s.indexOf("<body>") + 6, s.lastIndexOf("</body>")).replace(/<div class="tools">[\s\S]*?<\/div>/, "");
+   const doc = out[0].replace("</body>", out.slice(1).map(s => '<div style="page-break-before:always"></div>' + bodyOf(s)).join("") + "</body>");
+   w.document.open(), w.document.write(doc), w.document.close()
+  } catch (e) {
+   try {
+    w.close()
+   } catch {}
+   x("Couldn’t build the printout: " + (e.message || e))
+  }
+ },
+ /* ---------- the guide opened from the map's menu ---------- */
+ overlay(m) {
+  const t = h.maps[m];
+  if (!t) {
+   x("Save this map to a job first to use its install guide");
+   return
+  }
+  const j = t.jobId && h.jobs[t.jobId],
+   v = this.make({
+    jobId: j ? j.id : "map_" + m,
+    visitId: "",
+    mapIds: [m]
+   }),
+   a = Ol("ig-screen", `<div class="rp-top"><button class="qb-back" data-igo="back" data-esc>${f("back")}<span>Back</span></button><div class="rp-title"><b>Install guide</b><span>${p(t.name)}${j?" \xB7 "+p(j.name):""} \xB7 <em class="ig-pct"></em></span></div></div><div class="rp-scroll"><div class="rp-body ig-ov"></div></div>`, {
+    onClose: () => this.views.delete(v)
+   });
+  v.head = a.querySelector(".ig-pct"), a.querySelector(".ig-ov").appendChild(v.el), a.addEventListener("click", e => {
+   e.target.closest("[data-igo=back]") && Tn(a)
+  }), this.kick(v), this.ensure().then(() => this.paint(v))
+ },
+ repaint() {
+  for (const v of this.views) v !== this.vv && v.el.isConnected && this.paint(v)
+ }
+};
+document.addEventListener("click", e => IG.click(e)), document.addEventListener("keydown", e => {
+ (e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".ig-st[data-ig=tog]") && (e.preventDefault(), IG.click(e))
+}), document.addEventListener("submit", e => {
+ const t = e.target.closest("[data-ig-add]");
+ if (!t) return;
+ e.preventDefault();
+ const v = IG.viewOf(t),
+  i = t.querySelector("input");
+ v && i.value.trim() && IG.addStep(v, t.dataset.igAdd, i.value)
+});
+{
+ const e = $h;
+ $h = function(t, a) {
+  return IG.section(t, a) + e.apply(this, arguments)
+ }
+}
+{
+ const e = is;
+ is = function() {
+  const t = e.apply(this, arguments);
+  try {
+   IG.attach(), IG.repaint()
+  } catch (a) {
+   console.warn("install guide", a)
+  }
+  return t
+ }
+}
+/* ---------- progress report: partly finished devices count by their checked steps ---------- */
+IG.W = {
+ box: .15,
+ mount: .55,
+ prog: .15,
+ test: .15
+};
+IG.progress = async function(job, r) {
+ if (!r || !r.tks || !r.tks.length) return;
+ const api = await this.ensure(),
+  W = this.W,
+  stats = {},
+  order = [],
+  devs = new Map;
+ for (const ty of r.E.types)
+  for (const d of ty.devices) devs.set(d.mapId + "/" + d.id, {
+   ty,
+   d
+  });
+ let extra = 0,
+  cab = 0,
+  first = !0,
+  any = !1;
+ for (const tk of r.tks) {
+  const m = tk.id;
+  if (!h.maps[m]) continue;
+  let raw;
+  try {
+   raw = await this.load(m)
+  } catch {
+   continue
+  }
+  any = !0;
+  const c = this.cfg(job.id),
+   g = api.guideApply(raw, first ? c : {
+    ...c,
+    extra: []
+   }),
+   rows = this.rows(job.id, m),
+   done = s => !!(rows[s.id] && rows[s.id].done) || this.derived(m, raw, s),
+   pres = new Map;
+  first = !1;
+  for (const ph of g.phases) {
+   const S = stats[ph.id] || (order.push(ph.id), stats[ph.id] = {
+    name: ph.name,
+    d: 0,
+    n: 0
+   });
+   for (const s of ph.steps) {
+    const dn = done(s);
+    if (S.n++, dn && S.d++, dn && s.kind === "pull" && s.weight && s.weight.cab) {
+     const ty = ur.find(q => q.toLowerCase() === String(s.weight.cab.type || "").toLowerCase()) || "Other",
+      cf = ae.cable(ty);
+     cab += (+s.weight.cab.ft || 0) * (1 + ae.slack() / 100) / (cf.ftHr || 1)
+    }
+    if (s.role && W[s.role])
+     for (const d of s.devs || []) {
+      const o = pres.get(d) || {},
+       x = o[s.role] || (o[s.role] = {
+        all: 0,
+        done: 0
+       });
+      x.all++, dn && x.done++, pres.set(d, o)
+     }
+   }
+  }
+  for (const [d, o] of pres) {
+   const T = devs.get(m + "/" + d);
+   if (!T || T.d.status === "installed") continue;
+   let tot = 0,
+    got = 0;
+   for (const [k, x] of Object.entries(o)) tot += W[k], got += W[k] * (x.done / x.all);
+   tot && (extra += (+T.ty.labor || 0) * got / tot)
+  }
+ }
+ if (!any) return;
+ const L = r.L || 0,
+  cabL = r.E.totals.cabLabor || 0,
+  devE = r.E.types.reduce((a, t) => a + t.installed * t.labor, 0),
+  oldCab = cabL * (r.frac || 0),
+  e = Math.min(L || 0, devE + extra + Math.max(oldCab, Math.min(cab, cabL)));
+ if (e > r.earned + 1e-6) {
+  r.earned = e, r.pct = L ? Math.min(1, e / L) : 0, r.remEst = Math.max(0, L - e);
+  const pr = r.prod ? r.remEst / r.prod : r.remEst,
+   lt = r.actualH > .05 ? r.actualCost / r.actualH : ae.laborCost();
+  r.projRem = pr, r.projH = r.actualH + pr, r.projCost = r.actualCost + pr * lt, r.finish = pr > .05 ? _h(P(), pr / (Math.max(1, ae.crew()) * ae.dayHrs())) : P()
+ }
+ r.igExtra = extra, r.igCab = cab, r.igStats = order.map(k => ({
+  id: k,
+  ...stats[k]
+ }))
+};
+IG.reportHtml = function(r) {
+ if (!r || !r.igStats || !r.igStats.length) return "";
+ const n = r.igStats.reduce((a, s) => a + s.n, 0),
+  d = r.igStats.reduce((a, s) => a + s.d, 0);
+ return `<section class="rp-sec rp-ig"><h2>${f("checklist")}Install guide <small>${d} of ${n} steps checked off</small></h2><div class="est-tbl rp-igt"><div class="et-row head"><span>Phase</span><span>Done</span><span>Left</span><span>Progress</span></div>${r.igStats.map(s=>{const pc=s.n?Math.round(s.d/s.n*100):0;return`<div class="et-row"><span class="et-name"><b>${p(s.name)}</b></span><span>${s.d}</span><span>${s.n-s.d}</span><span><span class="ig-bar rp"><i style="width:${pc}%"></i></span> ${pc}%</span></div>`}).join("")}</div><p class="view-sub">Devices that aren’t finished yet count by the steps checked off (box 15%, mount &amp; terminate 55%, set up 15%, test 15% of their time)${r.igExtra>.05?` — that adds ${Te(r.igExtra)} of work done`:""}. Cable counts by the pulls checked off.</p></section>`
+};
+{
+ const e = Fh;
+ Fh = async function(t) {
+  const a = await e.apply(this, arguments);
+  try {
+   await IG.progress(t, a)
+  } catch (s) {
+   console.warn("install guide progress", s)
+  }
+  return a
+ }
+}
+{
+ const e = zd;
+ zd = function(t) {
+  const a = e.apply(this, arguments),
+   s = IG.reportHtml(t);
+  if (!s) return a;
+  const i = a.indexOf("</section>");
+  return i < 0 ? a + s : a.slice(0, i + 10) + s + a.slice(i + 10)
+ }
+}
+window.HubBridge.installGuide = e => IG.overlay(e);
+queueMicrotask(() => {
+ window.__hub && Object.assign(window.__hub, {
+  IG,
+  igReport: async j => {
+   const r = await Fh(h.jobs[j]);
+   return {
+    pct: r.pct,
+    L: r.L,
+    earned: r.earned,
+    types: r.E.types.map(t => ({
+     id: t.id,
+     labor: t.labor
+    })),
+    igStats: r.igStats || null
+   }
+  }
+ })
+});
+{
+ const e = document.createElement("style");
+ e.id = "ig-css", e.textContent = `
+.ig{display:block}.ig-sum{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line-2);border-radius:14px;background:var(--surface-2);margin:10px 0}
+.ig-ring{--p:0;flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--ok) calc(var(--p)*1%),var(--sunken) 0);position:relative;transition:background .4s}
+.ig-ring:before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--surface-2)}.ig-ring b{position:relative;font:700 15px/1 var(--f-display);color:var(--ink)}
+.ig-sum-t{display:flex;flex-direction:column;gap:3px;min-width:0}.ig-sum-t b{font:600 15px/1.25 var(--f-body);color:var(--ink)}.ig-sum-t span{font-size:12.5px;color:var(--muted);line-height:1.4}
+.ig-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.ig-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);font:600 13px var(--f-body);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.ig-chip svg{width:16px;height:16px}.ig-chip:hover{background:var(--hover)}.ig-chip.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-strong)}
+.ig-ph{border:1px solid var(--line-2);border-radius:14px;background:var(--surface);margin:0 0 10px;overflow:hidden;transition:box-shadow .2s}.ig-ph.open{box-shadow:var(--shadow-1)}
+.ig-ph-h{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;cursor:pointer}.ig-ph-h:hover{background:var(--hover)}.ig-ph-h:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ig-n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--surface);font:700 13px var(--f-body)}.ig-n svg{width:16px;height:16px}.ig-ph.full .ig-n{background:var(--ok);color:#fff}
+.ig-ph-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.ig-ph-t b{font:650 15px/1.2 var(--f-body);color:var(--ink)}.ig-ph-t small{font-size:12px;color:var(--muted)}
+.ig-bar{flex:none;width:90px;height:6px;border-radius:9px;background:var(--sunken);overflow:hidden}.ig-bar i{display:block;height:100%;background:var(--ok);border-radius:9px;transition:width .4s}
+.ig-ph-h>svg{flex:none;width:18px;height:18px;color:var(--muted);transition:transform .2s}.ig-ph.open .ig-ph-h>svg{transform:rotate(180deg)}
+.ig-ph-b{padding:2px 14px 12px;animation:igIn .22s ease}@keyframes igIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.ig-grp-h{font:600 11.5px/1 var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+.ig-st{display:flex;align-items:flex-start;gap:12px;min-height:52px;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:10px;transition:background .15s}.ig-st:last-child{border-bottom:0}
+.ig-st:hover{background:var(--hover)}.ig-st:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ig-ck{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--line-2);display:grid;place-items:center;color:transparent;background:var(--surface);transition:background .18s,border-color .18s,transform .18s}.ig-ck svg{width:17px;height:17px}
+.ig-st.done .ig-ck{background:var(--ok);border-color:var(--ok);color:#fff;transform:scale(1.04)}.ig-st:active .ig-ck{transform:scale(.92)}
+.ig-tx{min-width:0;flex:1;padding-top:4px}.ig-tx b{display:block;font:600 14px/1.35 var(--f-body);color:var(--ink)}.ig-st.done .ig-tx b{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line-2)}
+.ig-dt{font-size:12.5px;line-height:1.45;color:var(--ink-2);margin-top:2px}.ig-st.done .ig-dt{color:var(--faint)}.ig-by{font-size:12px;font-weight:600;color:var(--ok);margin-top:4px}
+.ig-st.cus .ig-tx b:after{content:"Added";margin-left:8px;padding:2px 7px;border-radius:9px;background:var(--signal-soft);color:var(--signal-ink);font-size:10.5px;font-weight:700;letter-spacing:.04em;vertical-align:2px}
+.ig-hide{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer}.ig-hide svg{width:16px;height:16px}.ig-hide:hover{color:var(--danger);border-color:var(--danger)}
+.ig-ph-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 4px}.ig-add{display:flex;gap:8px;flex:1;min-width:240px}.ig-add input{flex:1;min-width:0;min-height:40px}
+.ig-none{padding:14px 4px;color:var(--muted);font-size:13px}.ig-wait{display:flex;align-items:center;gap:10px;padding:16px;color:var(--muted)}
+.ig-err{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--danger-soft);color:var(--ink);margin:10px 0;font-size:13px}.ig-err svg{flex:none;width:18px;height:18px;color:var(--danger)}
+.ig-skip{display:flex;gap:10px;align-items:flex-start;margin-top:14px}.ig-skip span{display:flex;flex-direction:column;gap:2px}.ig-skip small{color:var(--muted)}.ig-p{margin:0 0 10px;color:var(--muted)}.ig-hid{max-height:50vh;overflow:auto}
+.rp-igt .et-row{grid-template-columns:minmax(0,2fr) 1fr 1fr minmax(0,2fr)}.ig-bar.rp{display:inline-block;vertical-align:middle;width:70px;margin-right:6px}
+.ig-sec .ig-pct{font-weight:700;color:var(--ok)}.ig-screen .ig-ov{max-width:860px;margin:0 auto;padding:6px 16px 40px}.ig-screen .ig-pct{font-style:normal;font-weight:700;color:var(--ok)}
+@media(max-width:640px){.ig-bar{width:54px}.ig-st{padding:10px 2px}.ig-ph-b{padding:2px 10px 10px}.ig-add{min-width:100%}}
+@media(prefers-reduced-motion:reduce){.ig-ph-b{animation:none}.ig-ring,.ig-bar i,.ig-ck{transition:none}}`, document.head.appendChild(e)
+}
+/* end IGHUB */
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
 
 </script>
