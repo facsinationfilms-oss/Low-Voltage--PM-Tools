@@ -16822,12 +16822,12 @@ if (HUB) {
           id: pl.id, name: pl.name || 'Plan', scaled: !!ppf,
           devices: pl.devices.map(d => { const t = HubField.typeOf(p, d.type); const s = HubField.sysOf(p, t.system);
             return { id: d.id, label: d.label || '', type: t.id, typeName: t.name || 'Device', system: t.system, sysName: s.name || '', status: d.status || 'planned', cableType: d.fields?.cableType || '', cableLength: +d.fields?.cableLength || 0, manufacturer: d.fields?.manufacturer || '', model: d.fields?.model || '', description: d.fields?.description || '', msrp: +d.fields?.msrp || 0, mount: d.mount ? { type: d.mount.type || '', typeOther: d.mount.typeOther || '', box: d.mount.box || '', boxOther: d.mount.boxOther || '', surface: d.mount.surface || '', notes: d.mount.notes || '' } : null }; }),
-          cables: pl.markups.filter(m => m.kind === 'cable' && m.points && m.points.length > 1).map(m => {
+          cables: pl.markups.filter(m => m.kind === 'cable' && m.points && m.points.length > 1).flatMap(m => {
             /* splitFrom: add parent run's shared-path distance */
             let splitFt = 0;
             if (m.splitFrom && ppf) { const pm = pl.markups.find(mm => mm.id === m.splitFrom.runId); if (pm && pm.points) { const si = Math.min(m.splitFrom.pointIndex, pm.points.length - 1); const sp = pm.points.slice(0, si + 1); let sdf = 0; for (let i = 0; i <= si && pm.dots; i++) { const dd = pm.dots[i]; if (dd && (dd.kind === 'updown' || dd.kind === 'slack')) sdf += Math.max(0, +(dd.f && dd.f.len) || 0); } splitFt = polyLength(sp) / ppf + sdf; } }
             const baseFt = ppf ? splitFt + polyLength(m.points) / ppf + Dots.feet(m) : null;
-            return { id: m.id, label: m.label || '', splitFrom: m.splitFrom || null, conduits: Conduit.exportRun(m, ppf), wires: (m.wires || []).map(w => {
+            const run = { id: m.id, label: m.label || '', splitFrom: m.splitFrom || null, conduits: Conduit.exportRun(m, ppf), wires: (m.wires || []).map(w => {
               const n = Math.max(1, w.count || 1);
               /* per-segment distance when pointIndex available */
               let wBase = baseFt;
@@ -16840,10 +16840,30 @@ if (HUB) {
               const ft = wBase != null ? Math.round((wBase + (w.extraFt || 0)) * n) : null;
               return { id: w.id, type: w.type || '', count: n, ft, device: w.device || null, pointIndex: w.pointIndex ?? null };
             }) };
+            /* the Hub's estimate counts cable one entry at a time ({cableType, ft, count}): one entry per wire in the run,
+               the run's conduit on the first. A run with no wires yet still counts its length (as untyped cable). */
+            if (!run.wires.length) return [{ ...run, cableType: '', ft: baseFt != null ? Math.round(baseFt) : null, count: 1 }];
+            return run.wires.map((w, i) => ({ ...run, id: i ? run.id + ':' + w.id : run.id, cableType: w.type, ft: w.ft, count: w.count, wires: [w], conduits: i ? [] : run.conduits }));
           }),
         };
       });
-      return { id: p.id, name: p.name, client: p.client || '', address: p.address || '', plans };
+      return { id: p.id, name: p.name, client: p.client || '', address: p.address || '', plans, materials: this.conduitMaterials(plans), warnings: [] };
+    },
+    /* conduit on wire runs, added up for the quote: pipe by size and type, then fittings, supports and boxes */
+    conduitMaterials(plans) {
+      const m = new Map();
+      const add = (name, qty, unit) => { if (!name || !(qty > 0)) return; const k = name.toLowerCase() + '|' + unit; const x = m.get(k) || { name, qty: 0, unit, group: 'conduit', desc: 'Conduit on cable runs' }; x.qty += qty; m.set(k, x); };
+      for (const pl of plans) for (const c of pl.cables) for (const cd of c.conduits || []) {
+        if (cd.ft == null) continue;
+        const pipe = [cd.size, cd.type].filter(Boolean).join(' ') || 'Conduit';
+        add(pipe + (/conduit/i.test(pipe) ? '' : ' conduit'), Math.ceil(cd.ft), 'ft');
+        const n = cd.counts || {};
+        add(pipe + ' couplings', n.couplings, 'ea');
+        add(pipe + ' connectors', n.connectors, 'ea');
+        if (!cd.buried) { add(cd.support || 'Conduit supports', n.supports, 'ea'); add(cd.fastener || '', n.fasteners, 'ea'); }
+        for (const b of cd.boxes || []) add(b, 1, 'ea');
+      }
+      return [...m.values()].map(x => ({ ...x, qty: x.unit === 'ft' ? Math.ceil(x.qty) : x.qty }));
     },
     /* drawings for a quote: one image per plan, with its devices, layout and a legend of what's on it */
     async planImages({ id = '', text = '', legend = true, maxPx = 2600 } = {}) {
@@ -16990,7 +17010,10 @@ const HubField = {
   },
 };
 
-/* ===== Door Kit (test build) ===== */
+/* ---- 18z-doorkit.js ---- */
+/* Door Kit: an access-control / alarm door as one icon with its real parts, heights, wire routes and quantities.
+   Sources: /home/claude/dk/*.js (built by build_live.py). */
+window.DK_SEED = [["door-contact", "GRI (George Risk)", "29A-12", "Surface-mount contact with leads", 8.0], ["door-contact", "Honeywell (Resideo)", "5816", "Wireless door/window transmitter", 42.0], ["door-contact", "Honeywell (Resideo)", "5800MINI", "Wireless mini door/window contact", 35.0], ["door-contact", "DSC", "PG9945", "PowerG wireless door/window contact", 55.0], ["door-contact", "DSC", "PG9303", "PowerG wireless slim contact", 45.0], ["door-contact", "Qolsys", "IQ DW MINI-S", "Wireless mini door/window contact (QS1135-840)", 32.0], ["card-reader", "HID", "Signo 20", "Mullion reader, multi-technology (20NKS)", 290.0], ["card-reader", "HID", "Signo 40", "Wall-switch reader, multi-technology (40NKS)", 330.0], ["card-reader", "HID", "iCLASS SE R10", "Mullion smart card reader", 210.0], ["card-reader", "HID", "iCLASS SE R40", "Wall-switch smart card reader", 240.0], ["card-reader", "HID", "ProxPoint Plus 6005", "Mullion prox reader, 125 kHz", 120.0], ["card-reader", "HID", "ProxPro 5355", "Wall-switch prox reader, 125 kHz", 210.0], ["card-reader", "HID", "MaxiProx 5375", "Long-range prox reader", 1150.0], ["card-reader", "Kantech", "ioProx P225XSF", "Mullion prox reader", 130.0], ["card-reader", "Verkada", "AD31", "Mullion access reader", 420.0], ["keypad-reader", "HID", "iCLASS SE RK40", "Smart card reader with keypad", 380.0], ["keypad-reader", "HID", "Signo 40K", "Reader with keypad, multi-technology (40KNKS)", 470.0], ["keypad-reader", "HID", "ProxPro 5355 Keypad", "Prox reader with keypad (5355AGK00)", 330.0], ["bio-reader", "Suprema", "BioEntry W3", "Outdoor fingerprint + card reader", 820.0], ["bio-reader", "Suprema", "BioEntry W2", "Outdoor fingerprint reader", 690.0], ["bio-reader", "HID", "iCLASS SE RB25F", "Fingerprint + card reader", 980.0], ["face-reader", "Suprema", "FaceStation F2", "Face recognition terminal", 1600.0], ["face-reader", "Suprema", "BioStation 3", "Face + card + mobile terminal", 1300.0], ["rex-motion", "Radionix", "DS160", "Request-to-exit sensor, light gray", 95.0], ["rex-motion", "Radionix", "DS161", "Request-to-exit sensor, black", 95.0], ["rex-motion", "Kantech", "T.REX-LT2", "Request-to-exit detector", 85.0], ["rex-motion", "Securitron", "XMS", "Request-to-exit motion sensor", 110.0], ["rex-button", "Seco-Larm", "SD-7202GC-PEQ", "Exit button, illuminated", 28.0], ["rex-button", "Alarm Controls", "TS-2", "Mushroom push button, momentary", 85.0], ["rex-button", "Securitron", "EEB2", "Emergency exit button", 140.0], ["strike", "HES", "1006CS-630", "Electric strike, heavy duty, satin stainless", 360.0], ["strike", "HES", "9600-630", "Surface strike for rim exit devices", 480.0], ["strike", "HES", "5000C-630", "Strike for cylindrical locks", 300.0], ["strike", "HES", "1500C-630", "Strike for cylindrical locks", 320.0], ["strike", "Adams Rite", "7400", "Electric strike for aluminum frames", 350.0], ["strike", "Folger Adam", "310-4", "Electric strike, fail secure", 420.0], ["strike", "Von Duprin", "6211", "Electric strike for mortise locks", 520.0], ["maglock", "Securitron", "M62", "Magnalock, 1200 lb", 420.0], ["maglock", "Securitron", "M32", "Magnalock, 600 lb", 310.0], ["maglock", "Seco-Larm", "E-941SA-1200", "Electromagnetic lock, 1200 lb", 120.0], ["elock", "Schlage", "ND80PD EU RHO", "Electrified cylindrical lock, fail secure", 780.0], ["elock", "Schlage", "L9080EU 06A", "Electrified mortise lock", 1150.0], ["elock", "Schlage", "AD-400", "Wireless electronic lock", 1750.0], ["elock", "Sargent", "8271", "Electrified mortise lock", 1100.0], ["closer", "LCN", "4040XP", "Heavy-duty surface closer", 420.0], ["closer", "LCN", "1461", "Surface closer", 240.0], ["closer", "Norton", "7500", "Heavy-duty surface closer", 360.0], ["closer", "Sargent", "351", "Heavy-duty surface closer", 380.0], ["auto-op", "LCN", "9542", "Senior Swing automatic operator", 3900.0], ["auto-op", "Norton", "6000 Series", "Low-energy automatic operator", 3200.0], ["ept", "Von Duprin", "EPT-10", "Electric power transfer", 260.0], ["ept", "Securitron", "CEPT-10", "Concealed electric power transfer", 240.0], ["holder", "LCN", "SEM7850", "Electromagnetic door holder", 280.0], ["break-glass", "Securitron", "EEB2", "Emergency exit button, break-glass style", 140.0], ["break-glass", "STI", "SS2402EX", "Stopper Station emergency door release", 130.0], ["dps", "GRI", "180-12", "Recessed door position switch, 3/4\"", 12], ["dps", "Sentrol", "1078C", "Recessed door contact, 3/4\"", 9], ["dps", "GE Security", "1076C", "Recessed contact, 3/8\"", 8], ["dps", "Securitron", "DPS-M-BK", "Surface door position switch", 46], ["ada-plate", "Camden", "CM-45/4", "4.5\" square push plate, wheelchair symbol", 58], ["ada-plate", "BEA", "10PBS451", "4.5\" square push plate", 64], ["door-contact", "GRI", "180-12", "Recessed door contact", 12]];
 /* ===== Door Kit placement: where each part is allowed to go, how it slides when dragged, and its install record =====
    Every part has a rule. Dragging asks the rule for the nearest allowed spot, so a part can never end up
    somewhere it can't be installed. Units are inches; y is the height from the finished floor (AFF). */
@@ -17182,6 +17205,40 @@ function dkParseIn(s) {
   if (m && +m[2]) return ft * 12 + +m[1] / +m[2];
   return null;
 }
+
+/* ===== Door Kit brand / model lists =====
+   The real list is the company's catalog (from the Hub when the map is opened there). When the catalog has nothing
+   for a kind of door part (map opened on its own, or a brand-new company), the QuaField starter door-part list fills in,
+   marked "est." so nobody mistakes it for the company's own price. Only the Door Kit uses this; other device menus are untouched. */
+const DKCat = {
+  by: null,
+  seed() {
+    if (this.by) return this.by;
+    this.by = new Map();
+    for (const [type, mfr, model, desc, msrp] of (window.DK_SEED || [])) { if (!this.by.has(type)) this.by.set(type, []); this.by.get(type).push({ mfr, model, desc, msrp, est: true }); }
+    return this.by;
+  },
+  /* the company's own catalog has this kind of part (map opened from the Hub) */
+  own(kind) { try { return CatSrc.hub() && (Hub.notify('catalogMfrs', kind) || []).length > 0; } catch (e) { return false; } },
+  mfrs(kind) {
+    const out = CatSrc.mfrs(kind);
+    if (this.own(kind)) return out;
+    const seen = new Map(out.map(x => [CatSrc.key(x.name), x]));
+    for (const x of this.seed().get(kind) || []) if (!seen.has(CatSrc.key(x.mfr))) seen.set(CatSrc.key(x.mfr), { name: x.mfr, n: 0 });
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+  },
+  models(kind, mfr) {
+    const out = CatSrc.models(kind, mfr);
+    if (this.own(kind)) return out;
+    const have = new Set(out.map(x => CatSrc.key(x.mfr) + '|' + CatSrc.key(x.model)));
+    for (const x of this.seed().get(kind) || []) {
+      if (mfr && CatSrc.key(x.mfr) !== CatSrc.key(mfr)) continue;
+      const k = CatSrc.key(x.mfr) + '|' + CatSrc.key(x.model);
+      if (!have.has(k)) { have.add(k); out.push({ ...x }); }
+    }
+    return out.sort((a, b) => a.mfr.localeCompare(b.mfr) || a.model.localeCompare(b.model, undefined, { numeric: true }));
+  },
+};
 
 /* ===== Door Kit: one icon for a whole access-controlled door =====
    d.type === 'door-kit', everything lives on d.kit (old files never have it, so nothing changes for them).
@@ -17541,7 +17598,9 @@ const DoorKit = {
       if (!d) return d;
       const k = DoorKit.ensure(d);
       if (near) { DoorKit.fromOpening(k, this.plan, near.o, near.f); toast(`Door kit placed on the ${DoorKit.doorInfo(k.door.type)[1].toLowerCase()} · ${k.door.w}" wide${k.wall.mat ? ' · ' + DoorKit.wallInfo(k.wall.mat)[1].toLowerCase() : ''}`); }
-      MapView.renderDevs(); MapView.renderSel(); Editor.changed({ commit: 'now' });
+      MapView.renderDevs(); MapView.renderSel();
+      /* filling in the door is part of the same step as placing it: one undo takes the whole kit away */
+      App.changed(); if (Editor.plan) Editor.lastSnap = Editor.snap();
       if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true);
       return d;
     };
@@ -17550,7 +17609,7 @@ const DoorKit = {
     const dsvg = MapView.deviceSvg;
     MapView.deviceSvg = function (d, extraCls) {
       const out = dsvg.apply(this, arguments);
-      if (!DoorKit.is(d)) return out;
+      if (!DoorKit.is(d) || DoorKit._screen === false) return out;   /* no badge on drawings for quotes / PDFs */
       DoorKit.ensure(d);
       const i = out.lastIndexOf('</g>');
       return out.slice(0, i) + DoorKit.badge(d, devSize(this.plan, d)) + out.slice(i);
@@ -19064,12 +19123,12 @@ const DKStage = {
     const b = this.bar; if (!b) return;
     const p = this.d.kit.parts.find(q => q.id === b.part); if (!p) return;
     const q = b.el.querySelector('input').value.trim(), qk = CatSrc.key(q), price = DoorKit.priceOk();
-    const mfrs = CatSrc.mfrs(p.kind);
+    const mfrs = DKCat.mfrs(p.kind);
     const brands = b.el.querySelector('.dk-brands');
     brands.innerHTML = `<button class="dk-br${!b.mfr ? ' on' : ''}" data-mfr="">All brands</button>` + mfrs.map(m => `<button class="dk-br${CatSrc.key(m.name) === CatSrc.key(b.mfr) ? ' on' : ''}" data-mfr="${esc(m.name)}">${esc(m.name)}</button>`).join('');
     brands.querySelectorAll('[data-mfr]').forEach(x => x.onclick = e => { e.stopPropagation(); b.mfr = x.dataset.mfr; this.fillBar(); });
-    let models = CatSrc.models(p.kind, b.mfr);
-    if (!b.mfr) { const all = new Map(); for (const m of mfrs) for (const x of CatSrc.models(p.kind, m.name)) all.set(CatSrc.key(x.mfr) + '|' + CatSrc.key(x.model), x); for (const x of models) all.set(CatSrc.key(x.mfr) + '|' + CatSrc.key(x.model), x); models = [...all.values()]; }
+    let models = DKCat.models(p.kind, b.mfr);
+    if (!b.mfr) { const all = new Map(); for (const m of mfrs) for (const x of DKCat.models(p.kind, m.name)) all.set(CatSrc.key(x.mfr) + '|' + CatSrc.key(x.model), x); for (const x of models) all.set(CatSrc.key(x.mfr) + '|' + CatSrc.key(x.model), x); models = [...all.values()]; }
     if (qk) models = models.filter(x => CatSrc.key([x.mfr, x.model, x.desc].join(' ')).includes(qk));
     const list = b.el.querySelector('.dk-models');
     const cur = CatSrc.key(p.mfr) + '|' + CatSrc.key(p.model);
@@ -19098,33 +19157,165 @@ const DKStage = {
   },
 };
 
-DoorKit.install();
+/* ===== Door Kit ↔ the Hub: Make quote, field maps (visits), and screen-only touches =====
+   - Make quote: each door kit is handed over as its real parts (reader, strike, REX, contacts…), each with its
+     make / model / price, its cable type and footage. The kit's raceway, boxes and fittings go in as materials.
+     Kits that aren't checked & confirmed are listed as warnings (and asked about before the quote is made from the map).
+   - Field maps: the crew sees each door kit's install details (where each part goes, heights, cable) in its notes.
+   - The gold / green badge is for the screen only; printed drawings and quote pages don't get it. */
 
-window.DK_SEED = [["door-contact", "GRI (George Risk)", "29A-12", "Surface-mount contact with leads", 8.0], ["door-contact", "Honeywell (Resideo)", "5816", "Wireless door/window transmitter", 42.0], ["door-contact", "Honeywell (Resideo)", "5800MINI", "Wireless mini door/window contact", 35.0], ["door-contact", "DSC", "PG9945", "PowerG wireless door/window contact", 55.0], ["door-contact", "DSC", "PG9303", "PowerG wireless slim contact", 45.0], ["door-contact", "Qolsys", "IQ DW MINI-S", "Wireless mini door/window contact (QS1135-840)", 32.0], ["card-reader", "HID", "Signo 20", "Mullion reader, multi-technology (20NKS)", 290.0], ["card-reader", "HID", "Signo 40", "Wall-switch reader, multi-technology (40NKS)", 330.0], ["card-reader", "HID", "iCLASS SE R10", "Mullion smart card reader", 210.0], ["card-reader", "HID", "iCLASS SE R40", "Wall-switch smart card reader", 240.0], ["card-reader", "HID", "ProxPoint Plus 6005", "Mullion prox reader, 125 kHz", 120.0], ["card-reader", "HID", "ProxPro 5355", "Wall-switch prox reader, 125 kHz", 210.0], ["card-reader", "HID", "MaxiProx 5375", "Long-range prox reader", 1150.0], ["card-reader", "Kantech", "ioProx P225XSF", "Mullion prox reader", 130.0], ["card-reader", "Verkada", "AD31", "Mullion access reader", 420.0], ["keypad-reader", "HID", "iCLASS SE RK40", "Smart card reader with keypad", 380.0], ["keypad-reader", "HID", "Signo 40K", "Reader with keypad, multi-technology (40KNKS)", 470.0], ["keypad-reader", "HID", "ProxPro 5355 Keypad", "Prox reader with keypad (5355AGK00)", 330.0], ["bio-reader", "Suprema", "BioEntry W3", "Outdoor fingerprint + card reader", 820.0], ["bio-reader", "Suprema", "BioEntry W2", "Outdoor fingerprint reader", 690.0], ["bio-reader", "HID", "iCLASS SE RB25F", "Fingerprint + card reader", 980.0], ["face-reader", "Suprema", "FaceStation F2", "Face recognition terminal", 1600.0], ["face-reader", "Suprema", "BioStation 3", "Face + card + mobile terminal", 1300.0], ["rex-motion", "Radionix", "DS160", "Request-to-exit sensor, light gray", 95.0], ["rex-motion", "Radionix", "DS161", "Request-to-exit sensor, black", 95.0], ["rex-motion", "Kantech", "T.REX-LT2", "Request-to-exit detector", 85.0], ["rex-motion", "Securitron", "XMS", "Request-to-exit motion sensor", 110.0], ["rex-button", "Seco-Larm", "SD-7202GC-PEQ", "Exit button, illuminated", 28.0], ["rex-button", "Alarm Controls", "TS-2", "Mushroom push button, momentary", 85.0], ["rex-button", "Securitron", "EEB2", "Emergency exit button", 140.0], ["strike", "HES", "1006CS-630", "Electric strike, heavy duty, satin stainless", 360.0], ["strike", "HES", "9600-630", "Surface strike for rim exit devices", 480.0], ["strike", "HES", "5000C-630", "Strike for cylindrical locks", 300.0], ["strike", "HES", "1500C-630", "Strike for cylindrical locks", 320.0], ["strike", "Adams Rite", "7400", "Electric strike for aluminum frames", 350.0], ["strike", "Folger Adam", "310-4", "Electric strike, fail secure", 420.0], ["strike", "Von Duprin", "6211", "Electric strike for mortise locks", 520.0], ["maglock", "Securitron", "M62", "Magnalock, 1200 lb", 420.0], ["maglock", "Securitron", "M32", "Magnalock, 600 lb", 310.0], ["maglock", "Seco-Larm", "E-941SA-1200", "Electromagnetic lock, 1200 lb", 120.0], ["elock", "Schlage", "ND80PD EU RHO", "Electrified cylindrical lock, fail secure", 780.0], ["elock", "Schlage", "L9080EU 06A", "Electrified mortise lock", 1150.0], ["elock", "Schlage", "AD-400", "Wireless electronic lock", 1750.0], ["elock", "Sargent", "8271", "Electrified mortise lock", 1100.0], ["closer", "LCN", "4040XP", "Heavy-duty surface closer", 420.0], ["closer", "LCN", "1461", "Surface closer", 240.0], ["closer", "Norton", "7500", "Heavy-duty surface closer", 360.0], ["closer", "Sargent", "351", "Heavy-duty surface closer", 380.0], ["auto-op", "LCN", "9542", "Senior Swing automatic operator", 3900.0], ["auto-op", "Norton", "6000 Series", "Low-energy automatic operator", 3200.0], ["ept", "Von Duprin", "EPT-10", "Electric power transfer", 260.0], ["ept", "Securitron", "CEPT-10", "Concealed electric power transfer", 240.0], ["holder", "LCN", "SEM7850", "Electromagnetic door holder", 280.0], ["break-glass", "Securitron", "EEB2", "Emergency exit button, break-glass style", 140.0], ["break-glass", "STI", "SS2402EX", "Stopper Station emergency door release", 130.0], ["dps", "GRI", "180-12", "Recessed door position switch, 3/4\"", 12], ["dps", "Sentrol", "1078C", "Recessed door contact, 3/4\"", 9], ["dps", "GE Security", "1076C", "Recessed contact, 3/8\"", 8], ["dps", "Securitron", "DPS-M-BK", "Surface door position switch", 46], ["ada-plate", "Camden", "CM-45/4", "4.5\" square push plate, wheelchair symbol", 58], ["ada-plate", "BEA", "10PBS451", "4.5\" square push plate", 64], ["door-contact", "GRI", "180-12", "Recessed door contact", 12]];
+const DKHub = {
+  /* every door kit in a project */
+  kits(p) {
+    const out = [];
+    for (const pl of (p && p.plans) || []) for (const d of pl.devices || []) if (DoorKit.is(d)) out.push({ plan: pl, d });
+    return out;
+  },
+  /* kits that would go on a quote without being checked */
+  unconfirmed(p) { return this.kits(p).filter(({ d }) => { DoorKit.ensure(d, p); return !d.kit.confirmed; }).map(({ d }) => d); },
+
+  /* one kit -> the parts a quote lists */
+  partDevices(p, d) {
+    const k = DoorKit.ensure(d, p), t = DKRoute.totals(k), ctrl = Math.max(0, +k.ctrlFt || 0);
+    const byPart = new Map(t.routes.map(r => [r.part.id, r]));
+    return k.parts.map(part => {
+      const ty = HubField.typeOf(p, part.kind), known = ty && !ty.missing && ty.id === part.kind;
+      const sys = known ? ty.system : 'access', s = HubField.sysOf(p, sys);
+      const r = byPart.get(part.id), name = DoorKit.partName(part);
+      return {
+        id: d.id + '~' + part.id, kitId: d.id, label: `${d.label || 'Door kit'} ${name}`.trim(),
+        type: known ? ty.id : part.kind, typeName: known ? (ty.name || name) : (DK_KINDS[part.kind] ? DK_KINDS[part.kind].n : name),
+        system: sys, sysName: (s && s.name) || 'Access Control', status: d.status || 'planned',
+        cableType: r ? r.cable : '', cableLength: r ? Math.ceil(r.inches / 12 + 1 + ctrl) : 0,
+        manufacturer: part.mfr || '', model: part.model || '', description: part.desc || '', msrp: +part.msrp || 0,
+        mount: null, doorKit: { confirmed: !!k.confirmed, install: part.at ? part.at.text : '' },
+      };
+    });
+  },
+
+  /* raceway, boxes and fittings for every kit, added up (one line per thing) */
+  materials(p) {
+    const m = new Map();
+    const add = (name, qty, unit, who) => {
+      if (!name || !(qty > 0)) return;
+      const key = name.toLowerCase() + '|' + unit;
+      const x = m.get(key) || { name, qty: 0, unit, from: new Set() };
+      x.qty += qty; x.from.add(who); m.set(key, x);
+    };
+    for (const { d } of this.kits(p)) {
+      const k = DoorKit.ensure(d, p), t = DKRoute.totals(k), who = d.label || 'Door kit';
+      for (const [n, ft] of Object.entries(t.race)) add(n, ft, 'ft', who);
+      for (const [n, q] of Object.entries(t.boxes)) add(n, q, 'ea', who);
+    }
+    return [...m.values()].map(x => ({ name: x.name, qty: x.qty, unit: x.unit, group: 'door-kit', desc: 'Door kits: ' + [...x.from].join(', ') }));
+  },
+  warnings(p) {
+    const out = [], un = this.unconfirmed(p);
+    if (un.length) out.push(`${un.length} door kit${un.length > 1 ? 's aren’t' : ' isn’t'} checked & confirmed yet (${un.map(d => d.label || 'Door kit').join(', ')}). Their parts are included, but check the models and footage.`);
+    const noModel = this.kits(p).filter(({ d }) => DoorKit.ensure(d, p).parts.some(x => !DoorKit.chosen(x))).map(({ d }) => d.label || 'Door kit');
+    if (noModel.length) out.push(`Door kit parts with no model picked yet: ${noModel.join(', ')}. They're priced by device type.`);
+    return out;
+  },
+
+  /* the crew's view: install details for a door kit, as plain lines */
+  fieldNotes(p, d) {
+    const x = DoorKit.installSpec(d);
+    const lines = [`Door kit: ${x.doorType}, ${x.width}" wide, handle at ${dkIn(x.handle)}${x.wall ? ', ' + x.wall : ''}. Wires come from ${x.feed === 'down' ? 'below (floor)' : 'above (ceiling)'}.`];
+    for (const it of x.items) lines.push(`• ${it.name}${it.model ? ' (' + it.model + ')' : ''}: ${it.line}${it.cable ? `. ${it.cable}, ${it.way}, ${it.ft} ft` : ''}${it.drills.length ? '. ' + [...new Set(it.drills.map(dr => dr.what))].join('; ') : ''}`);
+    return lines.join('\n');
+  },
+
+  install() {
+    /* Make quote: kits become their parts + materials + warnings */
+    if (window.MarkupAPI && MarkupAPI.takeoff && !MarkupAPI.takeoff.__dk) {
+      const take = MarkupAPI.takeoff;
+      MarkupAPI.takeoff = async function (opts = {}) {
+        const out = await take.apply(this, arguments);
+        if (!out) return out;
+        try {
+          let p = null;
+          if (opts.text) p = parseProjectFile(opts.text).project;
+          else if (App.project && App.project.id === opts.id) p = App.project;
+          else { const dr = await Drafts.get(opts.id).catch(() => null); p = dr && dr.project; }
+          if (p) {
+            p = clone(p); normalizeProject(p);
+            for (const pl of p.plans) {
+              const op = out.plans.find(x => x.id === pl.id); if (!op) continue;
+              const kits = pl.devices.filter(d => DoorKit.is(d));
+              if (!kits.length) continue;
+              const ids = new Set(kits.map(d => d.id));
+              op.devices = op.devices.filter(x => !ids.has(x.id));
+              for (const d of kits) op.devices.push(...DKHub.partDevices(p, d));
+            }
+            out.materials = [...(out.materials || []), ...DKHub.materials(p)];
+            out.warnings = [...(out.warnings || []), ...DKHub.warnings(p)];
+          }
+        } catch (e) { console.warn('door kit takeoff', e); }
+        return out;
+      };
+      MarkupAPI.takeoff.__dk = true;
+    }
+    /* field maps: the crew sees each kit's install details */
+    if (typeof HubField !== 'undefined' && !HubField.pack.__dk) {
+      const pack = HubField.pack;
+      HubField.pack = async function (p) {
+        const out = await pack.apply(this, arguments);
+        try {
+          for (const pl of p.plans) {
+            const op = out.plans.find(x => x.id === pl.id); if (!op) continue;
+            for (const d of pl.devices) {
+              if (!DoorKit.is(d)) continue;
+              const od = op.devices.find(x => x.id === d.id); if (!od) continue;
+              DoorKit.ensure(d, p);
+              od.notes = [od.notes, DKHub.fieldNotes(p, d)].filter(Boolean).join('\n\n');
+              const k = d.kit; od.model = `${k.parts.filter(x => DoorKit.chosen(x)).length} of ${k.parts.length} parts picked`;
+            }
+          }
+        } catch (e) { console.warn('door kit field map', e); }
+        return out;
+      };
+      HubField.pack.__dk = true;
+    }
+    /* before a quote is made from this map: door kits that aren't checked yet get a heads-up */
+    if (typeof Hub !== 'undefined' && !Hub.notify.__dk) {
+      const notify = Hub.notify;
+      Hub.notify = function (name, ...args) {
+        if (name === 'makeQuote' && App.project && !this._dkOk) {
+          const un = DKHub.unconfirmed(App.project);
+          if (un.length) {
+            const self = this;
+            Modal.open({
+              title: un.length > 1 ? `${un.length} door kits aren't checked yet` : 'A door kit isn’t checked yet', icon: 'AlertTriangle',
+              body: `<p>${un.map(d => `<b>${esc(d.label || 'Door kit')}</b>`).join(', ')} ${un.length > 1 ? 'haven’t' : 'hasn’t'} been checked &amp; confirmed. Their parts will still go on the quote, but the models and cable footage may not be right yet.</p>`,
+              buttons: [
+                { label: 'Check them first', onClick: () => { const d = un[0]; const pl = App.project.plans.find(x => x.devices.includes(d)); if (pl && Editor.plan !== pl) Editor.switchPlan(pl.id); MapView.sel = new Set([d.id]); MapView.renderSelState && MapView.renderSelState(); Side.showDevice(d.id); DKPanel.open = 'check'; Side.renderDevice(true); } },
+                { label: 'Make the quote anyway', kind: 'primary', onClick: () => { self._dkOk = true; try { notify.call(self, name, ...args); } finally { self._dkOk = false; } } },
+              ],
+            });
+            return undefined;
+          }
+        }
+        return notify.call(this, name, ...args);
+      };
+      Hub.notify.__dk = true;
+    }
+    /* the badge on the map icon is for the screen; drawings for quotes / PDFs don't get it */
+    if (!MapView.devicesSvg.__dk) {
+      const ds = MapView.devicesSvg;
+      MapView.devicesSvg = function (devs, sel) {
+        const was = DoorKit._screen; DoorKit._screen = !!sel;
+        try { return ds.apply(this, arguments); } finally { DoorKit._screen = was; }
+      };
+      MapView.devicesSvg.__dk = true;
+    }
+  },
+};
+
+DoorKit.install();
+DKHub.install();
+/* ---- doorkit test sample ---- */
 /* ===== TEST PAGE ONLY: a sample office with doors to try the Door Kit on, an offline model list, and a banner.
    Not part of the real app. ===== */
-
-/* offline brand / model list (a copy of the QuaField starter catalog for door parts) so the test page works on its own */
-(() => {
-  const seed = window.DK_SEED || [];
-  const by = new Map();
-  for (const [type, mfr, model, desc, msrp] of seed) { if (!by.has(type)) by.set(type, []); by.get(type).push({ mfr, model, desc, msrp, est: true }); }
-  const mf = CatSrc.mfrs.bind(CatSrc), md = CatSrc.models.bind(CatSrc);
-  CatSrc.mfrs = function (type) {
-    const out = mf(type), have = new Set(out.map(x => this.key(x.name)));
-    for (const x of by.get(type) || []) if (!have.has(this.key(x.mfr))) { have.add(this.key(x.mfr)); out.push({ name: x.mfr, n: 0 }); }
-    return out.sort((a, b) => a.name.localeCompare(b.name));
-  };
-  CatSrc.models = function (type, mfr) {
-    const out = md(type, mfr), have = new Set(out.map(x => this.key(x.mfr) + '|' + this.key(x.model)));
-    for (const x of by.get(type) || []) {
-      if (mfr && this.key(x.mfr) !== this.key(mfr)) continue;
-      const k = this.key(x.mfr) + '|' + this.key(x.model);
-      if (!have.has(k)) { have.add(k); out.push({ ...x }); }
-    }
-    return out.sort((a, b) => a.mfr.localeCompare(b.mfr) || a.model.localeCompare(b.model, undefined, { numeric: true }));
-  };
-})();
 
 /* the sample office */
 function buildDoorKitTestProject() {
