@@ -8130,6 +8130,44 @@ queueMicrotask(() => {
 @media(prefers-reduced-motion:reduce){.ig-ph-b{animation:none}.ig-ring,.ig-bar i,.ig-ck{transition:none}}`, document.head.appendChild(e)
 }
 /* end IGHUB */
+/* ===== Pinned list: tap the pin to unpin (side menu) + pin/unpin from inside a map ===== */
+{
+ const unpin = (k, id, label) => {
+  Pins.set(k, id, !1), x(`Unpinned ${label?"“"+label.slice(0,40)+"”":""}`.trim(), {
+   action: () => Pins.set(k, id, !0)
+  })
+ };
+ document.addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest(".pinned-job .jpin");
+  if (!t) return;
+  const b = t.closest(".pinned-job");
+  if (!b) return;
+  e.preventDefault(), e.stopPropagation(), e.stopImmediatePropagation();
+  const k = b.dataset.pk || "jobs",
+   id = b.dataset.pid || b.dataset.id,
+   n = b.querySelector(".jn");
+  id && unpin(k, id, n ? n.textContent : "")
+ }, !0);
+ /* label the pins as buttons (screen readers, long-press tips) after each redraw */
+ const e = is;
+ is = function() {
+  const t = e.apply(this, arguments);
+  try {
+   for (const a of document.querySelectorAll(".pinned-job .jpin:not([role])")) a.setAttribute("role", "button"), a.setAttribute("aria-label", "Unpin"), a.title = "Unpin"
+  } catch {}
+  return t
+ };
+ window.HubBridge.isPinned = t => !!(h.maps[t] && Pins.has("maps", t)), window.HubBridge.togglePin = t => {
+  if (!h.maps[t]) return x("Save this map to a job first to pin it"), null;
+  const a = !Pins.has("maps", t);
+  return Pins.set("maps", t, a), x(a ? "Pinned — find it under Pinned" : "Unpinned"), a
+ };
+ const s = document.createElement("style");
+ s.id = "pin-css", s.textContent = `.pinned-job .jpin{display:inline-grid;place-items:center;min-width:34px;min-height:34px;margin:-8px -8px -8px 2px;border-radius:50%;cursor:pointer;transition:background .15s,color .15s,transform .15s}
+.pinned-job .jpin svg{width:14px;height:14px;color:var(--accent-strong,var(--accent))}@media(hover:hover){.pinned-job .jpin:hover{background:var(--danger-soft)}.pinned-job .jpin:hover svg{color:var(--danger)}}.pinned-job .jpin:active{transform:scale(.88)}
+@media(hover:none){.pinned-job .jpin{min-width:40px;min-height:40px}}`, document.head.appendChild(s)
+}
+/* end PINFIX */
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
 
 </script>

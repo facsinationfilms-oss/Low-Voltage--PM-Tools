@@ -17325,6 +17325,27 @@ ${pics}${body}</body></html>`;
   },
 };
 InstallGuide.install();
+/* Pin / unpin this map to the Hub's Pinned list, from the map's own ⋮ menu (Hub only) */
+const HubPin = {
+  install() {
+    if (typeof HUB === 'undefined' || !HUB) return;
+    Object.assign(TB, {
+      Pin: '<path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/>',
+      PinnedOff: '<path d="M3 3l18 18"/><path d="M15 4.5l-3.249 3.249m-2.57 1.433l-2.181 .818l-1.5 1.5l7 7l1.5 -1.5l.82 -2.186m1.43 -2.563l3.25 -3.251"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/>',
+    });
+    const mo = Editor.moreMenu;
+    Editor.moreMenu = function (anchor) {
+      const p = App.project; let on = null;
+      try { on = p ? Hub.notify('isPinned', p.id) : null; } catch (e) { on = null; }
+      if (on !== true && on !== false) return mo.call(this, anchor);
+      const item = { label: on ? 'Unpin from the Pinned list' : 'Pin to the Pinned list', icon: on ? 'PinnedOff' : 'Pin', onClick: async () => { try { App.writeDraftNow && await App.writeDraftNow(); } catch (e) {} Hub.notify('togglePin', p.id); } };
+      const sm = showMenu;
+      showMenu = (a, items, o) => { showMenu = sm; const i = items.findIndex(x => x && x.label === 'Project details…'); const list = items.slice(); list.splice(i < 0 ? 0 : i, 0, item); return sm(a, list, o); };
+      try { return mo.call(this, anchor); } finally { showMenu = sm; }
+    };
+  },
+};
+HubPin.install();
 
 /* ---- 18z-doorkit.js ---- */
 /* Door Kit: an access-control / alarm door as one icon with its real parts, heights, wire routes and quantities.
