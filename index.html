@@ -8168,6 +8168,101 @@ queueMicrotask(() => {
 @media(hover:none){.pinned-job .jpin{min-width:40px;min-height:40px}}`, document.head.appendChild(s)
 }
 /* end PINFIX */
+/* ===== Colored bottom-bar icons (phone): Barry's two-tone set — orange + teal with a slate outline ===== */
+const HBI = {
+ L: 'stroke="var(--hbi-ln)" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"',
+ sh: (d, w = 1.15) => `<path d="${d}" stroke="#fff" stroke-opacity=".5" stroke-width="${w}" stroke-linecap="round" fill="none"/>`,
+ coin(cx, cy, rx, ry, h, top) {
+  return `<path d="M${cx-rx} ${cy}v${h}a${rx} ${ry} 0 0 0 ${2*rx} 0v-${h}" fill="url(#hbi-os)" ${this.L}/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#hbi-of)" ${this.L}/>` + (top ? `<ellipse cx="${cx}" cy="${cy}" rx="${(rx*.58).toFixed(2)}" ry="${(ry*.5).toFixed(2)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/>` : "")
+ },
+ icons() {
+  const L = this.L, sh = this.sh;
+  return {
+   dash: `<rect x="3" y="3" width="8" height="10" rx="2.3" fill="url(#hbi-o)" ${L}/><rect x="13" y="3" width="8" height="6.2" rx="2.3" fill="url(#hbi-t)" ${L}/><rect x="3" y="15" width="8" height="6" rx="2.3" fill="url(#hbi-t)" ${L}/><rect x="13" y="11.2" width="8" height="9.8" rx="2.3" fill="url(#hbi-o)" ${L}/>${sh("M5.3 5.3h3.4")}${sh("M15.3 5.3h3.4")}${sh("M5.3 17.3h3.4")}${sh("M15.3 13.5h3.4")}`,
+   sched: `<rect x="3" y="5.2" width="18" height="15.8" rx="3.2" fill="url(#hbi-t)"/><path d="M3 8.4a3.2 3.2 0 0 1 3.2-3.2h11.6A3.2 3.2 0 0 1 21 8.4v2.4H3z" fill="url(#hbi-o)"/><rect x="3" y="5.2" width="18" height="15.8" rx="3.2" fill="none" ${L}/><path d="M3 10.8h18" ${L} fill="none"/><rect x="6.2" y="13.1" width="6.8" height="2.2" rx="1.1" fill="#FFB43C"/><rect x="6.2" y="16.6" width="10.6" height="2.2" rx="1.1" fill="#FFB43C"/><path d="M8 3v4.2M16 3v4.2" stroke="var(--hbi-ln)" stroke-width="2" stroke-linecap="round"/>${sh("M6.4 7.2h11.2",.95)}`,
+   job: `<path d="M9 7.2V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6v1.6" fill="none" stroke="var(--hbi-ln)" stroke-width="1.8" stroke-linecap="round"/><path d="M3 13.4h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="url(#hbi-o)"/><path d="M3 10.2a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.2H3z" fill="url(#hbi-t)"/><rect x="3" y="7.2" width="18" height="13.8" rx="3" fill="none" ${L}/><path d="M3 13.4h18" ${L} fill="none"/><rect x="10.4" y="11.8" width="3.2" height="3.2" rx="1.1" fill="#EAF1FA" ${L} stroke-width="1.1"/>${sh("M6.2 9.4h11.6",.95)}`,
+   coins: this.coin(9.2, 12.1, 5.6, 2.2, 2.6) + this.coin(9.2, 9, 5.6, 2.2, 2.6) + this.coin(9.2, 5.9, 5.6, 2.2, 2.6, 1) + `<g>` + this.coin(15.4, 16.6, 5.3, 2.1, 2.5) + this.coin(15.4, 13.6, 5.3, 2.1, 2.5, 1) + `</g>`,
+   planner: `<rect x="4.5" y="4.6" width="15" height="16.6" rx="3.1" fill="url(#hbi-t)" ${L}/><rect x="8.4" y="2.6" width="7.2" height="4.2" rx="1.6" fill="url(#hbi-c)" ${L} stroke-width="1.25"/><path d="M8.3 14.1l2.6 2.6 5-5.5" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .6)"/><path d="M8.3 14.1l2.6 2.6 5-5.5" fill="none" stroke="url(#hbi-ou)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${sh("M7 8.7v8.6",.95)}`,
+   markup: `<path d="M3 6.6 8.6 4.2v13.4L3 20z" fill="url(#hbi-t)"/><path d="M8.6 4.2l6.8 2.4v13.4l-6.8-2.4z" fill="url(#hbi-tl)"/><path d="M15.4 6.6 21 4.2v13.4L15.4 20z" fill="url(#hbi-t)"/><path d="M3 6.6 8.6 4.2l6.8 2.4L21 4.2v13.4L15.4 20l-6.8-2.4L3 20z" fill="none" ${L}/><path d="M8.6 5.6v10.6M15.4 8v10.6" stroke="url(#hbi-ou)" stroke-width="1.7" stroke-linecap="round"/><g><path d="M15.4 18.4l4.7-4.7 2.3 2.3-4.7 4.7-3.4 1.1z" fill="none" stroke="var(--hbi-bg)" stroke-width="3.4" stroke-linejoin="round"/><path d="M15.6 18.2l4.5-4.5 2.3 2.3-4.5 4.5z" fill="url(#hbi-o)" ${L} stroke-width="1.15"/><path d="M15.6 18.2l2.3 2.3-3.3 1z" fill="#E6ECF5" ${L} stroke-width="1.15"/><path d="M19.4 14.4l2.3 2.3" stroke="url(#hbi-t)" stroke-width="1.4"/></g>`,
+   checkbox: `<rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="url(#hbi-t)" ${L}/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .6)"/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="url(#hbi-ou)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${sh("M6.4 6.4h6",.95)}`
+  }
+ },
+ defs() {
+  if (document.getElementById("hbi-defs")) return;
+  const d = document.createElement("div");
+  d.innerHTML = `<svg id="hbi-defs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="hbi-o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC25C"/><stop offset=".55" stop-color="#F7A126"/><stop offset="1" stop-color="#EC8410"/></linearGradient>
+<linearGradient id="hbi-ou" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="20"><stop offset="0" stop-color="#FFC963"/><stop offset="1" stop-color="#F28A12"/></linearGradient>
+<linearGradient id="hbi-of" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD98A"/><stop offset="1" stop-color="#F9AD33"/></linearGradient>
+<linearGradient id="hbi-os" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F29620"/><stop offset="1" stop-color="#D9730A"/></linearGradient>
+<linearGradient id="hbi-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#66DCF2"/><stop offset=".55" stop-color="#33B8DA"/><stop offset="1" stop-color="#1D96BF"/></linearGradient>
+<linearGradient id="hbi-tl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8EE8F7"/><stop offset="1" stop-color="#3CC0E0"/></linearGradient>
+<linearGradient id="hbi-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EBF5"/><stop offset="1" stop-color="#B7C3D8"/></linearGradient>
+</defs></svg>`;
+  document.body.appendChild(d.firstChild)
+ },
+ /* which icon each bottom-bar button gets: by the icon it already shows */
+ key(b) {
+  const a = b.dataset.act, v = b.dataset.view;
+  if (a === "nav-jobs") return "job";
+  if (a === "hb-fan") return "planner";
+  if (a === "tools-menu") return "markup";
+  if (v === "home") return "dash";
+  if (v === "schedule") return "sched";
+  if (v === "quotes") return "coins";
+  if (v === "today") return "checkbox";
+  return ""
+ },
+ paint() {
+  const bar = document.getElementById("hub-bottom");
+  if (!bar) return;
+  this.defs();
+  const I = this._i || (this._i = this.icons());
+  for (const b of bar.querySelectorAll(".hb")) {
+   const k = this.key(b);
+   if (!k || !I[k] || b.dataset.hbi === k && b.querySelector("svg.hbi")) continue;
+   const old = b.querySelector("svg");
+   const s = `<svg class="i hbi hbi-${k}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
+   old ? old.outerHTML = s : b.insertAdjacentHTML("afterbegin", s);
+   b.dataset.hbi = k
+  }
+  /* the Jobs tab lights up on the Jobs page too (it never did before) */
+  const j = bar.querySelector('.hb[data-act="nav-jobs"]');
+  if (j) { let w = !1; try { w = qa() === "work" } catch {} j.classList.toggle("on", w); j.setAttribute("aria-current", w ? "page" : "false") }
+ }
+};
+{
+ const e = Pn;
+ Pn = function() {
+  const t = e.apply(this, arguments);
+  try { HBI.paint() } catch (a) { console.warn("bottom icons", a) }
+  return t
+ };
+ const s = is;
+ is = function() {
+  const t = s.apply(this, arguments);
+  try { HBI.paint() } catch (a) {}
+  return t
+ };
+ const go = () => {
+  const b = document.getElementById("hub-bottom");
+  if (!b) return setTimeout(go, 400);
+  HBI.paint();
+  new MutationObserver(() => HBI.paint()).observe(b, { childList: !0, subtree: !0 })
+ };
+ setTimeout(go, 0);
+ const c = document.createElement("style");
+ c.id = "hbi-css", c.textContent = `:root{--hbi-ln:#A9B7D0;--hbi-bg:var(--surface,#101a30)}:root[data-bs-theme="light"]{--hbi-ln:#5C6C8A}
+#hub-bottom .hb{position:relative;isolation:isolate;-webkit-tap-highlight-color:transparent}
+#hub-bottom .hb svg.hbi{stroke:none;fill:none;width:27px;height:27px;overflow:visible;transform-origin:50% 60%;filter:drop-shadow(0 1px 1.2px rgba(0,0,0,.38)) saturate(.88);transition:transform .32s cubic-bezier(.34,1.56,.64,1),filter .3s ease}
+#hub-bottom .hb::before{content:"";position:absolute;left:50%;top:1px;width:48px;height:33px;margin-left:-24px;border-radius:13px;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--accent,#2AAFCF) 26%,transparent),transparent 72%);opacity:0;transform:scale(.6);transition:opacity .3s ease,transform .38s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:-1}
+#hub-bottom .hb.on::before,#hub-bottom .hb.fan-open::before{opacity:1;transform:scale(1)}
+#hub-bottom .hb.on svg.hbi,#hub-bottom .hb.fan-open svg.hbi{transform:translateY(-2px) scale(1.12);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent,#2AAFCF) 55%,transparent)) drop-shadow(0 2px 1.5px rgba(0,0,0,.35)) saturate(1.08)}
+#hub-bottom .hb:active svg.hbi{transform:scale(.88);transition-duration:.12s}
+#hub-bottom .hb.on span{color:var(--accent)}
+@media(prefers-reduced-motion:reduce){#hub-bottom .hb svg.hbi,#hub-bottom .hb::before{transition:none}}`, document.head.appendChild(c)
+}
+/* end HBI */
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
 
 </script>
