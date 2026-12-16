@@ -10705,10 +10705,11 @@ const Side = {
     $('#ed-devices').classList.remove('on');
     const byType = {};
     for (const d of devs) byType[d.type] = (byType[d.type] || 0) + 1;
+    const lay = devs.length ? null : LayoutUI.multi(ids);      // all walls / all doors / … → edit them together
     this.el.innerHTML = `
       <div class="side-head">
         <div class="sd-ico"><span class="tico mk-ico" style="width:44px;height:44px;--c:#3b82f6">${ic('Lasso')}</span></div>
-        <div class="sd-title"><div class="sd-label static">${plural(ids.length, 'item')} selected</div><div class="sd-type">${plural(devs.length, 'device')}${nm ? ', ' + plural(nm, 'other item') : ''}</div></div>
+        <div class="sd-title"><div class="sd-label static">${lay ? plural(ids.length, lay.noun) : plural(ids.length, 'item')} selected</div><div class="sd-type">${lay ? esc(lay.sub || 'Changes apply to all of them') : plural(devs.length, 'device') + (nm ? ', ' + plural(nm, 'other item') : '')}</div></div>
         <button class="icon-btn" id="sd-close" title="Close">${ic('X')}</button>
       </div>
       <div class="side-body">
@@ -10718,12 +10719,14 @@ const Side = {
         ${devs.some(d => d.cone) ? `<div class="fld"><span>Coverage opacity for all selected</span><div class="slider-row size-row"><span></span><input type="range" min="0" max="100" step="1" id="mu-op" value="${Math.round(coverOpacity(Editor.plan, devs.find(d => d.cone)) * 100)}"><em id="mu-op-v">${Math.round(coverOpacity(Editor.plan, devs.find(d => d.cone)) * 100)}%</em><span></span></div></div>` : ''}
         <label class="fld"><span>Set location / room for all</span><div class="inline"><input class="inp" id="mu-loc" placeholder="e.g. Warehouse"><button class="btn sm" id="mu-loc-go">Apply</button></div></label>
         <label class="fld"><span>Set installer for all</span><div class="inline"><input class="inp" id="mu-inst" placeholder="Name"><button class="btn sm" id="mu-inst-go">Apply</button></div></label>` : ''}
+        ${lay ? lay.html : ''}
         <div class="mk-actions">
           <button class="btn sm" id="mu-dup">${ic('Copy')}<span>Duplicate</span></button>
           <button class="btn sm danger-ghost" id="mu-del">${ic('Trash')}<span>Delete all</span></button>
         </div>
       </div>`;
     this.open();
+    if (lay) lay.bind(this.el);
     $('#sd-close').onclick = () => { MapView.sel.clear(); MapView.renderSelState(); this.close(); };
     $$('#mu-status button', this.el).forEach(b => b.onclick = () => {
       for (const d of devs) { d.status = b.dataset.s; d.updatedAt = Date.now(); }
@@ -14750,6 +14753,110 @@ const LayoutUI = {
       on('#ly-mirror', 'change', ev => { e.flip = ev.target.checked; touch('now'); });
       on('#ly-reset', 'click', () => { e.w = c.w; e.d = c.d; touch('now', true); });
     }
+  },
+
+  /* ---------- several of the same layout thing selected: edit them all at once ----------
+     Returns null unless every selected item is the same kind (all walls, all doors, all windows, all rooms or all
+     furniture). Otherwise gives the heading words, the panel HTML and a bind() that wires it up. */
+  multi(ids) {
+    const plan = this.plan();
+    if (!plan || !Layout.is(plan) || ids.length < 2) return null;
+    const es = ids.map(id => Layout.find(plan, id));
+    if (es.some(x => !x)) return null;
+    const kind = Layout.kindOf(ids[0]);
+    if (!kind || ids.some(id => Layout.kindOf(id) !== kind)) return null;
+    if (kind === 'opening' && es.some(x => x.kind !== es[0].kind)) return null;
+    const MIX = {};                                           // "they differ"
+    const common = fn => { const v0 = fn(es[0]); return es.every(x => fn(x) === v0) ? v0 : MIX; };
+    const mixNote = v => v === MIX ? '<p class="tiny muted lm-mix">They differ — pick one to set them all.</p>' : '';
+    const lenVal = v => v === MIX ? '' : esc(Layout.fmt(v));
+    const ph = v => v === MIX ? ' placeholder="Mixed"' : '';
+    const r2 = v => Math.round(v * 100) / 100;
+    const noun = kind === 'opening' ? es[0].kind : kind;
+    let sub = '', html = '';
+
+    if (kind === 'wall') {
+      const T = common(w => Layout.wallType(w).id), th = common(w => r2(Layout.wallT(w)));
+      sub = `Total length ${Layout.fmt(es.reduce((a, w) => a + Layout.wallLen(w), 0))}`;
+      html = `
+        <div class="fld"><span>Wall type</span><div class="seg sm" id="lm-wt">${WALL_TYPES.map(t => `<button data-v="${t.id}" class="${T === t.id ? 'on' : ''}"><i class="wt-sw" style="background:${t.fill}"></i>${esc(t.name)}</button>`).join('')}</div>${mixNote(T)}</div>
+        <label class="fld"><span>Thickness</span><input class="inp" id="lm-thick" value="${lenVal(th)}"${ph(th)}></label>`;
+    } else if (kind === 'room') {
+      const col = common(r => r.color || '#eef2f7'), area = common(r => r.showArea !== false), ceil = common(r => r.ceiling || '');
+      html = `
+        <div class="fld"><span>Floor color</span><div class="swatches" id="lm-colors">${ROOM_COLORS.map(c => `<button style="--c:${c}" data-c="${c}" class="${col === c ? 'on' : ''}"></button>`).join('')}</div>${mixNote(col)}</div>
+        <label class="chk-row"><input type="checkbox" class="chk" id="lm-area" ${area === true ? 'checked' : ''}><span>Show area on the drawing</span></label>
+        <label class="fld"><span>Ceiling height</span><input class="inp" id="lm-ceil" value="${ceil === MIX ? '' : esc(ceil)}"${ph(ceil)} placeholder="${ceil === MIX ? 'Mixed' : "e.g. 9'"}"></label>`;
+    } else if (kind === 'opening') {
+      const typ = common(o => o.type), wid = common(o => Math.round(o.w));
+      const same = LAYOUT_ITEMS.filter(x => x.kind === es[0].kind);
+      const sizes = [...new Set(es.flatMap(o => [...((LAYOUT_BY_ID[o.type] || {}).sizes || []), Math.round(o.w)]))].sort((a, b) => a - b);
+      html = `
+        <label class="fld"><span>Type</span><select class="inp" id="lm-type">${typ === MIX ? '<option value="" selected disabled>Mixed</option>' : ''}${same.map(x => `<option value="${x.id}" ${x.id === typ ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+        <div class="fld"><span>Width</span><div class="chips" id="lm-sizes">${sizes.map(z => `<button class="chip ${wid === z ? 'on' : ''}" data-w="${z}">${esc(Layout.fmt(z))}</button>`).join('')}</div></div>
+        <label class="fld"><span>Custom width</span><input class="inp" id="lm-w" value="${wid === MIX ? '' : esc(Layout.fmt(wid))}"${ph(wid)}></label>
+        <div class="mk-actions">
+          <button class="btn sm" id="lm-flip">${ic('ArrowsVertical')}<span>${es[0].kind === 'door' ? 'Flip swing side' : 'Flip side'}</span></button>
+          ${es[0].kind === 'door' ? `<button class="btn sm" id="lm-hinge">${ic('ArrowsHorizontal')}<span>Flip hinge</span></button>` : ''}
+        </div>`;
+    } else if (kind === 'item') {
+      const typ = common(o => o.type), flip = common(o => !!o.flip), rot = common(o => Math.round(o.rot || 0));
+      const sameType = typ !== MIX, c = sameType ? (LAYOUT_BY_ID[typ] || LAYOUT_BY_ID['x-box']) : null;
+      const iw = common(o => r2(o.w)), id_ = common(o => r2(o.d));
+      html = `
+        ${sameType ? `<div class="le-row"><label class="fld"><span>Width</span><input class="inp" id="lm-iw" value="${lenVal(iw)}"${ph(iw)}></label><label class="fld"><span>Depth</span><input class="inp" id="lm-id" value="${lenVal(id_)}"${ph(id_)}></label></div>` : ''}
+        <label class="fld"><span>Rotation</span><div class="inline"><input class="inp" type="number" id="lm-rot" value="${rot === MIX ? '' : rot}"${ph(rot)}><button class="btn sm" id="lm-rot90">${ic('RotateClockwise')}<span>90°</span></button></div></label>
+        <label class="chk-row"><input type="checkbox" class="chk" id="lm-mirror" ${flip === true ? 'checked' : ''}><span>Mirror (flip left / right)</span></label>
+        ${sameType ? `<button class="btn sm" id="lm-reset">${ic('Refresh')}<span>Standard size (${esc(Layout.fmt(c.w))} × ${esc(Layout.fmt(c.d))})</span></button>` : '<p class="tiny muted">Different kinds of furniture are selected, so sizes are left alone.</p>'}`;
+    } else return null;
+
+    const bind = el => {
+      const on = (sel, ev, fn) => { const x = $(sel, el); if (x) x.addEventListener(ev, fn); };
+      /* change everything, redraw, save, and redraw the panel so it shows the new shared values */
+      const apply = (fn, commit = 'now') => {
+        const free = es.filter(x => !Lock.is(x.id));                       // locked items stay as they are, like in the single panel
+        if (!free.length) { Lock.notice(); return; }
+        if (free.length < es.length) toast(`Skipped ${plural(es.length - free.length, 'locked item')}.`, { kind: 'warn' });
+        free.forEach(fn); free.forEach(x => { if (x.updatedAt !== undefined) x.updatedAt = Date.now(); });
+        MapView.renderAll(); Editor.changed({ commit }); Side.showMulti();
+      };
+      const lenChange = (sel, fn) => on(sel, 'change', () => {
+        const raw = $(sel, el).value; if (!String(raw).trim()) return;      // left blank / "Mixed": leave alone
+        const v = this.parseLen(raw);
+        if (!(v > 0)) { toast('Type a length like 12\' 6"', { kind: 'warn' }); return; }
+        apply(x => fn(x, v));
+      });
+      if (kind === 'wall') {
+        $$('#lm-wt button', el).forEach(b => b.onclick = () => apply(w => { w.type = b.dataset.v; delete w.t; }));
+        lenChange('#lm-thick', (w, v) => { w.t = clamp(v, 1, 24); });
+      } else if (kind === 'room') {
+        $$('#lm-colors [data-c]', el).forEach(b => b.onclick = () => apply(r => { r.color = b.dataset.c; }));
+        on('#lm-area', 'change', ev => apply(r => { r.showArea = ev.target.checked; }));
+        on('#lm-ceil', 'change', ev => { const v = ev.target.value.trim(); if (!v) return; apply(r => { r.ceiling = v; }); });
+      } else if (kind === 'opening') {
+        on('#lm-type', 'change', ev => { if (ev.target.value) apply(o => { o.type = ev.target.value; }); });
+        $$('#lm-sizes .chip', el).forEach(b => b.onclick = () => apply(o => { o.w = +b.dataset.w; }));
+        lenChange('#lm-w', (o, v) => { o.w = clamp(v, 6, 600); });
+        on('#lm-flip', 'click', () => apply(o => { o.s = -(o.s || 1); }));
+        on('#lm-hinge', 'click', () => apply(o => { o.h = -(o.h || -1); }));
+      } else if (kind === 'item') {
+        lenChange('#lm-iw', (o, v) => { o.w = clamp(v, 1, 2400); });
+        lenChange('#lm-id', (o, v) => { o.d = clamp(v, 1, 2400); });
+        on('#lm-rot', 'change', ev => { if (ev.target.value === '') return; const v = (((+ev.target.value || 0) % 360) + 360) % 360; apply(o => { o.rot = v; }); });
+        on('#lm-rot90', 'click', () => apply(o => { o.rot = ((o.rot || 0) + 90) % 360; }));
+        on('#lm-mirror', 'change', ev => apply(o => { o.flip = ev.target.checked; }));
+        on('#lm-reset', 'click', () => apply(o => { const c = LAYOUT_BY_ID[o.type] || LAYOUT_BY_ID['x-box']; o.w = c.w; o.d = c.d; }));
+      }
+    };
+    /* its own section, open the first time so the controls are right there (it remembers if you close it) */
+    const skey = 'lmulti';
+    if (!(skey in Side._secMap())) Side.secSet(skey, true);
+    html = Side.section(skey, `Edit all ${plural(ids.length, noun)}`, html);
+    const bindAll = el => {
+      $$('.psec-h', el).forEach(btn => { if (btn.closest('.psec').dataset.sec !== skey) return; btn.onclick = () => { const sec = btn.closest('.psec'); sec.classList.toggle('open'); Side.secSet(skey, sec.classList.contains('open')); }; });
+      bind(el);
+    };
+    return { noun, sub, html, bind: bindAll };
   },
 
   /* ---------- room photos & materials ---------- */
