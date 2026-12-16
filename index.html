@@ -8346,6 +8346,11 @@ const DKV = {
  card(src, title, cls) {
   return `<button type="button" class="dkp ${cls || ""}" data-dkv aria-label="Open the door layout full screen"><img src="${src}" alt="${p(title || "Door layout")}" loading="lazy"><span class="dkp-tag">${f("expand")}Door layout</span></button>`;
  },
+ /* the door side and (when there's anything on it) the other side, side by side */
+ pair(src, src2, name) {
+  const one = (u, side, t) => u ? `<button type="button" class="dkp ${src && src2 ? "half" : ""}" data-dkv data-src="${u}" data-title="${p(name + " · " + t)}" aria-label="Open the ${t.toLowerCase()} full screen"><img src="${u}" alt="${p(name + " · " + t)}" loading="lazy"><span class="dkp-tag">${f("expand")}${t}</span></button>` : "";
+  return `<div class="dkp-pair">${one(src, "door", "Door side")}${one(src2, "other", "Other side")}</div>`;
+ },
  wire(root, src, title) { root.querySelectorAll("[data-dkv]").forEach(b => b.onclick = e => { e.stopPropagation(); DKV.open(b.dataset.src || src, b.dataset.title || title); }); },
 };
 /* the visit's device tab: the door picture first, so the tech sees where everything goes */
@@ -8355,12 +8360,12 @@ const DKV = {
   r.apply(this, arguments);
   try {
    const t = this.ctx && this.ctx.dev, body = this.el && this.el.querySelector(".dp-body");
-   if (!t || !t.doorPic || !body || body.querySelector(".dp-door")) return;
-   const sec = document.createElement("div");
+   if (!t || !(t.doorPic || t.doorPic2) || !body || body.querySelector(".dp-door")) return;
+   const sec = document.createElement("div"), nm = t.label || "Door";
    sec.className = "dp-sec dp-door";
-   sec.innerHTML = `<div class="dp-l">Door layout</div>${DKV.card(t.doorPic, (t.label || "Door") + " · door layout")}`;
+   sec.innerHTML = `<div class="dp-l">Door layout</div>${DKV.pair(t.doorPic, t.doorPic2, nm)}`;
    body.insertBefore(sec, body.firstChild);
-   DKV.wire(sec, t.doorPic, (t.label || "Door") + " · door layout");
+   DKV.wire(sec, t.doorPic, nm + " · door side");
   } catch (e) { console.warn("door picture", e) }
  };
 }
@@ -8372,7 +8377,7 @@ IG.picFor = function (m, id) {
   this.pics[m] = null;
   Ld.pack(m).then(pk => {
    const o = {};
-   for (const pl of (pk && pk.plans) || []) for (const d of pl.devices || []) d.doorPic && (o[d.id] = { src: d.doorPic, name: d.label || "Door" });
+   for (const pl of (pk && pk.plans) || []) for (const d of pl.devices || []) (d.doorPic || d.doorPic2) && (o[d.id] = { src: d.doorPic, src2: d.doorPic2, name: d.label || "Door" });
    this.pics[m] = o;
    if (Object.keys(o).length) for (const v of this.views) (v.el.isConnected || v === this.vv) && this.paint(v);
   }).catch(() => { this.pics[m] = {} });
@@ -8382,17 +8387,18 @@ IG.picFor = function (m, id) {
 };
 IG.picHtml = function (z) {
  const pc = this.picFor(z.m, z.s.pic);
- return pc ? `<button type="button" class="dkp ig-pic" data-dkv data-src="${pc.src}" data-title="${p(pc.name + " · door layout")}" aria-label="Open the door layout full screen"><img src="${pc.src}" alt="${p(pc.name)} door layout" loading="lazy"><span class="dkp-tag">${f("expand")}Door layout</span></button>` : "";
+ return pc ? `<div class="ig-pic">${DKV.pair(pc.src, pc.src2, pc.name)}</div>` : "";
 };
 {
  /* a tap on the picture opens it; it never ticks the step */
  document.addEventListener("click", e => {
-  const b = e.target.closest(".ig-pic[data-dkv]"); if (!b) return;
-  e.preventDefault(); e.stopPropagation(); DKV.open(b.dataset.src, b.dataset.title);
+  const w = e.target.closest(".ig-pic"); if (!w) return;
+  e.preventDefault(); e.stopPropagation();   /* the pictures never tick the step */
+  const b = e.target.closest("[data-dkv]"); b && DKV.open(b.dataset.src, b.dataset.title);
  }, true);
  document.addEventListener("keydown", e => {
   if (e.key !== "Enter" && e.key !== " ") return;
-  const b = e.target.closest && e.target.closest(".ig-pic[data-dkv]"); if (!b) return;
+  const b = e.target.closest && e.target.closest(".ig-pic [data-dkv]"); if (!b) return;
   e.preventDefault(); e.stopPropagation(); DKV.open(b.dataset.src, b.dataset.title);
  }, true);
 }
@@ -8405,7 +8411,10 @@ IG.picHtml = function (z) {
 .dkp-tag svg{width:15px;height:15px}
 @media(hover:hover){.dkp:hover{box-shadow:0 8px 26px rgba(0,0,0,.35);transform:translateY(-1px)}}
 .dkp:active{transform:scale(.99)}
-.ig-pic{margin:8px 0 2px;max-width:560px}
+.ig-pic{margin:8px 0 2px;max-width:760px}
+.dkp-pair{display:grid;grid-template-columns:1fr;gap:8px}
+.dkp-pair:has(.half){grid-template-columns:1fr 1fr}
+@media(max-width:560px){.dkp-pair:has(.half){grid-template-columns:1fr}}
 .dkv{position:fixed;inset:0;z-index:9000;background:rgba(5,9,16,.94);display:flex;flex-direction:column;opacity:0;transition:opacity .2s}
 .dkv.show{opacity:1}
 .dkv-top{display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px 10px;color:#fff}

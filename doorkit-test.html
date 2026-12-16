@@ -2112,6 +2112,51 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .dk-st-ih small { font-size: 11.5px; opacity: .65; }
 .phone .dk-st-items span { display: none; }
 @media (max-width: 560px) { .dk-st-items span { display: none; } .dk-st-ihold { left: 12px; right: 12px; max-width: none; } }
+/* one label layer */
+.dk-labels { pointer-events: none; }
+.dk-leader { fill: none; stroke: rgba(232,238,248,.55); stroke-width: .18; stroke-dasharray: .5 .35; }
+/* three views */
+#dk-st-vseg { display: contents; }
+.dk-vseg button.off { opacity: .42; cursor: not-allowed; }
+.dk-card .dk-vseg.three button { padding: 0 10px; gap: 5px; font-size: 12px; }
+@media (max-width: 420px) { .dk-card .dk-vseg.three button { padding: 0 8px; } .dk-card .dk-vseg.three button svg { display: none; } }
+.dk-ghost rect { fill: rgba(255,255,255,.05); stroke: rgba(232,238,248,.7); stroke-width: .22; stroke-dasharray: .7 .45; }
+.dk-ghosts { pointer-events: none; }
+.dk-part.far { opacity: .45; pointer-events: none; }
+.dk-legend i.gh { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1.5px dashed rgba(232,238,248,.75); vertical-align: -2px; margin-right: 6px; }
+/* through-wall holes */
+.dk-thru circle { fill: #1b1406; stroke: #E9B44C; stroke-width: .35; }
+.dk-thru path { stroke: #E9B44C; stroke-width: .3; stroke-linecap: round; }
+/* drawing and editing raceway */
+.dk-st-race[aria-pressed="true"] { border-color: #4fd1ff; color: #4fd1ff; box-shadow: 0 0 0 1px rgba(79,209,255,.35); }
+.dk-runhit { fill: none; stroke: transparent; stroke-width: 4; cursor: pointer; pointer-events: stroke; }
+.dk-runsel { fill: none; stroke: #4fd1ff; stroke-width: .55; stroke-linejoin: round; stroke-linecap: round; opacity: .9; filter: drop-shadow(0 0 1.2px rgba(79,209,255,.9)); pointer-events: none; }
+.dk-stage.drawing .dk-st-canvas { cursor: crosshair; }
+.dk-stage.drawing .dk-ghosts { pointer-events: auto; }
+.dk-stage.drawing .dk-ghost { cursor: pointer; }
+.dk-stage.drawing .dk-ghost rect { stroke: #E9B44C; }
+.dk-drawn { fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: .95; pointer-events: none; }
+.dk-ghostline { fill: none; stroke: #4fd1ff; stroke-dasharray: 1 .7; stroke-linecap: round; opacity: .9; pointer-events: none; }
+.dk-drawpt { fill: #0b1220; stroke: #4fd1ff; stroke-width: .3; pointer-events: none; }
+.dk-drawstart circle { fill: rgba(79,209,255,.18); stroke: #4fd1ff; stroke-width: .25; }
+.dk-drawstart path { stroke: #4fd1ff; stroke-width: .2; }
+.dk-drawlayer { pointer-events: none; }
+.dk-drawhold { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 24px); }
+.dk-drawbar { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 18px; background: rgba(11,17,28,.94); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 16px 44px rgba(0,0,0,.5); backdrop-filter: blur(12px); animation: dkFadeIn .2s var(--ease); flex-wrap: wrap; justify-content: center; }
+.dk-drawbar .dk-rfam { display: inline-flex; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.dk-drawbar .dk-rfam button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: #aebfd8; font: 700 13px var(--font); cursor: pointer; }
+.dk-drawbar .dk-rfam button[aria-pressed="true"] { background: linear-gradient(180deg, #2fb9d9, #1f97b6); color: #04141b; }
+.dk-dbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: #e8eef8; font: 700 13px var(--font); cursor: pointer; transition: background .15s, transform .12s; }
+.dk-dbtn svg { width: 17px; height: 17px; }
+.dk-dbtn:active { transform: scale(.97); }
+@media (hover: hover) { .dk-dbtn:hover { background: rgba(255,255,255,.09); } }
+.dk-dbtn.go { background: linear-gradient(180deg, #f3b13a, #e0961c); color: #1b1203; border-color: transparent; }
+.dk-st-canvas.refuse { animation: dkRefuse .35s ease; }
+@keyframes dkRefuse { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(239,68,68,0); } 30% { box-shadow: inset 0 0 0 3px rgba(239,68,68,.75); } }
+@media (max-width: 560px) { .dk-st-race span { display: none; } .dk-dbtn span { display: none; } .dk-dbtn { min-width: 44px; justify-content: center; padding: 0 10px; } .dk-drawhold { bottom: 70px; } }
+.dk-rp-runs { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2, #c5cfdf); }
+.dk-rp-runs .btn { min-height: 40px; }
+.dk-note.warn { color: #f5c46b; }
 </style></head>
 <body data-view="home">
 
@@ -10705,10 +10750,11 @@ const Side = {
     $('#ed-devices').classList.remove('on');
     const byType = {};
     for (const d of devs) byType[d.type] = (byType[d.type] || 0) + 1;
+    const lay = devs.length ? null : LayoutUI.multi(ids);      // all walls / all doors / … → edit them together
     this.el.innerHTML = `
       <div class="side-head">
         <div class="sd-ico"><span class="tico mk-ico" style="width:44px;height:44px;--c:#3b82f6">${ic('Lasso')}</span></div>
-        <div class="sd-title"><div class="sd-label static">${plural(ids.length, 'item')} selected</div><div class="sd-type">${plural(devs.length, 'device')}${nm ? ', ' + plural(nm, 'other item') : ''}</div></div>
+        <div class="sd-title"><div class="sd-label static">${lay ? plural(ids.length, lay.noun) : plural(ids.length, 'item')} selected</div><div class="sd-type">${lay ? esc(lay.sub || 'Changes apply to all of them') : plural(devs.length, 'device') + (nm ? ', ' + plural(nm, 'other item') : '')}</div></div>
         <button class="icon-btn" id="sd-close" title="Close">${ic('X')}</button>
       </div>
       <div class="side-body">
@@ -10718,12 +10764,14 @@ const Side = {
         ${devs.some(d => d.cone) ? `<div class="fld"><span>Coverage opacity for all selected</span><div class="slider-row size-row"><span></span><input type="range" min="0" max="100" step="1" id="mu-op" value="${Math.round(coverOpacity(Editor.plan, devs.find(d => d.cone)) * 100)}"><em id="mu-op-v">${Math.round(coverOpacity(Editor.plan, devs.find(d => d.cone)) * 100)}%</em><span></span></div></div>` : ''}
         <label class="fld"><span>Set location / room for all</span><div class="inline"><input class="inp" id="mu-loc" placeholder="e.g. Warehouse"><button class="btn sm" id="mu-loc-go">Apply</button></div></label>
         <label class="fld"><span>Set installer for all</span><div class="inline"><input class="inp" id="mu-inst" placeholder="Name"><button class="btn sm" id="mu-inst-go">Apply</button></div></label>` : ''}
+        ${lay ? lay.html : ''}
         <div class="mk-actions">
           <button class="btn sm" id="mu-dup">${ic('Copy')}<span>Duplicate</span></button>
           <button class="btn sm danger-ghost" id="mu-del">${ic('Trash')}<span>Delete all</span></button>
         </div>
       </div>`;
     this.open();
+    if (lay) lay.bind(this.el);
     $('#sd-close').onclick = () => { MapView.sel.clear(); MapView.renderSelState(); this.close(); };
     $$('#mu-status button', this.el).forEach(b => b.onclick = () => {
       for (const d of devs) { d.status = b.dataset.s; d.updatedAt = Date.now(); }
@@ -14752,6 +14800,110 @@ const LayoutUI = {
     }
   },
 
+  /* ---------- several of the same layout thing selected: edit them all at once ----------
+     Returns null unless every selected item is the same kind (all walls, all doors, all windows, all rooms or all
+     furniture). Otherwise gives the heading words, the panel HTML and a bind() that wires it up. */
+  multi(ids) {
+    const plan = this.plan();
+    if (!plan || !Layout.is(plan) || ids.length < 2) return null;
+    const es = ids.map(id => Layout.find(plan, id));
+    if (es.some(x => !x)) return null;
+    const kind = Layout.kindOf(ids[0]);
+    if (!kind || ids.some(id => Layout.kindOf(id) !== kind)) return null;
+    if (kind === 'opening' && es.some(x => x.kind !== es[0].kind)) return null;
+    const MIX = {};                                           // "they differ"
+    const common = fn => { const v0 = fn(es[0]); return es.every(x => fn(x) === v0) ? v0 : MIX; };
+    const mixNote = v => v === MIX ? '<p class="tiny muted lm-mix">They differ — pick one to set them all.</p>' : '';
+    const lenVal = v => v === MIX ? '' : esc(Layout.fmt(v));
+    const ph = v => v === MIX ? ' placeholder="Mixed"' : '';
+    const r2 = v => Math.round(v * 100) / 100;
+    const noun = kind === 'opening' ? es[0].kind : kind;
+    let sub = '', html = '';
+
+    if (kind === 'wall') {
+      const T = common(w => Layout.wallType(w).id), th = common(w => r2(Layout.wallT(w)));
+      sub = `Total length ${Layout.fmt(es.reduce((a, w) => a + Layout.wallLen(w), 0))}`;
+      html = `
+        <div class="fld"><span>Wall type</span><div class="seg sm" id="lm-wt">${WALL_TYPES.map(t => `<button data-v="${t.id}" class="${T === t.id ? 'on' : ''}"><i class="wt-sw" style="background:${t.fill}"></i>${esc(t.name)}</button>`).join('')}</div>${mixNote(T)}</div>
+        <label class="fld"><span>Thickness</span><input class="inp" id="lm-thick" value="${lenVal(th)}"${ph(th)}></label>`;
+    } else if (kind === 'room') {
+      const col = common(r => r.color || '#eef2f7'), area = common(r => r.showArea !== false), ceil = common(r => r.ceiling || '');
+      html = `
+        <div class="fld"><span>Floor color</span><div class="swatches" id="lm-colors">${ROOM_COLORS.map(c => `<button style="--c:${c}" data-c="${c}" class="${col === c ? 'on' : ''}"></button>`).join('')}</div>${mixNote(col)}</div>
+        <label class="chk-row"><input type="checkbox" class="chk" id="lm-area" ${area === true ? 'checked' : ''}><span>Show area on the drawing</span></label>
+        <label class="fld"><span>Ceiling height</span><input class="inp" id="lm-ceil" value="${ceil === MIX ? '' : esc(ceil)}"${ph(ceil)} placeholder="${ceil === MIX ? 'Mixed' : "e.g. 9'"}"></label>`;
+    } else if (kind === 'opening') {
+      const typ = common(o => o.type), wid = common(o => Math.round(o.w));
+      const same = LAYOUT_ITEMS.filter(x => x.kind === es[0].kind);
+      const sizes = [...new Set(es.flatMap(o => [...((LAYOUT_BY_ID[o.type] || {}).sizes || []), Math.round(o.w)]))].sort((a, b) => a - b);
+      html = `
+        <label class="fld"><span>Type</span><select class="inp" id="lm-type">${typ === MIX ? '<option value="" selected disabled>Mixed</option>' : ''}${same.map(x => `<option value="${x.id}" ${x.id === typ ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+        <div class="fld"><span>Width</span><div class="chips" id="lm-sizes">${sizes.map(z => `<button class="chip ${wid === z ? 'on' : ''}" data-w="${z}">${esc(Layout.fmt(z))}</button>`).join('')}</div></div>
+        <label class="fld"><span>Custom width</span><input class="inp" id="lm-w" value="${wid === MIX ? '' : esc(Layout.fmt(wid))}"${ph(wid)}></label>
+        <div class="mk-actions">
+          <button class="btn sm" id="lm-flip">${ic('ArrowsVertical')}<span>${es[0].kind === 'door' ? 'Flip swing side' : 'Flip side'}</span></button>
+          ${es[0].kind === 'door' ? `<button class="btn sm" id="lm-hinge">${ic('ArrowsHorizontal')}<span>Flip hinge</span></button>` : ''}
+        </div>`;
+    } else if (kind === 'item') {
+      const typ = common(o => o.type), flip = common(o => !!o.flip), rot = common(o => Math.round(o.rot || 0));
+      const sameType = typ !== MIX, c = sameType ? (LAYOUT_BY_ID[typ] || LAYOUT_BY_ID['x-box']) : null;
+      const iw = common(o => r2(o.w)), id_ = common(o => r2(o.d));
+      html = `
+        ${sameType ? `<div class="le-row"><label class="fld"><span>Width</span><input class="inp" id="lm-iw" value="${lenVal(iw)}"${ph(iw)}></label><label class="fld"><span>Depth</span><input class="inp" id="lm-id" value="${lenVal(id_)}"${ph(id_)}></label></div>` : ''}
+        <label class="fld"><span>Rotation</span><div class="inline"><input class="inp" type="number" id="lm-rot" value="${rot === MIX ? '' : rot}"${ph(rot)}><button class="btn sm" id="lm-rot90">${ic('RotateClockwise')}<span>90°</span></button></div></label>
+        <label class="chk-row"><input type="checkbox" class="chk" id="lm-mirror" ${flip === true ? 'checked' : ''}><span>Mirror (flip left / right)</span></label>
+        ${sameType ? `<button class="btn sm" id="lm-reset">${ic('Refresh')}<span>Standard size (${esc(Layout.fmt(c.w))} × ${esc(Layout.fmt(c.d))})</span></button>` : '<p class="tiny muted">Different kinds of furniture are selected, so sizes are left alone.</p>'}`;
+    } else return null;
+
+    const bind = el => {
+      const on = (sel, ev, fn) => { const x = $(sel, el); if (x) x.addEventListener(ev, fn); };
+      /* change everything, redraw, save, and redraw the panel so it shows the new shared values */
+      const apply = (fn, commit = 'now') => {
+        const free = es.filter(x => !Lock.is(x.id));                       // locked items stay as they are, like in the single panel
+        if (!free.length) { Lock.notice(); return; }
+        if (free.length < es.length) toast(`Skipped ${plural(es.length - free.length, 'locked item')}.`, { kind: 'warn' });
+        free.forEach(fn); free.forEach(x => { if (x.updatedAt !== undefined) x.updatedAt = Date.now(); });
+        MapView.renderAll(); Editor.changed({ commit }); Side.showMulti();
+      };
+      const lenChange = (sel, fn) => on(sel, 'change', () => {
+        const raw = $(sel, el).value; if (!String(raw).trim()) return;      // left blank / "Mixed": leave alone
+        const v = this.parseLen(raw);
+        if (!(v > 0)) { toast('Type a length like 12\' 6"', { kind: 'warn' }); return; }
+        apply(x => fn(x, v));
+      });
+      if (kind === 'wall') {
+        $$('#lm-wt button', el).forEach(b => b.onclick = () => apply(w => { w.type = b.dataset.v; delete w.t; }));
+        lenChange('#lm-thick', (w, v) => { w.t = clamp(v, 1, 24); });
+      } else if (kind === 'room') {
+        $$('#lm-colors [data-c]', el).forEach(b => b.onclick = () => apply(r => { r.color = b.dataset.c; }));
+        on('#lm-area', 'change', ev => apply(r => { r.showArea = ev.target.checked; }));
+        on('#lm-ceil', 'change', ev => { const v = ev.target.value.trim(); if (!v) return; apply(r => { r.ceiling = v; }); });
+      } else if (kind === 'opening') {
+        on('#lm-type', 'change', ev => { if (ev.target.value) apply(o => { o.type = ev.target.value; }); });
+        $$('#lm-sizes .chip', el).forEach(b => b.onclick = () => apply(o => { o.w = +b.dataset.w; }));
+        lenChange('#lm-w', (o, v) => { o.w = clamp(v, 6, 600); });
+        on('#lm-flip', 'click', () => apply(o => { o.s = -(o.s || 1); }));
+        on('#lm-hinge', 'click', () => apply(o => { o.h = -(o.h || -1); }));
+      } else if (kind === 'item') {
+        lenChange('#lm-iw', (o, v) => { o.w = clamp(v, 1, 2400); });
+        lenChange('#lm-id', (o, v) => { o.d = clamp(v, 1, 2400); });
+        on('#lm-rot', 'change', ev => { if (ev.target.value === '') return; const v = (((+ev.target.value || 0) % 360) + 360) % 360; apply(o => { o.rot = v; }); });
+        on('#lm-rot90', 'click', () => apply(o => { o.rot = ((o.rot || 0) + 90) % 360; }));
+        on('#lm-mirror', 'change', ev => apply(o => { o.flip = ev.target.checked; }));
+        on('#lm-reset', 'click', () => apply(o => { const c = LAYOUT_BY_ID[o.type] || LAYOUT_BY_ID['x-box']; o.w = c.w; o.d = c.d; }));
+      }
+    };
+    /* its own section, open the first time so the controls are right there (it remembers if you close it) */
+    const skey = 'lmulti';
+    if (!(skey in Side._secMap())) Side.secSet(skey, true);
+    html = Side.section(skey, `Edit all ${plural(ids.length, noun)}`, html);
+    const bindAll = el => {
+      $$('.psec-h', el).forEach(btn => { if (btn.closest('.psec').dataset.sec !== skey) return; btn.onclick = () => { const sec = btn.closest('.psec'); sec.classList.toggle('open'); Side.secSet(skey, sec.classList.contains('open')); }; });
+      bind(el);
+    };
+    return { noun, sub, html, bind: bindAll };
+  },
+
   /* ---------- room photos & materials ---------- */
   roomPhotosHtml(e) {
     const photos = (e.photos || []).map(id => App.project.photos[id]).filter(Boolean);
@@ -17273,6 +17425,8 @@ const InstallGuide = {
       add({ ...base, id: `m.${id}`, phase: 'trim', kind: 'mount', role: 'mount', devId: id, kitId: d.id, devs: [id], system: 'access',
         title: `${door}: mount & terminate the ${String(q.name || q.kind).toLowerCase()}`, detail: [q.model, where].filter(Boolean) });
     }
+    if ((x.raceway || []).length) add({ ...base, id: `w.${d.id}`, phase: 'rough', kind: 'conduit', devId: d.id, kitId: d.id, devs: [], system: 'access',
+      title: `${door}: install the raceway`, detail: [...x.raceway, ...(x.throughWall || []).map(t => t.what + (t.mount === 'box' ? ' (part on its own box)' : ' (part straight to the wall)'))] });
     if (!sysDevs.has('access')) sysDevs.set('access', { list: [], base: { ...base } });
     for (const id of all) sysDevs.get('access').list.push({ id, nm: door, kit: true });
     add({ ...base, id: `t.${d.id}`, phase: 'test', kind: 'test', role: 'test', devId: d.id, kitId: d.id, devs: all, system: 'access',
@@ -17310,7 +17464,7 @@ const InstallGuide = {
       const d = p.steps.filter(s => checks[s.id]).length;
       return `<section class="ph"><h2><span class="n">${i + 1}</span>${e(p.name)}<small>${d} of ${p.steps.length} done</small></h2>${[...group(p.steps)].map(([k, list]) => `<h3>${e(k)}</h3><ul>${list.map(s => {
         const c = checks[s.id];
-        return `<li class="${c ? 'done' : ''}"><span class="bx">${c ? '☑' : '☐'}</span><div><b>${e(s.title)}</b>${(s.detail || []).map(x => `<div class="dt">${e(x)}</div>`).join('')}${s.pic && doorPics[s.pic] ? `<img class="dpic" src="${e(doorPics[s.pic])}" alt="The door as laid out">` : ''}${c ? `<div class="by">✓ ${e(c.byName || 'Done')}${c.at ? ' · ' + e(day(c.at)) : ''}</div>` : ''}</div></li>`;
+        return `<li class="${c ? 'done' : ''}"><span class="bx">${c ? '☑' : '☐'}</span><div><b>${e(s.title)}</b>${(s.detail || []).map(x => `<div class="dt">${e(x)}</div>`).join('')}${s.pic && doorPics[s.pic] ? [['door', 'Door side'], ['other', 'Other side']].map(([f, t]) => { const v = doorPics[s.pic]; const src = typeof v === 'string' ? (f === 'door' ? v : '') : v[f]; return src ? `<figure class="dfig"><img class="dpic" src="${e(src)}" alt="${t}"><figcaption>${t}</figcaption></figure>` : ''; }).join('') : ''}${c ? `<div class="by">✓ ${e(c.byName || 'Done')}${c.at ? ' · ' + e(day(c.at)) : ''}</div>` : ''}</div></li>`;
       }).join('')}</ul>`).join('') || '<p class="none">Nothing in this phase.</p>'}</section>`;
     }).join('');
     const pics = images.filter(x => x && x.src).map(x => `<section class="pic"><h3>${e(x.plan)}</h3><img src="${e(x.src)}" alt=""></section>`).join('');
@@ -17319,7 +17473,7 @@ const InstallGuide = {
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:3px solid #F39A1E;padding-bottom:12px;margin-bottom:18px}
 h1{font-size:24px;margin:0}header .sub{color:#5b6573;margin-top:4px}.pct{text-align:right}.pct b{font-size:26px;display:block}.pct span{color:#5b6573;font-size:12px}
 .tools{position:sticky;top:0;background:#fff;padding:8px 0 12px;display:flex;gap:10px}.tools button{font:600 14px system-ui;padding:10px 18px;border-radius:999px;border:0;background:#F39A1E;color:#1b1203;cursor:pointer}
-.dpic{display:block;width:100%;max-width:640px;margin:8px 0 4px;border:1px solid #d9dee6;border-radius:8px}li>div{min-width:0;flex:1}
+.dfig{margin:8px 0 4px}.dfig figcaption{font-size:12px;color:#5b6573;font-weight:600}.dpic{display:block;width:100%;max-width:640px;margin:0 0 2px;border:1px solid #d9dee6;border-radius:8px}li>div{min-width:0;flex:1}
 .pic{page-break-after:always;margin:0 0 20px}.pic h3{margin:0 0 8px}.pic img{width:100%;border:1px solid #d9dee6;border-radius:6px}
 .ph{margin:0 0 22px}h2{display:flex;align-items:center;gap:10px;font-size:19px;margin:22px 0 6px;padding-bottom:6px;border-bottom:1px solid #d9dee6}h2 small{margin-left:auto;font-size:12px;color:#5b6573;font-weight:500}
 h2 .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#151a22;color:#fff;font-size:13px}
@@ -17338,7 +17492,11 @@ ${pics}${body}</body></html>`;
     if (typeof DoorKit === 'undefined' || !DKArt.picture) return out;
     for (const pl of p.plans) for (const d of pl.devices || []) {
       if (!DoorKit.is(d)) continue;
-      try { DoorKit.ensure(d, p); const u = await DKArt.picture(d.kit, { width: 1200 }); if (u) out[d.id] = u; } catch (e) { console.warn('install guide door picture', e); }
+      try {
+        DoorKit.ensure(d, p);
+        const u = await DKArt.picture(d.kit, { width: 1200 }), u2 = DKArt.otherHas(d.kit) ? await DKArt.picture(d.kit, { width: 1200, side: 'other' }) : '';
+        if (u || u2) out[d.id] = { door: u, other: u2 };
+      } catch (e) { console.warn('install guide door picture', e); }
     }
     return out;
   },
@@ -17720,6 +17878,10 @@ const DK_WALLS = [
   ['furred', 'Sheetrock over block', 'wiremold'], ['block', 'Block / CMU', 'wiremold'], ['concrete', 'Poured concrete', 'wiremold'],
   ['brick', 'Brick', 'wiremold'], ['storefront', 'Glass / storefront', 'wiremold'],
 ];
+/* the three views: [id, name, icon] */
+const DK_VIEWS = [['door', 'Door side', 'Door'], ['wall', 'Inside the wall', 'Wall'], ['other', 'Other side', 'DkOther']];
+const DK_SOLID_HINT = 'Solid wall: nothing runs inside';
+if (typeof TB !== 'undefined' && !TB.DkOther) TB.DkOther = '<path d="M7 3v18M17 3v18"/><path d="M3 12h18"/><path d="M15 9l3 3-3 3"/>';
 /* how a wire gets to its part. The product (which wire mold, which conduit) comes from the wire runs' shared list (Conduit.TYPES) */
 const DK_METHODS = [['fish', 'Inside the wall'], ['wiremold', 'Wire mold'], ['conduit', 'Conduit'], ['open', 'Open / exposed']];
 /* methods saved before conduit was one choice */
@@ -17738,7 +17900,7 @@ const DoorKit = {
   fresh() {
     return { v: 1, door: { type: 'door-single', glass: 'solid', frame: 'hm', w: 36, h: 84, hinge: 'L', handle: DK_HANDLE }, wall: { mat: '', ceil: 108, ceilSrc: '' }, feed: 'up',
       readerMode: 'in', readerType: 'card-reader', lock: 'strike', alarm: null, extras: [], parts: [], routes: {},
-      race: { method: '', wm: 'wm700', color: 'Ivory', ctype: 'emt', size: '3/4', sup: 'strap1' }, items: [], ctrlFt: null, confirmed: false, src: '' };
+      race: { method: '', wm: 'wm700', color: 'Ivory', ctype: 'emt', size: '3/4', sup: 'strap1' }, items: [], runs: [], runsEdited: false, ctrlFt: null, confirmed: false, src: '' };
   },
   ensure(d, project) {
     if (!d.kit) d.kit = this.fresh();
@@ -17782,6 +17944,12 @@ const DoorKit = {
     for (const pl of (project && project.plans) || []) for (const d of pl.devices || []) { const t = Reg.type(d.type); if (t.system === 'alarm' && /panel/.test(d.type)) return true; }
     return false;
   },
+  /* walls with nothing inside to run wires through */
+  solid(k) { return ['block', 'concrete', 'brick', 'storefront'].includes(k.wall.mat) || k.door.type === 'gate'; },
+  /* which side of the wall a part mounts on: 'out' (door side), 'in' (other side) or 'frame' (seen from both) */
+  side(p) { return this.info(p).face || 'out'; },
+  /* a view the kit can show (Inside the wall is off on solid walls) */
+  viewOk(k, v) { return v === 'other' || v === 'door' || (v === 'wall' && !this.solid(k)); },
   leaves(k) { return k.door.type === 'door-opening' ? 1 : this.doorInfo(k.door.type)[2] || 1; },
   geo(k) {
     const W = clamp(+k.door.w || 36, 18, 240), H = clamp(+k.door.h || 84, 60, 168), C = Math.max(H + 12, clamp(+k.wall.ceil || 108, 72, 360));
@@ -17897,6 +18065,7 @@ const DoorKit = {
     if (!k.wall.mat) miss.push({ key: 'wall', text: 'Wall material' });
     if (!k.wall.ceilSrc) miss.push({ key: 'ceil', text: 'Ceiling height (using 9 ft)' });
     if (k.ctrlFt == null || k.ctrlFt === '') miss.push({ key: 'ctrl', text: 'Cable from the ceiling to the controller' });
+    if (typeof DKRuns !== 'undefined') miss.push(...DKRuns.issues(k));
     return { ok: !miss.length, missing: miss };
   },
 
@@ -17971,6 +18140,7 @@ const DoorKit = {
     const k = d.kit;
     if (unconfirm && k.confirmed) { k.confirmed = false; k.unconfirmedAt = Date.now(); }
     this.sync(k);
+    if (typeof DKRuns !== 'undefined' && k.runsEdited) DKRuns.ensure(k);   /* tidy drawn runs as part of this change */
     d.updatedAt = Date.now();
     if (map) { MapView.renderDevs(); MapView.renderSel(); }
     Editor.changed({ commit: 'now' });
@@ -18027,6 +18197,9 @@ const DoorKit = {
       }),
       notes: t.notes,
       wallItems: DKItems.lines(k),
+      raceway: DKRuns.summary(k).map(x => x.text),
+      throughWall: DKRuns.holes(k).map(h => ({ part: h.part.id, aff: h.y, what: h.what, mount: h.part.mountOn === 'box' ? 'box' : 'wall' })),
+      thick: DKRuns.thick(k),
     };
   },
 
@@ -18346,10 +18519,13 @@ const DKRoute = {
   /* ---------- every route ---------- */
   plan(k) {
     const out = [], tx = this.trunkX(k), E = this.exitY(k);
+    DKRuns.ensure(k);
+    const holes = new Map(DKRuns.holes(k).map(h => [h.part.id, h]));
     for (const p of k.parts) {
       const cable = this.cableType(k, p);
       if (!cable) continue;
-      const m = this.method(k, p), pts = this.pts(k, p);
+      /* surface wires follow their raceway run; the rest keep their own route */
+      const m = this.method(k, p), pts = (this.surface(m) && DKRuns.wirePath(k, p)) || this.pts(k, p);
       let len = 0;
       for (let i = 1; i < pts.length; i++) len += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
       const end = pts[pts.length - 1], tail = Math.abs(end[0] - tx) > 0.01 ? [[end[0], E], [tx, E]] : null;
@@ -18369,13 +18545,15 @@ const DKRoute = {
         }
         prevZ = pc.zone;
       }
+      const ho = holes.get(p.id); if (ho) drills.unshift({ x: p.x, y: p.y, what: ho.what, through: true });
       out.push({ part: p, method: m, cable, pts, tail, inches: len, drills, custom: this.custom(k, p), path: this.onFrame(k, p) ? this.path(k, p) : '' });
     }
     return out;
   },
 
   /* raceway: every stretch of surface wire that is on the wall (not in the frame, door, ceiling or floor), merged */
-  raceway(k, routes = this.plan(k)) {
+  raceway(k) { return DKRuns.raceway(k); },
+  rawRaceway(k, routes = this.plan(k)) {
     const by = new Map();
     for (const r of routes) {
       if (!this.surface(r.method)) continue;
@@ -18417,24 +18595,32 @@ const DKRoute = {
     let total = 0;
     for (const rw of race) { const ft = Math.ceil(rw.inches / 12 * 1.1); raceFt[rw.name] = (raceFt[rw.name] || 0) + ft; total += ft; }   /* 10% waste */
     for (const r of routes) {
-      if (!DoorKit.info(r.part).box) continue;
-      if (r.method === 'fish') add(boxes, 'Low-voltage mounting ring', 1);
-      else if (r.method === 'wiremold') add(boxes, `${this.raceSpec(k, 'wiremold').short} wire mold device box`, 1);
-      else if (this.surface(r.method)) add(boxes, '4" square box + plaster ring', 1);
-      else add(boxes, 'Surface back box', 1);
+      const box = DoorKit.info(r.part).box;
+      if (r.method === 'fish') { if (box) add(boxes, 'Low-voltage mounting ring', 1); continue; }
+      if (!this.surface(r.method)) { if (box) add(boxes, 'Surface back box', 1); continue; }
+      const run = DKRuns.runOf(k, r.part), e = run ? DKRuns.end(k, run) : null, sp = this.raceSpec(k, r.method, r.part);
+      if (e && e.kind === 'through') {
+        /* box on the raceway side, a hole through the wall, the part on the other side (on the wall or on its own box) */
+        add(boxes, sp.kind === 'wm' ? `${sp.short} wire mold box + blank cover` : '4" square box + blank cover', 1);
+        add(boxes, 'Bushings / grommets (through the wall)', 2);
+        if (r.part.mountOn === 'box') add(boxes, 'Surface back box (device side)', 1);
+      } else if (box) add(boxes, r.method === 'wiremold' ? `${sp.short} wire mold device box` : '4" square box + plaster ring', 1);
     }
     for (const rw of race) {
       const ft = Math.ceil(rw.inches / 12 * 1.1), sp = rw.spec, fast = this.fastener(k);
       if (rw.method === 'wiremold') {
         const clips = Math.ceil(ft / 2) + rw.segs.length;
-        add(boxes, `${sp.short} wire mold elbows & tees`, rw.joints + 1); add(boxes, `${sp.short} wire mold clips`, clips);
+        const roots = rw.runs.filter(x => !x.parent).length;
+        add(boxes, `${sp.short} wire mold elbows`, rw.bends + roots); add(boxes, `${sp.short} wire mold tees`, rw.branches); add(boxes, `${sp.short} wire mold clips`, clips);
         add(boxes, `${sp.short} wire mold couplings`, rw.segs.reduce((t, s) => t + Math.max(0, Math.ceil((s.to - s.from) / 12 / sp.stick) - 1), 0));
         if (fast) add(boxes, `${fast} (wire mold clips)`, clips);
       } else {
-        const sup = Conduit.support(k.race.sup), n = Math.ceil(ft / 8) + rw.segs.length;
-        add(boxes, `${sp.name} connectors`, rw.segs.length * 2);
+        const sup = Conduit.support(k.race.sup), n = Math.ceil(ft / 8) + rw.segs.length, roots = rw.runs.filter(x => !x.parent).length;
+        /* real life: no tee in EMT, so every branch is a junction box (two more connectors where the run passes through) */
+        add(boxes, `${sp.name} connectors`, rw.runs.length * 2 + rw.branches * 2);
+        add(boxes, '4" square junction box', rw.branches);
         if (!sp.coil) add(boxes, `${sp.name} couplings`, rw.segs.reduce((t, s) => t + Math.max(0, Math.ceil((s.to - s.from) / 120) - 1), 0));
-        add(boxes, `${Conduit.sizeLabel(sp.size)} ${sup.name}`, n); add(boxes, `${sp.name} elbows`, rw.joints + 1);
+        add(boxes, `${Conduit.sizeLabel(sp.size)} ${sup.name}`, n); add(boxes, `${sp.name} elbows`, rw.bends + roots);
         if (fast && sup.fast) add(boxes, `${fast} (straps)`, n * sup.fast);
       }
     }
@@ -18448,6 +18634,317 @@ const DKRoute = {
     if (this.feed(k) === 'down') notes.push('Head end is below: cables go down through the floor');
     if (!ctrl) notes.push(`Cable from the ${this.feed(k) === 'down' ? 'floor' : 'ceiling'} to the controller not set yet`);
     return { cable, race: raceFt, raceway: race, boxes, notes, routes, drills: drillCount };
+  },
+};
+
+/* ===== Door Kit raceway runs: the conduit / wire mold as the crew installs it =====
+   A run is a square line on one face of the wall (the door side or the other side), from the ceiling (or the floor when the
+   wires come from below) or from another run (a branch) to one part:
+     { id, face: 'door'|'other', m: 'conduit'|'wiremold', pts: [[x, y], …], parent: runId|null, to: partId|null }
+   Points are in door-side numbers (the Other side view only mirrors the drawing). Wires follow their part's run, then the
+   runs it branches from, up (or down) to the exit. While k.runsEdited is false the runs are worked out from the automatic
+   wire routes on every change, so a kit nobody has drawn on looks and counts as before. */
+
+const DK_WALL_SHORT = { block: 'block', concrete: 'concrete', brick: 'brick', 'studs-wood': 'stud wall', 'studs-metal': 'stud wall', plaster: 'plaster', furred: 'block + sheetrock', storefront: 'storefront' };
+const DK_THICK = { block: 8, concrete: 8, brick: 8, 'studs-wood': 4.5, 'studs-metal': 4.5, plaster: 5, furred: 9.5, storefront: 2 };
+
+const DKRuns = {
+  EPS: 0.02,
+  /* ---------- small helpers ---------- */
+  thick(k) { const t = +k.wall.thick; return t > 0 ? t : (DK_THICK[k.wall.mat] || 6); },
+  faceOf(p) { return DoorKit.side(p) === 'in' ? 'other' : 'door'; },
+  isSurf(k, p) { return !!DKRoute.cableType(k, p) && DKRoute.surface(DKRoute.method(k, p)); },
+  rootY(k) { return DKRoute.feed(k) === 'down' ? 0 : DoorKit.geo(k).C; },
+  len(P) { let t = 0; for (let i = 1; i < P.length; i++) t += Math.abs(P[i][0] - P[i - 1][0]) + Math.abs(P[i][1] - P[i - 1][1]); return t; },
+  same(a, b) { return Math.abs(a[0] - b[0]) < this.EPS && Math.abs(a[1] - b[1]) < this.EPS; },
+  /* is point q on segment a-b (axis-aligned)? */
+  onSeg(q, a, b) {
+    const e = this.EPS;
+    if (Math.abs(a[0] - b[0]) < e) return Math.abs(q[0] - a[0]) < e && q[1] >= Math.min(a[1], b[1]) - e && q[1] <= Math.max(a[1], b[1]) + e;
+    if (Math.abs(a[1] - b[1]) < e) return Math.abs(q[1] - a[1]) < e && q[0] >= Math.min(a[0], b[0]) - e && q[0] <= Math.max(a[0], b[0]) + e;
+    return false;
+  },
+  /* where q sits on a polyline: the segment index, or -1 */
+  segAt(P, q) { for (let i = 1; i < P.length; i++) if (this.onSeg(q, P[i - 1], P[i])) return i - 1; return -1; },
+  /* the runs to use: drawn by hand (saved with the kit), or worked out now (never saved, so undo and copies stay clean) */
+  list(k) { return k.runsEdited ? (Array.isArray(k.runs) ? k.runs : (k.runs = [])) : this.auto(k); },
+  byId(k, id) { return this.list(k).find(r => r.id === id); },
+  runOf(k, p) { return this.list(k).find(r => r.to === p.id) || null; },
+  kids(k, id) { return this.list(k).filter(r => r.parent === id); },
+
+  /* the wire's own path from the part to where it meets the wall face (the box, or where it leaves the frame) */
+  lead(k, p) {
+    const P = DKRoute.pts(k, p), out = [P[0]];
+    if (DKRoute.zone(k, P[0][0], P[0][1]) === 'wall') return out;
+    for (let i = 1; i < P.length; i++) {
+      for (const pc of DKRoute.pieces(k, P[i - 1], P[i])) {
+        if (pc.zone === 'wall') {
+          const fwd = pc.v ? P[i][1] >= P[i - 1][1] : P[i][0] >= P[i - 1][0];
+          const at = pc.v ? [pc.at, fwd ? pc.from : pc.to] : [fwd ? pc.from : pc.to, pc.at];
+          out.push(at); return out;
+        }
+      }
+      out.push(P[i]);
+    }
+    return out;
+  },
+  /* where a run ends for a part: the part's meeting point on its own face, or the part itself straight through the wall */
+  attach(k, p, face) { return face === this.faceOf(p) ? this.lead(k, p).slice(-1)[0].slice() : [p.x, p.y]; },
+  /* how a run ends: a box behind the part, the frame, straight through the wall, or nothing yet */
+  end(k, r) {
+    const p = r.to && k.parts.find(q => q.id === r.to);
+    if (!p) return { kind: 'open', part: null };
+    if (r.face !== this.faceOf(p)) return { kind: 'through', part: p };
+    return { kind: DoorKit.info(p).box || DKRoute.zone(k, p.x, p.y) === 'wall' ? 'box' : 'frame', part: p };
+  },
+  canThrough(k, p) { return !DKRoute.onFrame(k, p) && DKRoute.zone(k, p.x, p.y) === 'wall'; },
+
+  /* ---------- the automatic layout: today's wire routes, merged into one tree per face ---------- */
+  auto(k) {
+    const runs = [], rootY = this.rootY(k), up = DKRoute.feed(k) === 'up';
+    for (const p of k.parts) {
+      if (!this.isSurf(k, p)) continue;
+      const P = DKRoute.pts(k, p), L = this.lead(k, p), a = L.length - 1;
+      /* from the meeting point out to the ceiling / floor line */
+      const W = [L[a].slice()];
+      let started = false;
+      for (let i = 0; i < P.length; i++) {
+        if (!started) { if (this.same(P[i], L[a]) || (i > 0 && this.onSeg(L[a], P[i - 1], P[i]))) { started = true; if (!this.same(P[i], L[a])) W.push(P[i].slice()); } continue; }
+        W.push(P[i].slice());
+      }
+      if (!started) continue;
+      /* clip the last stretch at the ceiling (or floor) line */
+      const last = W[W.length - 1];
+      if (up ? last[1] > rootY : last[1] < rootY) last[1] = rootY;
+      const Q = DKRoute.simplify(W.reverse());
+      if (Q.length < 2 || this.len(Q) < 0.05) continue;
+      const face = this.faceOf(p), m = DKRoute.method(k, p);
+      this.merge(runs, { face, m, pts: Q, to: p.id, id: 'ra-' + p.id });
+    }
+    return runs;
+  },
+  /* add a root→part path to the tree: shared stretches become one run, the rest a branch */
+  merge(runs, { face, m, pts: Q, to, id: rid }) {
+    const net = runs.filter(r => r.face === face && r.m === m);
+    let hit = null;   /* the last point of Q that is still on the network, and which run it's on */
+    for (let i = 0; i < Q.length; i++) {
+      const on = net.find(r => this.segAt(r.pts, Q[i]) >= 0);
+      if (!on) break;
+      hit = { i, run: on, at: Q[i] };
+      if (i + 1 < Q.length) {
+        /* walk along the next stretch while it stays on the network */
+        const a = Q[i], b = Q[i + 1], v = Math.abs(a[0] - b[0]) < this.EPS, dir = Math.sign(v ? b[1] - a[1] : b[0] - a[0]);
+        let reach = 0;
+        for (const r of net) for (let j = 1; j < r.pts.length; j++) {
+          const c = r.pts[j - 1], d = r.pts[j];
+          if (!this.onSeg(a, c, d)) continue;
+          const cv = Math.abs(c[0] - d[0]) < this.EPS; if (cv !== v) continue;
+          const far = dir > 0 ? Math.max(v ? c[1] : c[0], v ? d[1] : d[0]) : Math.min(v ? c[1] : c[0], v ? d[1] : d[0]);
+          const got = Math.min(Math.abs((v ? b[1] : b[0]) - (v ? a[1] : a[0])), Math.max(0, (far - (v ? a[1] : a[0])) * dir));
+          if (got > reach) { reach = got; hit.run = r; }
+        }
+        const full = Math.abs((v ? b[1] : b[0]) - (v ? a[1] : a[0]));
+        if (reach < full - this.EPS) { const at = v ? [a[0], a[1] + dir * reach] : [a[0] + dir * reach, a[1]]; hit = { i, run: hit.run, at, mid: true }; break; }
+      }
+    }
+    const id = rid || uid('rw');
+    if (!hit) { runs.push({ id, face, m, pts: Q.map(q => q.slice()), parent: null, to }); return; }
+    const rest = [hit.at.slice(), ...Q.slice(hit.i + 1).map(q => q.slice())];
+    const S = DKRoute.simplify(rest);
+    if (S.length < 2 || this.len(S) < 0.05) return;   /* the part sits right on an existing run */
+    const pr = net.find(r => this.segAt(r.pts, S[0]) >= 0) || hit.run;
+    runs.push({ id, face, m, pts: S, parent: pr.id, to });
+  },
+
+  /* the runs as they stand: worked out automatically, or as drawn (kept tidy) */
+  ensure(k) {
+    if (!k.runsEdited) return this.auto(k);
+    if (!Array.isArray(k.runs)) k.runs = [];
+    const ids = new Set(k.runs.map(r => r.id));
+    /* a branch whose parent is gone goes too; a run whose part is gone stays, open */
+    let changed = true;
+    while (changed) { changed = false; for (const r of k.runs.slice()) if (r.parent && !ids.has(r.parent)) { k.runs.splice(k.runs.indexOf(r), 1); ids.delete(r.id); changed = true; } }
+    for (const r of k.runs) if (r.to && !k.parts.some(p => p.id === r.to)) r.to = null;
+    /* a part added after drawing gets a branch from the nearest run on its side (once) */
+    const seen = new Set(k.runsSeen || []);
+    for (const p of k.parts) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      if (this.isSurf(k, p) && !this.runOf(k, p)) this.attachNew(k, p);
+    }
+    k.runsSeen = [...seen];
+    return k.runs;
+  },
+  /* drawing by hand starts from the automatic layout */
+  edit(k) {
+    if (!k.runsEdited) { k.runs = this.auto(k); k.runsEdited = true; k.runsSeen = k.parts.map(p => p.id); }
+    return k.runs;
+  },
+  reauto(k) { k.runsEdited = false; delete k.runsSeen; k.runs = []; },
+
+  /* a short square branch from the nearest run on the part's side */
+  attachNew(k, p) {
+    const face = this.faceOf(p), m = DKRoute.method(k, p), A = this.attach(k, p, face);
+    let best = null;
+    for (const r of k.runs) {
+      if (r.face !== face || r.m !== m) continue;
+      for (let i = 1; i < r.pts.length; i++) {
+        const a = r.pts[i - 1], b = r.pts[i], v = Math.abs(a[0] - b[0]) < this.EPS;
+        const q = v ? [a[0], clamp(A[1], Math.min(a[1], b[1]), Math.max(a[1], b[1]))] : [clamp(A[0], Math.min(a[0], b[0]), Math.max(a[0], b[0])), a[1]];
+        for (const mid of [[q[0], A[1]], [A[0], q[1]]]) {
+          const pts = DKRoute.simplify([q, mid, A]), run = { id: uid('rw'), face, m, pts, parent: r.id, to: p.id };
+          if (pts.length < 2 || this.check(k, run)) continue;
+          const d = this.len(pts); if (!best || d < best.d) best = { d, run };
+        }
+      }
+    }
+    if (best) k.runs.push(best.run);
+    return best ? best.run : null;
+  },
+
+  /* ---------- rules: '' when the run can be installed, or the reason it can't ---------- */
+  check(k, r) {
+    const P = r.pts || [], g = DoorKit.geo(k), e = this.EPS;
+    if (P.length < 2) return 'A run needs at least two points';
+    const tp = r.to && k.parts.find(q => q.id === r.to);
+    if (tp && r.face !== this.faceOf(tp) && !this.canThrough(k, tp)) return 'Only wall-mounted parts can be reached through the wall';
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i];
+      if (Math.abs(a[0] - b[0]) > e && Math.abs(a[1] - b[1]) > e) return 'Raceway turns square';
+      for (const pc of DKRoute.pieces(k, a, b)) {
+        if (pc.len < e) continue;
+        if (pc.zone === 'door') return 'Raceway can’t cross the door opening';
+        if (pc.zone === 'frame') return 'Raceway can’t run over the door frame';
+        if (pc.zone === 'ceiling' || pc.zone === 'floor') return 'Raceway stays between the floor and the ceiling';
+      }
+    }
+    if (!r.parent) {
+      if (Math.abs(P[0][1] - this.rootY(k)) > e) return DKRoute.feed(k) === 'down' ? 'Start at the floor or on a run' : 'Start at the ceiling or on a run';
+    } else {
+      const pr = this.byId(k, r.parent);
+      if (!pr) return 'Start on a run';
+      if (pr.face !== r.face) return 'A branch stays on the same side of the wall';
+      if (this.segAt(pr.pts, P[0]) < 0) return 'A branch starts on a run';
+    }
+    if (r.to) {
+      const p = k.parts.find(q => q.id === r.to);
+      if (!p) return 'That part is gone';
+      if (r.face !== this.faceOf(p) && !this.canThrough(k, p)) return 'Only wall-mounted parts can be reached through the wall';
+      if (!this.same(P[P.length - 1], this.attach(k, p, r.face))) return 'The run must end at the part';
+    }
+    return '';
+  },
+
+  /* ---------- editing (each returns what changed) ---------- */
+  add(k, r) {
+    this.edit(k);
+    /* taps are already snapped to 1/4" and the ends are exact (on the parent run, at the part): keep them as they are */
+    const run = { id: r.id || uid('rw'), face: r.face, m: r.m, pts: DKRoute.simplify(r.pts.map(q => q.slice())), parent: r.parent || null, to: r.to || null };
+    /* one run per part: the new one takes it; the old one goes if it served only that part, else it stays open */
+    if (run.to) { const pr = run.parent && this.byId(k, run.parent); if (pr && pr.to === run.to) pr.to = null; }   /* branching off the part's own run: that run becomes a trunk */
+    if (run.to) for (const o of k.runs.slice()) if (o.to === run.to && o.id !== run.parent) { if (this.kids(k, o.id).length) o.to = null; else k.runs.splice(k.runs.indexOf(o), 1); }
+    if (run.to) { const p = k.parts.find(q => q.id === run.to); if (p && DKRoute.method(k, p) !== run.m) k.routes[p.id] = { ...k.routes[p.id], method: run.m }; }
+    k.runs.push(run);
+    return run;
+  },
+  /* take a run away with every branch off it */
+  remove(k, id) {
+    this.edit(k);
+    const out = [], go = rid => { const r = this.byId(k, rid); if (!r) return; for (const c of this.kids(k, rid)) go(c.id); k.runs.splice(k.runs.indexOf(r), 1); out.push(r); };
+    go(id);
+    return out;
+  },
+  /* after a run's points change: branches slide to stay on it */
+  settle(k, id) {
+    const r = this.byId(k, id); if (!r) return;
+    for (const c of this.kids(k, id)) {
+      const s = c.pts[0]; if (this.segAt(r.pts, s) >= 0) continue;
+      /* the nearest point on the parent, keeping the branch's first stretch straight */
+      let best = null;
+      for (let i = 1; i < r.pts.length; i++) {
+        const a = r.pts[i - 1], b = r.pts[i], v = Math.abs(a[0] - b[0]) < this.EPS;
+        const q = v ? [a[0], clamp(s[1], Math.min(a[1], b[1]), Math.max(a[1], b[1]))] : [clamp(s[0], Math.min(a[0], b[0]), Math.max(a[0], b[0])), a[1]];
+        const d = Math.abs(q[0] - s[0]) + Math.abs(q[1] - s[1]); if (!best || d < best.d) best = { d, q };
+      }
+      if (best) { c.pts = DKRoute.simplify(DKRoute.square([best.q, ...c.pts.slice(1)])); this.settle(k, c.id); }
+    }
+  },
+
+  /* ---------- the wire for a part: lead → its run → parents → exit ---------- */
+  wirePath(k, p) {
+    const r = this.runOf(k, p); if (!r) return null;
+    const through = r.face !== this.faceOf(p);
+    const out = through ? [[p.x, p.y]] : this.lead(k, p).map(q => q.slice());
+    let cur = r, from = r.pts.length - 1, guard = 0;
+    while (cur && guard++ < 40) {
+      for (let i = from; i >= 0; i--) out.push(cur.pts[i].slice());
+      if (!cur.parent) break;
+      const pr = this.byId(k, cur.parent); if (!pr) break;
+      const j = this.segAt(pr.pts, cur.pts[0]); if (j < 0) break;
+      out.push(cur.pts[0].slice()); from = j; cur = pr;
+    }
+    const top = out[out.length - 1];
+    out.push([top[0], DKRoute.exitY(k)]);
+    return DKRoute.simplify(DKRoute.square(out));
+  },
+
+  /* ---------- what was drawn, for the quote and the picture ---------- */
+  /* one entry per product per side: { name, method, spec, face, segs, inches, bends, branches, runs } */
+  raceway(k) {
+    const by = new Map();
+    for (const r of this.ensure(k)) {
+      const p = r.to && k.parts.find(q => q.id === r.to);
+      const spec = DKRoute.raceSpec(k, r.m, p || null); if (!spec) continue;
+      const key = spec.name + '|' + r.face;
+      if (!by.has(key)) by.set(key, { name: spec.name, method: r.m, spec, face: r.face, lines: new Map(), bends: 0, branches: 0, runs: [] });
+      const o = by.get(key);
+      o.runs.push(r); o.bends += Math.max(0, r.pts.length - 2); if (r.parent) o.branches++;
+      for (let i = 1; i < r.pts.length; i++) {
+        const a = r.pts[i - 1], b = r.pts[i], v = Math.abs(a[0] - b[0]) < this.EPS, at = v ? a[0] : a[1];
+        const lo = v ? Math.min(a[1], b[1]) : Math.min(a[0], b[0]), hi = v ? Math.max(a[1], b[1]) : Math.max(a[0], b[0]);
+        if (hi - lo < 0.05) continue;
+        const key2 = (v ? 'v' : 'h') + Math.round(at * 4) / 4;
+        if (!o.lines.has(key2)) o.lines.set(key2, { v, at, spans: [] });
+        o.lines.get(key2).spans.push([lo, hi]);
+      }
+    }
+    const out = [];
+    for (const o of by.values()) {
+      const segs = [];
+      for (const ln of o.lines.values()) {
+        ln.spans.sort((a, b) => a[0] - b[0]);
+        let cur = null;
+        for (const s of ln.spans) { if (cur && s[0] <= cur[1] + 0.05) cur[1] = Math.max(cur[1], s[1]); else { if (cur) segs.push({ v: ln.v, at: ln.at, from: cur[0], to: cur[1] }); cur = s.slice(); } }
+        if (cur) segs.push({ v: ln.v, at: ln.at, from: cur[0], to: cur[1] });
+      }
+      out.push({ name: o.name, method: o.method, spec: o.spec, face: o.face, segs, inches: segs.reduce((t, s) => t + s.to - s.from, 0), joints: o.bends + o.branches, bends: o.bends, branches: o.branches, runs: o.runs });
+    }
+    return out;
+  },
+  /* holes straight through the wall, one per through-wall end */
+  holes(k) {
+    const t = this.thick(k), wn = DK_WALL_SHORT[k.wall.mat] || 'wall';
+    return this.ensure(k).map(r => ({ r, e: this.end(k, r) })).filter(x => x.e.kind === 'through').map(({ r, e }) => ({ run: r, part: e.part, x: e.part.x, y: e.part.y,
+      what: `Drill through the wall (${dkIn(t)} ${wn}) at ${dkIn(e.part.y)} for the ${String(DoorKit.partName(e.part)).toLowerCase()}` }));
+  },
+  /* the summary per side, for install details and the guide */
+  summary(k) {
+    const out = [];
+    for (const face of ['door', 'other']) {
+      const rw = this.raceway(k).filter(x => x.face === face); if (!rw.length) continue;
+      const bits = rw.map(x => `${Math.ceil(x.inches / 12 * 1.1)} ft ${x.name}${x.bends ? `, ${x.bends} bend${x.bends === 1 ? '' : 's'}` : ''}${x.branches ? `, ${x.branches} ${x.method === 'conduit' ? 'junction box' + (x.branches === 1 ? '' : 'es') : 'tee' + (x.branches === 1 ? '' : 's')}` : ''}`);
+      const thr = this.holes(k).filter(h => h.run.face === face).map(h => `through the wall to the ${String(DoorKit.partName(h.part)).toLowerCase()} at ${dkIn(h.y)}`);
+      out.push({ face, text: (face === 'door' ? 'Door side: ' : 'Other side: ') + [...bits, ...thr].join('; ') });
+    }
+    return out;
+  },
+  /* problems to fix before the kit can be confirmed */
+  issues(k) {
+    if (!k.runsEdited) return [];
+    const out = [];
+    for (const p of k.parts) if (this.isSurf(k, p) && !this.runOf(k, p)) out.push({ key: 'run:' + p.id, part: p.id, text: `${DoorKit.partName(p)}: not connected to the raceway` });
+    for (const r of this.list(k)) if (!r.to && !this.kids(k, r.id).length) out.push({ key: 'open:' + r.id, text: 'A raceway run doesn’t end at a part' });
+    return out;
   },
 };
 
@@ -18730,13 +19227,96 @@ const DKArt = {
     const showAff = o.labels && (sel || rt === 'wall' || rt === 'v');
     /* name under the part, or over it when a neighbor's name is in the way */
     const up = o.up && o.up.has(p.id), ny = up ? -h / 2 - (showAff ? 3.1 : 1.2) : h / 2 + 2.6, ay = up ? -h / 2 - 1.15 : h / 2 + 4.5;
-    const label = o.labels ? `<text class="dk-plabel${chosen ? ' ok' : ''}" y="${ny}" font-size="${o.big ? 1.9 : 2.4}" text-anchor="middle">${esc(name)}</text>${showAff ? `<text class="dk-paff" y="${ay}" font-size="1.45" text-anchor="middle">${m.ceiling ? 'On the ceiling' : dkIn(m.aff) + ' AFF'}</text>` : ''}` : '';
-    const inTag = inside ? `<g class="dk-in" transform="translate(${pw / 2 + 0.6} ${-h / 2 - 0.4})"><rect x="0" y="-1" width="2.6" height="1.6" rx=".8"/><text x="1.3" y=".2" font-size="1" text-anchor="middle" dominant-baseline="central">IN</text></g>` : '';
+    const label = o.labels && !o.lay ? `<text class="dk-plabel${chosen ? ' ok' : ''}" y="${ny}" font-size="${o.big ? 1.9 : 2.4}" text-anchor="middle">${esc(name)}</text>${showAff ? `<text class="dk-paff" y="${ay}" font-size="1.45" text-anchor="middle">${m.ceiling ? 'On the ceiling' : dkIn(m.aff) + ' AFF'}</text>` : ''}` : '';
+    const inTag = inside && false ? `<g class="dk-in" transform="translate(${pw / 2 + 0.6} ${-h / 2 - 0.4})"><rect x="0" y="-1" width="2.6" height="1.6" rx=".8"/><text x="1.3" y=".2" font-size="1" text-anchor="middle" dominant-baseline="central">IN</text></g>` : '';
     const body = DKPlace.isContact(p) ? this.contactShape(k, p, c, mg) : this.shape(p.kind, c, pw === 21);
-    return `<g class="dk-part${chosen ? ' ok' : ' need'}${sel ? ' sel' : ''}${inside ? ' inside' : ''}" data-part="${p.id}" transform="translate(${this.n(p.x)} ${this.n(Y(p.y))})${mg !== 1 ? ` scale(${mg})` : ''}" tabindex="0" role="button" aria-label="${esc(DoorKit.partName(p))}${chosen ? ': ' + esc(p.mfr + ' ' + p.model) : ': choose a model'}">
+    return `<g class="dk-part${chosen ? ' ok' : ' need'}${sel ? ' sel' : ''}${inside ? ' inside' : ''}${o.far ? ' far' : ''}" data-part="${p.id}" transform="translate(${this.n(p.x)} ${this.n(Y(p.y))})${mg !== 1 ? ` scale(${mg})` : ''}" tabindex="0" role="button" aria-label="${esc(DoorKit.partName(p))}${chosen ? ': ' + esc(p.mfr + ' ' + p.model) : ': choose a model'}">
       <rect class="dk-hit" x="${this.n(-hw / 2 - 0.6)}" y="${this.n(-hh / 2 - 0.6)}" width="${this.n(hw + 1.2)}" height="${this.n(hh + 1.2)}" rx="1.2"/>
       ${sel ? `<rect class="dk-selring" x="${-pw / 2 - 1.2}" y="${-h / 2 - 1.2}" width="${pw + 2.4}" height="${h + 2.4}" rx="1.2"/>` : ''}
       <g class="dk-shape"${c.glow ? ` filter="url(#${P}-glow)"` : ` filter="url(#${P}-soft)"`}${inside && !c.glow ? ' opacity=".9"' : ''}>${body}</g>${inTag}${label}</g>`;
+  },
+
+  /* ---------- labels: every name, height, footage tag and wall item label placed once, so none overlap ----------
+     Fixed: part and item bodies, measuring pills. Movable: part name + height, wire footage (wall view), item name + height.
+     Each label tries below, above, right, left, then the same twice as far; the first free spot wins. Far ones get a pointer line.
+     The picked part goes first. Drawing units, y up. */
+  layout(k, o, mode) {
+    const mg = o.mag || 1, big = !!o.big, fsN = (big ? 1.9 : 2.4) * mg, fsA = 1.45 * mg, gap = 0.7 * mg;
+    const B = (x, y, w, h) => ({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 });
+    const fixed = [], placed = [], out = [];
+    const vis = this.visibleParts(k, mode);
+    for (const p of vis) { const [w, h] = DKPlace.dim(k, p); fixed.push(B(p.x, p.y, w * mg, h * mg)); }
+    const items = typeof DKItems !== 'undefined' ? DKItems.onFace(k, mode) : [];
+    for (const it of items) { const I = DKItems.info(it.kind); fixed.push(B(it.x, it.y, I.w, I.h)); }
+    const selP = o.dims && k.parts.find(p => p.id === o.dims);
+    if (selP && vis.includes(selP)) {
+      for (const q of this.pills(k, selP, o)) fixed.push(B(q.x, q.y, q.w, q.h));
+      /* the height line beside the picked part */
+      const g = DoorKit.geo(k), [w] = DKPlace.dim(k, selP), away = Math.sign(selP.x) || g.latch, ex = selP.x + away * (w * mg / 2 + 2.4);
+      if (!DKPlace.measure(k, selP).ceiling) fixed.push(B(ex, selP.y / 2, 1, selP.y));
+    }
+    const hits = b => [...fixed, ...placed].some(c => b.x0 < c.x1 - 0.05 && b.x1 > c.x0 + 0.05 && b.y0 < c.y1 - 0.05 && b.y1 > c.y0 + 0.05);
+    const put = (lab) => {
+      const { cx, cy, bw, bh, w, h } = lab;
+      const sp = [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]], cand = [];
+      const step = Math.max(gap, Math.min(w, h) * 0.9);
+      for (const t of [1, 2.2, 3.6, 5.2, 7]) for (const [dx, dy] of sp) {
+        const ex = (t - 1) * step;   /* further rings step out by about one label */
+        cand.push({ t, x: cx + dx * (bw / 2 + gap + w / 2 + ex), y: cy + dy * (bh / 2 + gap + h / 2 + ex) });
+      }
+      if (lab.prefer === 'up') { const a = cand[0]; cand[0] = cand[1]; cand[1] = a; }
+      let pick = cand.find(c => !hits(B(c.x, c.y, w, h)));
+      if (!pick) {   /* nowhere fully free: the spot that covers the least */
+        const area = c => { const b = B(c.x, c.y, w, h); return [...fixed, ...placed].reduce((t, d) => t + Math.max(0, Math.min(b.x1, d.x1) - Math.max(b.x0, d.x0)) * Math.max(0, Math.min(b.y1, d.y1) - Math.max(b.y0, d.y0)), 0); };
+        pick = cand.reduce((m, c) => area(c) < area(m) ? c : m, cand[0]);
+      }
+      const b = B(pick.x, pick.y, w, h); placed.push(b);
+      const far = pick.t > 1;
+      out.push({ ...lab, x: pick.x, y: pick.y, far });
+    };
+    const order = vis.filter(p => (!o.dims || p.id !== o.dims) && !(mode === 'other' && DoorKit.side(p) === 'frame')).sort((a, b) => a.x - b.x);
+    if (selP && vis.includes(selP)) order.unshift(selP);
+    for (const p of order) {
+      const chosen = DoorKit.chosen(p), info = DoorKit.info(p), [w, h] = DKPlace.dim(k, p);
+      const name = chosen ? (p.model.length > 20 ? p.model.slice(0, 19) + '…' : p.model) : (info.short || DoorKit.partName(p));
+      const m = DKPlace.measure(k, p), rt = DKPlace.rule(k, p).type, showAff = o.sel === p.id || rt === 'wall' || rt === 'v';
+      const aff = showAff ? (m.ceiling ? 'On the ceiling' : dkIn(m.aff) + ' AFF') : '';
+      const lw = Math.max(name.length * fsN * 0.56, aff.length * fsA * 0.56) + 0.6, lh = fsN * 1.15 + (aff ? fsA * 1.2 : 0);
+      put({ kind: 'part', id: p.id, name, aff, ok: chosen, cx: p.x, cy: p.y, bw: w * mg, bh: h * mg, w: lw, h: lh, fsN, fsA });
+    }
+    if (mode === 'wall' && big) for (const r of DKRoute.plan(k)) {
+      const p = r.part; if (!vis.includes(p)) continue;
+      const [w, h] = DKPlace.dim(k, p);
+      put({ kind: 'ft', id: p.id, text: Math.ceil(r.inches / 12 + 1) + ' ft', col: this.routeColor(p), cx: p.x, cy: p.y, bw: w * mg, bh: h * mg, w: 6.2, h: 2.3, prefer: 'up' });
+    }
+    if (o.labels) for (const it of items) {
+      if (it.kind === 'note') continue;
+      const I = DKItems.info(it.kind), m2 = clamp(mg, 1, 2.2), f1 = 1.25 * m2, f2 = 1.05 * m2, a = dkIn(it.y) + ' AFF';
+      put({ kind: 'item', id: it.id, name: I.name, aff: a, cx: it.x, cy: it.y, bw: I.w, bh: I.h, w: Math.max(I.name.length * f1 * 0.56, a.length * f2 * 0.56) + 0.6, h: f1 * 1.15 + f2 * 1.2, fsN: f1, fsA: f2, prefer: it.kind === 'exit' ? 'up' : '' });
+    }
+    return out;
+  },
+  /* where a line from (ax, ay) toward (bx, by) leaves a w × h box centered on (ax, ay) */
+  edge(ax, ay, w, h, bx, by) {
+    const dx = bx - ax, dy = by - ay; if (!dx && !dy) return [ax, ay];
+    const t = Math.min(dx ? (w / 2) / Math.abs(dx) : Infinity, dy ? (h / 2) / Math.abs(dy) : Infinity);
+    return [ax + dx * Math.min(1, t), ay + dy * Math.min(1, t)];
+  },
+  labelsSvg(k, o, Y, mode) {
+    const n = this.n;
+    return this.layout(k, o, mode).map(L => {
+      let lead = '';
+      if (L.far) { const a = this.edge(L.cx, L.cy, L.bw + 0.4, L.bh + 0.4, L.x, L.y), b = this.edge(L.x, L.y, L.w, L.h, L.cx, L.cy); lead = `<path class="dk-leader" d="M${n(a[0])} ${n(Y(a[1]))}L${n(b[0])} ${n(Y(b[1]))}"/>`; }
+      if (L.kind === 'ft') return `${lead}<g class="dk-ft dk-lbl" data-for="ft:${esc(L.id)}" transform="translate(${n(L.x)} ${n(Y(L.y))})"><rect x="-3.1" y="-1.15" width="6.2" height="2.3" rx="1.15" style="--c:${L.col}"/><text font-size="1.35" text-anchor="middle" dominant-baseline="central">${esc(L.text)}</text></g>`;
+      const top = -L.h / 2 + L.fsN * 0.9, cls = L.kind === 'item' ? 'dk-ilbl' : 'dk-plabel' + (L.ok ? ' ok' : ''), cls2 = L.kind === 'item' ? 'dk-ilbl sub' : 'dk-paff';
+      return `${lead}<g class="dk-lbl" data-for="${L.kind === 'item' ? 'item:' : ''}${esc(L.id)}" transform="translate(${n(L.x)} ${n(Y(L.y))})"><text class="${cls}" y="${n(top)}" font-size="${n(L.fsN)}" text-anchor="middle">${esc(L.name)}</text>${L.aff ? `<text class="${cls2}" y="${n(top + L.fsA * 1.2)}" font-size="${n(L.fsA)}" text-anchor="middle">${esc(L.aff)}</text>` : ''}</g>`;
+    }).join('');
+  },
+  /* which parts are drawn solid in a view (Task 2 narrows this per side) */
+  visibleParts(k, mode) {
+    if (mode === 'wall') return k.parts;
+    if (mode === 'other') return k.parts.filter(p => DoorKit.side(p) !== 'out');
+    return k.parts.filter(p => DoorKit.side(p) !== 'in');
   },
 
   /* which part names go above their part so no two names overlap (rough text widths are plenty for this) */
@@ -18758,6 +19338,18 @@ const DKArt = {
   },
 
   /* ---------- measuring lines for one part: height from the floor, and distance off the frame ---------- */
+  /* the measuring pills for a part, in drawing units (y up): [{x, y, w, h, t}] */
+  pills(k, p, o = {}) {
+    if (!p) return [];
+    const g = DoorKit.geo(k), m = DKPlace.measure(k, p), mg = o.mag || 1, [w, h] = DKPlace.dim(k, p), fs = o.big ? 1.7 : 3.4;
+    const away = Math.sign(p.x) || g.latch, ex = p.x + away * (w * mg / 2 + 2.4), out = [];
+    const pill = (x, y, t) => out.push({ x, y, t, w: t.length * fs * 0.56 + 1.6, h: fs * 1.56 });
+    if (m.ceiling) { pill(p.x, p.y - h * mg / 2 - 2.6, 'On the ceiling'); return out; }
+    pill(ex, Math.max(fs, p.y / 2), dkIn(m.aff) + ' AFF');
+    if (m.gap != null && m.gap > 0.01) { const fe = away * (g.half + g.f), yy = p.y + h * mg / 2 + 2.2; pill((fe + p.x - away * w / 2) / 2, yy + 2.1, dkIn(m.gap)); }
+    if (m.fromEdge != null && DKPlace.isContact(p)) pill(p.x, p.y + (DKPlace.style(p) === 'wireless' ? -3.6 : 3.4), dkIn(m.fromEdge) + (g.pair ? ' from center' : ' from latch edge'));
+    return out;
+  },
   dims(k, p, Y, o = {}) {
     if (!p) return '';
     const g = DoorKit.geo(k), m = DKPlace.measure(k, p), mg = o.mag || 1, [w, h] = DKPlace.dim(k, p), fs = o.big ? 1.7 : 3.4, tk = o.big ? 0.9 : 1.6;
@@ -18792,9 +19384,11 @@ const DKArt = {
 
   /* ---------- raceway on the face of the wall (door view): what the tech will actually see and mount ---------- */
   raceFace(k, P, Y, o = {}) {
-    const t = DKRoute.totals(k);
-    const routes = o.draft ? t.routes.map(r => r.part.id === o.draft.pid ? { ...r, pts: o.draft.P } : r) : t.routes;
-    const race = DKRoute.raceway(k, routes); if (!race.length) return '';
+    const t = DKRoute.totals(k), routes = t.routes, face = k._mirror ? 'other' : 'door';
+    const race = DKRoute.raceway(k).filter(rw => rw.face === face);
+    /* the run being drawn or dragged right now */
+    if (o.runDraft) for (const rw of race) rw.runs = rw.runs.map(r => r.id === o.runDraft.id ? { ...r, pts: o.runDraft.pts } : r);
+    if (!race.length) return '';
     const n = this.n; let sh = '', body = '', fit = '', straps = '', boxes = '';
     for (const rw of race) {
       const sp = rw.spec, th = this.raceThick(sp), col = this.raceColor(k, sp), fill = this.raceFill(k, sp, P), wm = sp.kind === 'wm', rx = wm ? th * 0.22 : th / 2;
@@ -18832,15 +19426,69 @@ const DKArt = {
           : `<circle class="dk-rfit" cx="${n(a.at)}" cy="${n(Y(b.at))}" r="${n(s2 / 2)}" fill="${fill}"/>`;
       }
     }
-    /* a box behind each part that needs one */
-    for (const r of routes) {
-      if (!DKRoute.surface(r.method) || !DoorKit.info(r.part).box) continue;
-      const p = r.part, sp = DKRoute.raceSpec(k, r.method, p);
+    /* junction boxes where a conduit run branches */
+    for (const rw of race) if (rw.method === 'conduit') for (const r of rw.runs) if (r.parent) {
+      const q = r.pts[0];
+      boxes += `<g class="dk-jbox"><rect x="${n(q[0] - 2.25)}" y="${n(Y(q[1]) - 2.25)}" width="4.5" height="4.5" rx=".3" fill="url(#${P}-alum)"/><rect x="${n(q[0] - 1.9)}" y="${n(Y(q[1]) - 1.9)}" width="3.8" height="3.8" rx=".25" fill="none" stroke="#00000035" stroke-width=".12"/><circle cx="${n(q[0] - 1.5)}" cy="${n(Y(q[1]) - 1.5)}" r=".15" fill="#6b737c"/><circle cx="${n(q[0] + 1.5)}" cy="${n(Y(q[1]) + 1.5)}" r=".15" fill="#6b737c"/></g>`;
+    }
+    /* a box where each run ends at a part on this side; a box + a hole marker where it goes through the wall */
+    const ends = [];
+    for (const r of DKRuns.ensure(k)) {
+      const e = DKRuns.end(k, r); if (!e.part) continue;
+      if (r.face === face && (e.kind === 'box' || e.kind === 'through')) ends.push({ p: e.part, sp: DKRoute.raceSpec(k, r.m, e.part), through: e.kind === 'through', blank: e.kind === 'through' });
+      else if (e.kind === 'through' && DKRuns.faceOf(e.part) === face) ends.push({ p: e.part, sp: DKRoute.raceSpec(k, r.m, e.part), hole: true });
+    }
+    for (const x of ends) {
+      const p = x.p, sp = x.sp;
+      if (x.hole) {
+        /* on the part's side: the hole it sits over (and its own box if it's mounted on one) */
+        if (p.mountOn === 'box') boxes += `<g class="dk-cbox"><rect x="${n(p.x - 2.25)}" y="${n(Y(p.y + 2.25))}" width="4.5" height="4.5" rx=".4" fill="#c9cfd6"/></g>`;
+        boxes += `<g class="dk-thru" transform="translate(${n(p.x)} ${n(Y(p.y))})"><title>Through the wall</title><circle r="1.15"/><path d="M-.6 0h1.2M0 -.6v1.2"/></g>`;
+        continue;
+      }
+      if (x.through) boxes += `<g class="dk-thru" transform="translate(${n(p.x)} ${n(Y(p.y) - 3.3)})"><title>Through the wall to the ${esc(DoorKit.partName(p))}</title><circle r="1.15"/><path d="M-.6 0h1.2M0 -.6v1.2"/></g>`;
+    }
+    for (const x of ends.filter(x => !x.hole)) {
+      const p = x.p, sp = x.sp;
       boxes += sp.kind === 'wm'
         ? `<g class="dk-wmbox"><rect x="${n(p.x - 2.4)}" y="${n(Y(p.y + 2.4))}" width="4.8" height="4.8" rx=".5" fill="${this.raceColor(k, sp)}"/><rect x="${n(p.x - 2.4)}" y="${n(Y(p.y + 2.4))}" width="4.8" height="4.8" rx=".5" fill="none" stroke="#00000030" stroke-width=".15"/></g>`
         : `<g class="dk-cbox"><rect x="${n(p.x - 2.25)}" y="${n(Y(p.y + 2.25))}" width="4.5" height="4.5" rx=".3" fill="url(#${P}-alum)"/><rect x="${n(p.x - 1.75)}" y="${n(Y(p.y + 1.75))}" width="3.5" height="3.5" rx=".9" fill="#d5dade" stroke="#00000035" stroke-width=".12"/><circle cx="${n(p.x - 1.85)}" cy="${n(Y(p.y + 1.85))}" r=".16" fill="#6b737c"/><circle cx="${n(p.x + 1.85)}" cy="${n(Y(p.y - 1.85))}" r=".16" fill="#6b737c"/></g>`;
     }
     return `<g class="dk-rshadow" fill="#00000030">${sh}</g><g class="dk-rbody">${body}${fit}</g><g class="dk-rstraps">${straps}</g><g class="dk-rboxes" filter="url(#${P}-soft)">${boxes}</g>`;
+  },
+
+  /* ---------- runs you can tap and drag (big view, Door side / Other side) ---------- */
+  runsLayer(k, Y, o = {}) {
+    if (!o.big || o.mode === 'wall' || o.drawing) return '';
+    const n = this.n, face = k._mirror ? 'other' : 'door', col = '#4fd1ff';
+    let hits = '', sel = '', edit = '';
+    for (const r of DKRuns.list(k)) {
+      if (r.face !== face) continue;
+      const d = 'M' + r.pts.map(q => `${n(q[0])} ${n(Y(q[1]))}`).join('L');
+      for (let i = 1; i < r.pts.length; i++) hits += `<path class="dk-runhit" data-runhit="1" data-run="${esc(r.id)}" data-i="${i - 1}" d="M${n(r.pts[i - 1][0])} ${n(Y(r.pts[i - 1][1]))}L${n(r.pts[i][0])} ${n(Y(r.pts[i][1]))}"/>`;
+      if (o.runSel !== r.id) continue;
+      sel += `<path class="dk-runsel" d="${d}"/>`;
+      const P0 = r.pts;
+      for (let i = 1; i < P0.length; i++) {
+        const a = P0[i - 1], b = P0[i], len = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]); if (len < 3) continue;
+        const v = Math.abs(a[0] - b[0]) < 0.02, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        edit += `<g class="dk-rgrip" data-rr="seg" data-run="${esc(r.id)}" data-i="${i - 1}" transform="translate(${n(mx)} ${n(Y(my))})" style="--c:${col}"><rect class="dk-rhit" x="-2.2" y="-2.2" width="4.4" height="4.4"/><rect class="dk-rg" x="${v ? -0.55 : -1.5}" y="${v ? -1.5 : -0.55}" width="${v ? 1.1 : 3}" height="${v ? 3 : 1.1}" rx=".5"/></g>`;
+      }
+      for (let i = 1; i < P0.length - 1; i++) edit += `<g class="dk-rknob" data-rr="corner" data-run="${esc(r.id)}" data-i="${i}" transform="translate(${n(P0[i][0])} ${n(Y(P0[i][1]))})" style="--c:${col}"><circle class="dk-rhit" r="2.2"/><circle class="dk-rk" r="1.05"/></g>`;
+    }
+    return `<g class="dk-runhits">${hits}</g>${sel}<g class="dk-redit">${edit}</g>`;
+  },
+  /* the run being drawn: what's placed so far, and a dashed line to where the next tap would go */
+  drawLayer(k, Y, o = {}) {
+    const dr = o.drawing; if (!dr) return '';
+    const n = this.n, fx = k._mirror ? -1 : 1, P = dr.pts.map(q => [q[0] * fx, q[1]]), h = dr.hover ? [dr.hover[0] * fx, dr.hover[1]] : null;
+    const sp = DKRoute.raceSpec(k, dr.m, null), th = this.raceThick(sp), col = this.raceColor(k, sp);
+    let s = '';
+    if (P.length > 1) s += `<path class="dk-drawn" d="M${P.map(q => `${n(q[0])} ${n(Y(q[1]))}`).join('L')}" stroke="${col}" stroke-width="${n(th)}"/>`;
+    if (P.length && h) s += `<path class="dk-ghostline" d="M${n(P[P.length - 1][0])} ${n(Y(P[P.length - 1][1]))}L${n(h[0])} ${n(Y(h[1]))}" stroke-width="${n(th * 0.7)}"/>`;
+    for (const q of P) s += `<circle class="dk-drawpt" cx="${n(q[0])}" cy="${n(Y(q[1]))}" r="${n(Math.max(0.9, th * 0.6))}"/>`;
+    if (!P.length && h) s += `<g class="dk-drawstart" transform="translate(${n(h[0])} ${n(Y(h[1]))})"><circle r="1.4"/><path d="M-2.6 0h5.2M0 -2.6v5.2"/></g>`;
+    return s;
   },
 
   /* ---------- routes and raceway (inside-the-wall view) ---------- */
@@ -18868,7 +19516,7 @@ const DKArt = {
       if (info.box) boxes += r.method === 'fish' ? `<rect class="dk-box" x="${p.x - 1.25}" y="${Y(p.y + 2.1)}" width="2.5" height="4.2" rx=".2"/>`
         : `<rect class="dk-sbox" x="${p.x - 1.5}" y="${Y(p.y + 2.5)}" width="3" height="5" rx=".4" fill="${r.method === 'wiremold' ? this.raceColor(k, DKRoute.raceSpec(k, 'wiremold')) : '#b9c0c8'}" filter="url(#${P}-soft)"/>`;
       for (const dr of r.drills) drills += `<g class="dk-drill" transform="translate(${this.n(dr.x)} ${this.n(Y(dr.y))})"><title>${esc(dr.what)}</title><circle r=".75"/><path d="M-.45 0h.9M0 -.45v.9"/></g>`;
-      if (o.big) {
+      if (o.big && !o.lay) {
         const ft = Math.ceil(r.inches / 12 + 1), up2 = DKPlace.dim(k, p)[1] * (o.mag || 1) / 2;
         tags += `<g class="dk-ft" transform="translate(${this.n(p.x)} ${this.n(Y(p.y) - up2 - 2.2)})"><rect x="-3.1" y="-1.15" width="6.2" height="2.3" rx="1.15" style="--c:${col}"/><text font-size="1.35" text-anchor="middle" dominant-baseline="central">${ft} ft</text></g>`;
       }
@@ -18890,9 +19538,27 @@ const DKArt = {
     return `<g class="dk-boxes">${boxes}</g>${race}<g class="dk-wires">${lines}</g><g class="dk-drills">${drills}</g>${trunk}<g class="dk-fts">${tags}</g><g class="dk-redit">${edit}</g>`;
   },
 
+  /* the kit as seen from the other room: a mirrored copy to draw (the data itself never changes) */
+  mirror(k) {
+    const m = JSON.parse(JSON.stringify(k)), fx = q => { if (Array.isArray(q)) q[0] = -q[0]; };
+    m.door.hinge = k.door.hinge === 'R' ? 'L' : 'R';
+    for (const p of m.parts || []) if (p.x != null) p.x = -p.x;
+    for (const it of m.items || []) it.x = -it.x;
+    for (const o of Object.values(m.routes || {})) if (o && o.pts) o.pts.forEach(fx);
+    for (const r of m.runs || []) (r.pts || []).forEach(fx);
+    m._mirror = true;
+    return m;
+  },
+  /* a part seen through the wall from the other side: a dashed outline in its spot */
+  ghost(k, p, Y, o = {}) {
+    const [w, h] = DKPlace.dim(k, p), mg = o.mag || 1;
+    return `<g class="dk-ghost" data-ghost="${p.id}" transform="translate(${this.n(p.x)} ${this.n(Y(p.y))})${mg !== 1 ? ` scale(${mg})` : ''}"><title>${esc(DoorKit.partName(p))} (other side of the wall)</title><rect x="${this.n(-w / 2)}" y="${this.n(-h / 2)}" width="${this.n(w)}" height="${this.n(h)}" rx=".5"/></g>`;
+  },
+
   /* ---------- the whole scene ---------- */
   scene(k, o = {}) {
     DoorKit.sync(k);
+    if (o.mode === 'other') { k = this.mirror(k); DoorKit.sync(k); }
     const g = DoorKit.geo(k), b0 = DoorKit.bounds(k), P = o.id || 'dk', top = g.C + 16, wall = o.mode === 'wall';
     const below = DKRoute.feed(k) === 'down' && wall, bottom = below ? -16 : -3;
     const b = { ...b0 }; if (o.tight) Object.assign(b, { ...b0, x0: Math.min(b0.x0 + 8, ...k.parts.map(p => p.x - 6), ...(k.items || []).map(it => it.x - DKItems.info(it.kind).w / 2 - 3)), x1: Math.max(b0.x1 - 8, ...k.parts.map(p => p.x + 6), ...(k.items || []).map(it => it.x + DKItems.info(it.kind).w / 2 + 3)) });
@@ -18900,9 +19566,12 @@ const DKArt = {
     if (o.aspect) { const need = o.aspect * (top - bottom) - (b.x1 - b.x0); if (need > 0) { b.x0 -= need / 2; b.x1 += need / 2; } }
     let vb = [b.x0, 0, b.x1 - b.x0, top - bottom];
     if (o.vbMin) { const x0 = Math.min(vb[0], o.vbMin[0]), x1 = Math.max(vb[0] + vb[2], o.vbMin[0] + o.vbMin[2]), h = Math.max(vb[3], o.vbMin[3]); vb = [x0, 0, x1 - x0, h]; b.x0 = x0; b.x1 = x1; }
-    const up = o.labels ? this.labelSpots(k, o) : null;
-    const parts = k.parts.slice().sort((a, c) => (DoorKit.info(a).face === 'frame') - (DoorKit.info(c).face === 'frame')).map(p => this.part(k, p, Y, P, { sel: o.sel, big: o.big, labels: o.labels, mag: o.mag || 1, up })).join('');
-    const dimP = o.dims && k.parts.find(p => p.id === o.dims);
+    const up = null;
+    if (o.labels) o = { ...o, lay: true };
+    const mode = o.mode || 'door', vis = this.visibleParts(k, mode);
+    const parts = vis.slice().sort((a, c) => (DoorKit.info(a).face === 'frame') - (DoorKit.info(c).face === 'frame')).map(p => this.part(k, p, Y, P, { sel: o.sel, big: o.big, labels: o.labels, mag: o.mag || 1, up, lay: o.lay, far: mode === 'other' && DoorKit.side(p) === 'frame' })).join('');
+    const ghosts = mode === 'wall' ? '' : k.parts.filter(p => !vis.includes(p) && p.x != null).map(p => this.ghost(k, p, Y, o)).join('');
+    const dimP = o.dims && vis.find(p => p.id === o.dims);
     const floorBand = below ? `<rect x="${b.x0}" y="${Y(0)}" width="${b.x1 - b.x0}" height="16" fill="url(#${P}-plenum)"/><text x="${b.x0 + 2.5}" y="${Y(-10)}" class="dk-plenum" font-size="2.6">BELOW THE FLOOR · head end is down here</text>` : '';
     return `<svg class="dk-svg${wall ? ' walls' : ''}${o.big ? ' big' : ''}${o.fresh ? ' fresh' : ''}" viewBox="${vb.map(v => this.n(v)).join(' ')}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" data-top="${top}" data-vb="${vb.map(v => this.n(v)).join(' ')}">
       ${this.defs(P, k)}
@@ -18912,19 +19581,25 @@ const DKArt = {
       <g class="dk-wallface">${this.wallFace(k, P, b, Y, g)}</g>
       ${this.ceiling(k, P, b, Y, g, wall)}
       <g class="dk-doorg">${this.door(k, P, Y, g)}</g>
-      <g class="dk-race-face">${wall ? '' : this.raceFace(k, P, Y, o)}</g>
-      <g class="dk-items">${DKItems.layer(k, Y, o)}</g>
+      <g class="dk-race-face">${mode !== 'wall' ? this.raceFace(k, P, Y, o) : ''}</g>
+      <g class="dk-ghosts">${ghosts}</g>
+      <g class="dk-items">${DKItems.layer(k, Y, { ...o, mode })}</g>
       <g class="dk-routes">${wall ? this.routes(k, P, Y, o) : ''}</g>
       <g class="dk-parts">${parts}</g>
+      <g class="dk-runs">${this.runsLayer(k, Y, { ...o, mode })}</g>
+      <g class="dk-labels">${o.labels ? this.labelsSvg(k, o, Y, mode) : ''}</g>
       <g class="dk-dimwrap">${dimP ? this.dims(k, dimP, Y, o) : ''}</g>
+      <g class="dk-drawlayer">${mode !== 'wall' ? this.drawLayer(k, Y, o) : ''}</g>
     </svg>`;
   },
 
   /* ---------- the door as a picture for the crew (visit device tab, install guide, printout) ----------
      A stand-alone JPEG of the Door view with labels, raceway and wall items. No prices are in it. '' if it can't be made. */
-  async picture(k, { width = 1500, aspect = 1.4, quality = 0.84 } = {}) {
+  /* does the other side of the wall have anything on it (parts, raceway, wall items)? */
+  otherHas(k) { return k.parts.some(p => DoorKit.side(p) === 'in') || DKRuns.list(k).some(r => r.face === 'other') || (k.items || []).some(it => it.face === 'other'); },
+  async picture(k, { width = 1500, aspect = 1.4, quality = 0.84, side = 'door' } = {}) {
     try {
-      let svg = this.scene(k, { id: 'dkpic', mode: 'door', big: true, labels: true, mag: 1.6, aspect });
+      let svg = this.scene(k, { id: 'dkpic' + side, mode: side === 'other' ? 'other' : 'door', big: true, labels: true, mag: 1.6, aspect });
       const vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; if (!vb) return '';
       const [, , vw, vh] = vb.split(' ').map(Number), W = width, H = Math.round(width * vh / vw);
       const css = (document.getElementById('dk-css') || {}).textContent || '';
@@ -18988,9 +19663,10 @@ const DKItems = {
     }[kind] || [0, 60];
     return { x: spot[0], y: spot[1] };
   },
-  add(k, kind) {
+  add(k, kind, face = 'door') {
     const I = this.info(kind), h = this.home(k, I.kind), list = this.list(k);
     const it = { id: uid('wi'), kind: I.kind, x: h.x, y: h.y };
+    if (face === 'other') it.face = 'other';   /* same spot rules: the latch jamb is the same jamb from both sides */
     if (I.kind === 'note') it.text = 'Note';
     /* a second one of the same thing steps over so they don't stack */
     const same = list.filter(x => x.kind === I.kind).length;
@@ -19003,8 +19679,8 @@ const DKItems = {
   free(k, it) {
     const I = this.info(it.kind), pad = 1.5;
     const boxes = [
-      ...k.parts.filter(p => p.x != null && p.y != null).map(p => { const z = DKArt.size(p.kind); return { x: p.x, y: p.y - 3, w: Math.max(z[0], 9), h: z[1] + 6 }; }),   /* room for the part's label under it */
-      ...this.list(k).filter(x => x !== it).map(x => { const J = this.info(x.kind); return { x: x.x, y: x.y, w: J.w, h: J.h }; }),
+      ...k.parts.filter(p => p.x != null && p.y != null && DoorKit.side(p) !== (it.face === 'other' ? 'out' : 'in')).map(p => { const z = DKArt.size(p.kind); return { x: p.x, y: p.y - 3, w: Math.max(z[0], 9), h: z[1] + 6 }; }),   /* room for the part's label under it */
+      ...this.list(k).filter(x => x !== it && (x.face === 'other') === (it.face === 'other')).map(x => { const J = this.info(x.kind); return { x: x.x, y: x.y, w: J.w, h: J.h }; }),
     ];
     const hit = () => boxes.some(b => Math.abs(b.x - it.x) < (b.w + I.w) / 2 + pad && Math.abs(b.y - it.y) < (b.h + I.h) / 2 + pad);
     const g = DoorKit.geo(k), x0 = it.x, y0 = it.y;
@@ -19117,7 +19793,7 @@ const DKItems = {
     /* the label goes under the item, or over it for an exit sign (parts sit just under it, over the door) */
     const m = clamp(o.mag || 1, 1, 2.2), f1 = 1.25 * m, f2 = 1.05 * m;
     const up = it.kind === 'exit', ly = up ? -I.h / 2 - f2 - f1 * 0.9 : I.h / 2 + f1 * 1.05;
-    const lbl = o.labels && it.kind !== 'note'
+    const lbl = o.labels && !o.lay && it.kind !== 'note'
       ? `<text class="dk-ilbl" y="${n(ly)}" font-size="${n(f1)}" text-anchor="middle">${esc(I.name)}</text><text class="dk-ilbl sub" y="${n(ly + f1 * 1.05)}" font-size="${n(f2)}" text-anchor="middle">${esc(dkIn(it.y))} AFF</text>` : '';
     return `<g class="dk-item${sel ? ' sel' : ''}" data-item="${esc(it.id)}" data-kind="${esc(it.kind)}" transform="translate(${n(it.x)} ${n(Y(it.y))})" tabindex="${o.big ? 0 : -1}" role="img" aria-label="${esc(I.name)}">
       <title>${esc(I.name)}${it.text ? ': ' + esc(it.text) : ''}</title>
@@ -19125,7 +19801,9 @@ const DKItems = {
       <rect class="dk-ihit" x="${n(-I.w / 2 - 1.5)}" y="${n(-I.h / 2 - 1.5)}" width="${n(I.w + 3)}" height="${n(I.h + 3)}" fill="transparent"/>
       ${this.art(it)}${lbl}</g>`;
   },
-  layer(k, Y, o = {}) { return this.list(k).map(it => this.svg(k, it, Y, o)).join(''); },
+  /* items drawn in a view (Task 2 adds the other side) */
+  onFace(k, mode) { return mode === 'wall' ? this.list(k) : this.list(k).filter(it => (it.face === 'other') === (mode === 'other')); },
+  layer(k, Y, o = {}) { return this.onFace(k, o.mode || 'door').map(it => this.svg(k, it, Y, o)).join(''); },
   icon(kind) {
     const I = this.info(kind), m = Math.max(I.w, I.h + (kind === 'ext' ? 2 : 0)) / 2 + 1.2;
     return `<svg viewBox="${-m} ${-m} ${2 * m} ${2 * m}" aria-hidden="true">${this.art({ kind, text: kind === 'sign' ? 'ROOM' : kind === 'note' ? 'Note' : '' })}</svg>`;
@@ -19152,7 +19830,7 @@ const DKItems = {
 
 /* the DoorKit names other code and the tests use */
 Object.assign(DoorKit, {
-  addItem: (k, kind) => DKItems.add(k, kind),
+  addItem: (k, kind, face) => DKItems.add(k, kind, face),
   itemHome: (k, kind) => DKItems.home(k, kind),
   keepItem: (k, it) => DKItems.keep(k, it),
   setItemText: (k, it, s) => DKItems.setText(k, it, s),
@@ -19203,15 +19881,16 @@ const DKPanel = {
   /* ---------- markup ---------- */
   html(d) {
     const k = d.kit, st = DoorKit.status(k), total = k.parts.length, done = k.parts.filter(p => DoorKit.chosen(p)).length;
+    this.fixView(k);
     const door = DoorKit.doorInfo(k.door.type), wall = DoorKit.wallInfo(k.wall.mat);
     const sel = this.sel && k.parts.find(p => p.id === this.sel);
     const pct = Math.round((done / Math.max(1, total)) * 100);
     return `
       <div class="dk-card${this.view === 'wall' ? ' walls' : ''}">
         <div class="dk-scene" id="dk-scene">${DKArt.scene(k, { id: 'dkp' + d.id.replace(/\W/g, ''), mode: this.view, sel: this.sel, selItem: this.selItem, tight: true, mag: 1.9, aspect: this.aspect(), dims: this.sel, fresh: this.freshView() })}</div>
-        <div class="dk-ctop"><span class="dk-vlabel">${this.view === 'wall' ? 'Inside the wall' : 'Door · outside view'}</span>
+        <div class="dk-ctop"><span class="dk-vlabel">${DK_VIEWS.find(v => v[0] === this.view)[1]}</span>
           <button class="dk-big" id="dk-big" title="Make larger: move parts and pick models">${ic('ArrowsMaximize')}<span>Make larger</span></button></div>
-        <div class="dk-vseg" role="group" aria-label="View"><button data-dkview="door" aria-pressed="${this.view === 'door'}">${ic('Door')}<span>Door</span></button><button data-dkview="wall" aria-pressed="${this.view === 'wall'}">${ic('Wall')}<span>Inside the wall</span></button></div>
+        ${this.viewSeg(k, 'dkview', this.view)}
       </div>
       ${k.confirmed ? `<div class="dk-confirmed">${ic('CircleCheck')}<span><b>Checked &amp; confirmed</b> ready for the quote${k.confirmedBy ? ' · ' + esc(k.confirmedBy) : ''}</span><span class="dk-cbtns"><button class="btn sm ghost" id="dk-install2">${ic('ListCheck')}<span>Install details</span></button><button class="btn sm ghost" id="dk-unconfirm">Undo</button></span></div>`
         : `<button class="dk-prog${this.open === 'check' ? ' on' : ''}" id="dk-checkbtn" aria-expanded="${this.open === 'check'}">
@@ -19257,14 +19936,23 @@ const DKPanel = {
     if (p.role === 'lock') tog = `<div class="dk-fl"><span>Lock</span>${this.seg('lock', DK_LOCKS, k.lock)}</div>${k.lock === 'elock' ? '<p class="dk-note">An electrified handle needs power through the hinge side, so a power transfer (EPT) was added.</p>' : ''}`;
     if (DKPlace.isContact(p)) tog += `<div class="dk-fl"><span>Contact type</span>${this.seg('style:' + p.id, DK_CONTACT_STYLES, DKPlace.style(p))}</div>`;
     let route = '';
-    if (this.view === 'wall' && DKRoute.cableType(k, p)) {
+    if (DKRoute.cableType(k, p)) {
       const r = DKRoute.plan(k).find(x => x.part.id === p.id), m = r ? r.method : 'fish', surf = DKRoute.surface(m);
-      route = `<div class="dk-fl"><span>Gets there by</span>${this.seg('route:' + p.id, DK_METHODS, m)}</div>
+      const ways = DoorKit.solid(k) ? DK_METHODS.filter(x => x[0] !== 'fish') : DK_METHODS;
+      /* where its raceway ends, and how a part reached through the wall is mounted */
+      let race = '';
+      if (surf) {
+        const run = DKRuns.runOf(k, p), e = run && DKRuns.end(k, run), side = run && (run.face === 'door' ? 'Door side' : 'Other side');
+        race = !run ? `<p class="dk-note warn">Not connected to the raceway yet. Draw a run to it in the big view.</p>`
+          : e.kind === 'through' ? `<p class="dk-note">Raceway on the <b>${side.toLowerCase()}</b>, into a box, then <b>through the wall</b> (${esc(dkIn(DKRuns.thick(k)))}) to this part.</p><div class="dk-fl"><span>Mounted on</span>${this.seg('mount:' + p.id, [['wall', 'Straight to the wall'], ['box', 'On a box']], p.mountOn === 'box' ? 'box' : 'wall')}</div>`
+          : `<p class="dk-note">Raceway on the ${side.toLowerCase()}${e.kind === 'box' ? ', into a box behind it' : ''}${k.runsEdited ? ' (drawn by hand)' : ''}.</p>`;
+      }
+      route = `<div class="dk-fl"><span>Gets there by</span>${this.seg('route:' + p.id, ways, m)}</div>${race}
         ${r && r.path ? `<div class="dk-fl"><span>Wire leaves the ${p.kind === 'elock' ? 'power transfer' : 'part'}</span>${this.seg('rpath:' + p.id, [['frame', 'Up through the frame'], ['bay', surf ? 'Out the side, right here' : 'Into the wall bay, right here']], r.path)}</div>` : ''}
         <label class="dk-fl"><span>Cable</span><select class="inp sm" data-dkcable="${p.id}">${cableOptGroups(DKRoute.cableType(k, p))}</select></label>
         ${r ? `<p class="dk-note">${Math.ceil(r.inches / 12 + 1)} ft from the part to ${DKRoute.feed(k) === 'down' ? 'below the floor' : 'above the ceiling'} (with a 1 ft loop)${k.ctrlFt ? ` + ${k.ctrlFt} ft to the controller` : ''}.${r.drills.length ? ' ' + esc([...new Set(r.drills.map(x => x.what))].join('; ')) + '.' : ''}</p>` : ''}
-        <div class="dk-pact">${r && r.custom ? `<button class="btn sm ghost" id="dk-rreset">${ic('Refresh')}<span>Reset this wire</span></button>` : ''}<button class="btn sm ghost" id="dk-rshape">${ic('ArrowsMaximize')}<span>Shape this wire</span></button></div>`;
-    } else if (this.view === 'wall' && DKPlace.wireless(p)) route = '<p class="dk-note">Wireless: no cable to run.</p>';
+        <div class="dk-pact">${surf ? `<button class="btn sm ghost" id="dk-rdraw">${ic('Line')}<span>Draw its raceway</span></button>` : `${r && r.custom ? `<button class="btn sm ghost" id="dk-rreset">${ic('Refresh')}<span>Reset this wire</span></button>` : ''}<button class="btn sm ghost" id="dk-rshape">${ic('ArrowsMaximize')}<span>Shape this wire</span></button>`}</div>`;
+    } else if (DKPlace.wireless(p)) route = '<p class="dk-note">Wireless: no cable to run.</p>';
     route = this.placeHtml(k, p) + route;
     const canDel = p.role.startsWith('x:') || p.role === 'alarm' || p.role === 'alarm2' || p.role === 'reader2';
     return `<div class="dk-pcard">
@@ -19294,6 +19982,15 @@ const DKPanel = {
       ${k.src === 'layout' ? '<p class="dk-note">Filled in from the door on the drawing.</p>' : ''}
     </div>`;
   },
+  /* Door side · Inside the wall · Other side (Inside the wall is off on solid walls, with the reason) */
+  viewSeg(k, attr, cur) {
+    return `<div class="dk-vseg three" role="group" aria-label="View">${DK_VIEWS.map(([v, l, icon]) => {
+      const off = !DoorKit.viewOk(k, v);
+      return `<button data-${attr}="${v}" aria-pressed="${cur === v}"${off ? ` aria-disabled="true" class="off" title="${esc(DK_SOLID_HINT)}"` : ''}>${ic(icon)}<span>${esc(l)}</span></button>`;
+    }).join('')}</div>`;
+  },
+  /* the view to draw: Inside the wall falls back to Door side on a solid wall */
+  fixView(k) { if (!DoorKit.viewOk(k, this.view)) this.view = 'door'; return this.view; },
   leaves2(k) { return DoorKit.leaves(k) === 2; },
   wallPicker(k) {
     const m = k.race.method || '';
@@ -19301,6 +19998,7 @@ const DKPanel = {
       <div class="dk-fl col"><span>Wall around the door</span><div class="dk-wgrid">${DK_WALLS.map(([id, n, how]) => `<button class="dk-wt${k.wall.mat === id ? ' on' : ''}" data-dkwall="${id}"><i class="dk-sw sw-${id}"></i><span>${esc(n)}</span><small>${how === 'fish' ? 'Wires inside the wall' : 'Wires on the face'}</small></button>`).join('')}</div></div>
       ${k.rooms && k.rooms.length ? `<p class="dk-note">From the drawing: ${esc(k.rooms.join(' / '))}.</p>` : ''}
       <div class="dk-two"><label class="dk-fl"><span>Ceiling height</span><span class="dk-num"><input class="inp sm" id="dk-ceil" inputmode="decimal" value="${Math.round(k.wall.ceil / 12 * 100) / 100}"><em>ft</em></span></label>
+        <label class="dk-fl"><span>Wall thickness</span><span class="dk-num"><input class="inp sm" id="dk-thick" inputmode="decimal" value="${esc(dkIn(DKRuns.thick(k), ''))}"><em>in</em></span></label>
         <label class="dk-fl"><span>${DKRoute.feed(k) === 'down' ? 'Floor to controller' : 'Ceiling to controller'}</span><span class="dk-num"><input class="inp sm" id="dk-ctrl" inputmode="numeric" placeholder="e.g. 60" value="${k.ctrlFt == null ? '' : esc(k.ctrlFt)}"><em>ft</em></span></label></div>
       <div class="dk-fl"><span>Wires come from</span>${this.seg('feed', [['up', 'Above (ceiling)'], ['down', 'Below (floor / basement)']], DKRoute.feed(k))}</div>
       <div class="dk-fl"><span>All parts get there by</span>${this.seg('method', [['', 'Best for this wall'], ...DK_METHODS], m)}</div>
@@ -19332,6 +20030,7 @@ const DKPanel = {
         <label class="dk-fl"><span>Straps</span><select class="inp sm" id="dk-rc-sup">${C.SUPPORTS.filter(x => !x.buried && /strap|clamp|hanger/i.test(x.name)).map(x => opt(x.id, x.name, r.sup)).join('')}</select></label>` : ''}
       </div>
       ${DKRoute.fastener(k) ? `<small class="dk-rp-f">Fastens with ${esc(DKRoute.fastener(k))} on this wall</small>` : ''}
+      <div class="dk-rp-runs"><span>${(() => { const n = DKRuns.list(k).length, h = DKRuns.holes(k).length; return `${n} run${n === 1 ? '' : 's'} · ${k.runsEdited ? 'drawn by hand' : 'automatic'}${h ? ` · ${h} through the wall` : ''}`; })()}</span><button class="btn sm" id="dk-rc-edit">${ic('Line')}<span>Draw in the big view</span></button></div>
     </div>`;
   },
   totalsHtml(k) {
@@ -19347,6 +20046,7 @@ const DKPanel = {
       { key: 'wall', t: 'Wall', sub: k.wall.mat ? DoorKit.wallInfo(k.wall.mat)[1] : 'Pick what the wall is made of', ok: !!k.wall.mat },
       { key: 'ceil', t: 'Ceiling height', sub: `${Math.round(k.wall.ceil / 12 * 10) / 10} ft${k.wall.ceilSrc ? '' : ' (a guess: tap to check)'}`, ok: !!k.wall.ceilSrc },
       { key: 'ctrl', t: 'Cable to the controller', sub: k.ctrlFt == null || k.ctrlFt === '' ? 'How far above the ceiling to the controller' : `${k.ctrlFt} ft from the ceiling`, ok: !(k.ctrlFt == null || k.ctrlFt === '') },
+      ...DKRuns.issues(k).map(x => ({ key: x.key, t: 'Raceway', sub: x.text, ok: false })),
       { key: 'routes', t: 'Wire routes', sub: (() => { const t = DKRoute.totals(k); const c = Object.values(t.cable).reduce((a, b) => a + b, 0), r = Object.values(t.race).reduce((a, b) => a + b, 0); return `${c} ft of cable${r ? ' · ' + r + ' ft of raceway' : ''}`; })(), ok: true },
     ];
     return `<div class="dk-check">
@@ -19381,12 +20081,12 @@ const DKPanel = {
     scene.addEventListener('dblclick', e => { if (DKStage.el) return; const g = e.target.closest('.dk-part'); DKStage.open(d, g ? { part: g.dataset.part, bar: true } : {}); });
     scene.addEventListener('keydown', e => { const g = e.target.closest('.dk-part'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); DKStage.open(d, { part: g.dataset.part, bar: true }); } });
     $h('#dk-big').onclick = () => DKStage.open(d, { part: this.sel });
-    hero.querySelectorAll('[data-dkview]').forEach(b => b.onclick = () => { this.view = b.dataset.dkview; Side.renderDevice(true); });
+    hero.querySelectorAll('[data-dkview]').forEach(b => b.onclick = () => { if (!DoorKit.viewOk(k, b.dataset.dkview)) { toast(DK_SOLID_HINT); return; } this.view = b.dataset.dkview; Side.renderDevice(true); });
     const tog = (name) => () => { this.open = this.open === name ? '' : name; Side.renderDevice(true); };
     if ($h('#dk-checkbtn')) $h('#dk-checkbtn').onclick = tog('check');
     $h('#dk-doorchip').onclick = tog('door'); $h('#dk-wallchip').onclick = tog('wall'); $h('#dk-traybtn').onclick = tog('tray'); $h('#dk-itembtn').onclick = tog('items');
     /* wall items: add, height, words, remove (with Undo) */
-    hero.querySelectorAll('[data-dkitem]').forEach(b => b.onclick = () => { const it = DoorKit.addItem(k, b.dataset.dkitem); this.selItem = it.id; this.open = ''; save({ unconfirm: false }); toast(DKItems.name(it) + ' added: drag it in the big view to place it'); });
+    hero.querySelectorAll('[data-dkitem]').forEach(b => b.onclick = () => { const it = DoorKit.addItem(k, b.dataset.dkitem, this.view === 'other' ? 'other' : 'door'); this.selItem = it.id; this.open = ''; save({ unconfirm: false }); toast(DKItems.name(it) + ' added: drag it in the big view to place it'); });
     hero.querySelectorAll('[data-iy]').forEach(inp => inp.onchange = () => {
       const it = DKItems.list(k).find(x => x.id === inp.dataset.iy), v = dkParseIn(inp.value);
       if (!it) return;
@@ -19415,6 +20115,7 @@ const DKPanel = {
     });
     hero.querySelectorAll('[data-dkset]').forEach(b => b.onclick = () => {
       const n = b.dataset.dkset, v = b.dataset.v;
+      if (n.startsWith('mount:')) { const p = k.parts.find(q => q.id === n.slice(6)); if (p) { if (v === 'box') p.mountOn = 'box'; else delete p.mountOn; } save(); return; }
       if (n.startsWith('route:')) { const pid = n.slice(6); k.routes[pid] = { ...k.routes[pid], method: v }; save(); return; }
       if (n.startsWith('rpath:')) { const pid = n.slice(6), p = k.parts.find(q => q.id === pid); k.routes[pid] = { ...k.routes[pid], path: v }; if (p) DKRoute.reset(k, p); save(); return; }
       if (n.startsWith('style:')) { const p = k.parts.find(q => q.id === n.slice(6)); if (p) { p.style = v; p.moved = false; DKRoute.reset(k, p); } save(); toast(v === 'wireless' ? 'Wireless contact: rides the door face, no cable' : v === 'surface' ? 'Surface contact: on the frame face, magnet on the door' : 'Recessed contact: in the frame, magnet in the door'); return; }
@@ -19459,7 +20160,8 @@ const DKPanel = {
       const key = b.dataset.dkcheck;
       if (key.startsWith('part:')) { DKStage.open(d, { part: key.slice(5), bar: true }); return; }
       if (key === 'door') { this.open = 'door'; Side.renderDevice(true); return; }
-      if (key === 'routes') { this.view = 'wall'; this.open = 'wall'; Side.renderDevice(true); return; }
+      if (key === 'routes') { if (DoorKit.viewOk(k, 'wall')) this.view = 'wall'; this.open = 'wall'; Side.renderDevice(true); return; }
+      if (key.startsWith('run:') || key.startsWith('open:')) { const p = key.startsWith('run:') && k.parts.find(q => q.id === key.slice(4)); this.view = p && DoorKit.side(p) === 'in' ? 'other' : 'door'; DKStage.open(d); DKStage.drawStart(); return; }
       this.open = 'wall'; Side.renderDevice(true);
       requestAnimationFrame(() => { const f = document.querySelector(key === 'ceil' ? '#dk-ceil' : key === 'ctrl' ? '#dk-ctrl' : '.dk-wgrid'); if (f) { f.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (f.focus) f.focus({ preventScroll: true }); } });
     });
@@ -19491,7 +20193,10 @@ const DKPanel = {
     });
     const hIn = $h('#dk-handle'); if (hIn) hIn.onchange = () => { const v = dkParseIn(hIn.value); if (v != null && v >= 34 && v <= 48) { k.door.handle = Math.round(v * 16) / 16; save(); } else { toast('Handle height: 34" to 48"'); Side.renderDevice(true); } };
     if ($h('#dk-rreset')) $h('#dk-rreset').onclick = () => { const p = selP(); if (p) { DKRoute.reset(k, p); save(); toast('Wire back to the automatic route'); } };
-    if ($h('#dk-rshape')) $h('#dk-rshape').onclick = () => { this.view = 'wall'; DKStage.open(d, { part: this.sel }); };
+    if ($h('#dk-rshape')) $h('#dk-rshape').onclick = () => { if (DoorKit.viewOk(k, 'wall')) this.view = 'wall'; DKStage.open(d, { part: this.sel }); };
+    if ($h('#dk-rdraw')) $h('#dk-rdraw').onclick = () => { const p = k.parts.find(q => q.id === this.sel); this.view = p && DoorKit.side(p) === 'in' ? 'other' : 'door'; DKStage.open(d); DKStage.drawStart(); };
+    if ($h('#dk-rc-edit')) $h('#dk-rc-edit').onclick = () => { if (this.view === 'wall') this.view = 'door'; DKStage.open(d); DKStage.drawStart(); };
+    const th = $h('#dk-thick'); if (th) th.onchange = () => { const s2 = th.value.trim(); if (!s2) { delete k.wall.thick; save(); return; } const v = dkParseIn(s2); if (v != null && v >= 2 && v <= 24) { k.wall.thick = v; save(); } else { toast('Wall thickness: 2" to 24"'); Side.renderDevice(true); } };
   },
 };
 
@@ -19544,18 +20249,19 @@ const DKStage = {
   open(d, { part = null, bar = false } = {}) {
     this.close(true);
     this.d = d; DoorKit.ensure(d);
-    this.sel = part || null; this.selItem = null; this.zoom = 1; this.zc = null; this._view = null;
+    this.sel = part || null; this.selItem = null; this.draw = null; this.runSel = null; this.zoom = 1; this.zc = null; this._view = null;
     const el = this.el = document.createElement('div');
     el.className = 'dk-stage';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Door kit: ' + (d.label || ''));
     el.innerHTML = `<div class="dk-st-back"></div><div class="dk-st-win">
       <div class="dk-st-top">
         <div class="dk-st-title">${typeIconHtml(Reg.type(d.type), 30)}<div><b>${esc(d.label || 'Door kit')}</b><small id="dk-st-sub"></small></div></div>
-        <div class="dk-vseg" role="group" aria-label="View"><button data-stview="door">${ic('Door')}<span>Door</span></button><button data-stview="wall">${ic('Wall')}<span>Inside the wall</span></button></div>
+        <span id="dk-st-vseg">${DKPanel.viewSeg(d.kit, 'stview', DKPanel.fixView(d.kit))}</span>
+        <button class="dk-big dk-st-race" id="dk-st-race" aria-pressed="false" title="Draw the conduit or wire mold (Door side or Other side)">${ic('Line')}<span>Raceway</span></button>
         <button class="dk-big dk-st-items" id="dk-st-items" aria-expanded="false" title="Add things on the wall (exit sign, extinguisher…)">${ic('Plus')}<span>Wall items</span></button>
         <button class="dk-big dk-shrink" id="dk-st-done" title="Back to the panel (Esc)">${ic('ArrowsMinimize')}<span>Done</span></button>
       </div>
-      <div class="dk-st-canvas" id="dk-st-canvas"><div class="dk-st-svg" id="dk-st-svg"></div><div class="dk-st-bars" id="dk-st-bars"></div><div class="dk-st-ihold" id="dk-st-ihold"></div>
+      <div class="dk-st-canvas" id="dk-st-canvas"><div class="dk-st-svg" id="dk-st-svg"></div><div class="dk-st-bars" id="dk-st-bars"></div><div class="dk-st-ihold" id="dk-st-ihold"></div><div class="dk-drawhold" id="dk-drawhold"></div>
         <div class="dk-zoom" role="group" aria-label="Zoom"><button data-z="out" aria-label="Zoom out">${ic('Minus')}</button><button data-z="fit" class="dk-zpct" aria-label="Fit the whole door">Fit</button><button data-z="in" aria-label="Zoom in">${ic('Plus')}</button></div></div>
       <div class="dk-st-foot" id="dk-st-foot"></div>
     </div>`;
@@ -19564,7 +20270,9 @@ const DKStage = {
     el.querySelector('.dk-st-back').onclick = () => this.close();
     el.querySelector('#dk-st-done').onclick = () => this.close();
     el.querySelector('#dk-st-items').onclick = () => this.itemTray();
-    el.querySelectorAll('[data-stview]').forEach(b => b.onclick = () => { DKPanel.view = b.dataset.stview; this.closeBar(true); this.paint(); if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true); });
+    el.querySelector('#dk-st-race').onclick = () => this.draw ? this.drawEnd() : this.drawStart();
+    el.querySelector('#dk-st-vseg').addEventListener('click', e => { const b = e.target.closest('[data-stview]'); if (b) this.setView(b.dataset.stview); });
+    if (0) el.querySelectorAll('[data-stview]').forEach(b => b.onclick = () => { DKPanel.view = b.dataset.stview; this.closeBar(true); this.paint(); if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true); });
     el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { const z = b.dataset.z; this.zoomTo(z === 'fit' ? 1 : this.zoom * (z === 'in' ? 1.6 : 1 / 1.6)); });
     this._key = e => {
       if (!e.target.closest('input, textarea, select') && !e.ctrlKey && !e.metaKey) {
@@ -19573,10 +20281,16 @@ const DKStage = {
         if (e.key === '0') { e.preventDefault(); this.zoomTo(1); return; }
       }
       /* the big view is on top of the map: Delete never reaches the map (it would remove the whole door) */
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); e.stopPropagation(); if (this.selItem) this.removeItem(this.selItem); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !e.target.closest('input, textarea, select, [contenteditable]')) {
+        e.preventDefault(); e.stopPropagation();
+        if (this.draw) this.drawUndo(); else if (this.runSel) this.removeRun(this.runSel); else if (this.selItem) this.removeItem(this.selItem);
+        return;
+      }
       if (e.key !== 'Escape') return;
       e.preventDefault(); e.stopPropagation();
-      if (this.trayOpen()) this.itemTray(false); else if (this.selItem) { this.selItem = null; this.paint(); } else if (this.bar) this.closeBar(); else this.close();
+      if (this.draw) { if (this.draw.pts.length >= 2) this.drawCommit(null); else this.drawEnd(); }
+      else if (this.runSel) { this.runSel = null; this.paint(); }
+      else if (this.trayOpen()) this.itemTray(false); else if (this.selItem) { this.selItem = null; this.paint(); } else if (this.bar) this.closeBar(); else this.close();
     };
     document.addEventListener('keydown', this._key, true);
     this._rs = () => { if (this.bar) this.placeBar(); clearTimeout(this._rsT); this._rsT = setTimeout(() => this.el && this.paint(), 150); };
@@ -19590,7 +20304,7 @@ const DKStage = {
     const el = this.el;
     document.removeEventListener('keydown', this._key, true);
     window.removeEventListener('resize', this._rs);
-    this.bar = null; this.el = null; this.draft = null; this.vbLock = null;
+    this.bar = null; this.el = null; this.draft = null; this.vbLock = null; this.draw = null; this.runSel = null;
     const d = this.d; this.d = null;
     if (quiet) { el.remove(); return; }
     el.classList.remove('show'); el.classList.add('hide');
@@ -19601,20 +20315,22 @@ const DKStage = {
   /* full redraw; with live = true (while dragging) only the moving layers are swapped so nothing else flickers or shifts */
   paint(live = false) {
     if (!this.el || !this.d) return;
-    const d = this.d, k = d.kit, view = DKPanel.view;
+    const d = this.d, k = d.kit, view = DKPanel.fixView(d.kit);
+    const vs = this.el.querySelector('#dk-st-vseg'); if (vs) vs.innerHTML = DKPanel.viewSeg(k, 'stview', view);
     this.el.querySelectorAll('[data-stview]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.stview === view)));
     const host = this.el.querySelector('#dk-st-svg');
     const hr = host.getBoundingClientRect(), asp = hr.width && hr.height ? hr.width / hr.height : 1.6;
     const sel = this.sel && k.parts.find(p => p.id === this.sel);
-    const edit = view === 'wall' && sel && DKRoute.cableType(k, sel) ? sel.id : null;
+    /* only fished wires are shaped here; wires on the face follow their raceway (drawn on Door side / Other side) */
+    const edit = view === 'wall' && sel && DKRoute.cableType(k, sel) && !DKRoute.surface(DKRoute.method(k, sel)) ? sel.id : null;
     const fresh = this._view !== view; this._view = view;
-    const html = DKArt.scene(k, { id: 'dkst', mode: view, sel: this.sel, selItem: this.selItem, big: true, labels: true, mag: this.MAG, tight: asp < 1.05, aspect: asp,
+    const html = DKArt.scene(k, { id: 'dkst', mode: view, sel: this.sel, selItem: this.selItem, runSel: this.runSel, drawing: this.draw, big: true, labels: true, mag: this.MAG, tight: asp < 1.05, aspect: asp,
       dims: this.sel, edit, draft: this.draft, vbMin: this.vbLock, fresh });
     const old = host.querySelector('svg');
     if (live && old) {
       const t = document.createElement('template'); t.innerHTML = html.trim();
       const ns = t.content.querySelector('svg');
-      for (const c of ['.dk-doorg', '.dk-race-face', '.dk-items', '.dk-routes', '.dk-parts', '.dk-dimwrap']) { const a = old.querySelector(c), b = ns.querySelector(c); if (a && b) a.innerHTML = b.innerHTML; }
+      for (const c of ['.dk-doorg', '.dk-race-face', '.dk-ghosts', '.dk-items', '.dk-routes', '.dk-parts', '.dk-runs', '.dk-labels', '.dk-dimwrap', '.dk-drawlayer']) { const a = old.querySelector(c), b = ns.querySelector(c); if (a && b) a.innerHTML = b.innerHTML; }
       old.dataset.vb = ns.dataset.vb;
       this.applyZoom(old);
     } else {
@@ -19701,6 +20417,15 @@ const DKStage = {
     const done = k.parts.filter(p => DoorKit.chosen(p)).length;
     this.el.querySelector('#dk-st-sub').textContent = `${DoorKit.doorInfo(k.door.type)[1]} · ${done} of ${k.parts.length} parts chosen${k.confirmed ? ' · confirmed' : ''}`;
     const foot = this.el.querySelector('#dk-st-foot'), T = Device.touch;
+    if (this.draw) { foot.innerHTML = `<p class="dk-hint">${esc(this.drawHint())}</p>`; return; }
+    const rs = this.runSel && DKRuns.byId(k, this.runSel);
+    if (rs) {
+      const e2 = DKRuns.end(k, rs), sp = DKRoute.raceSpec(k, rs.m, e2.part);
+      const to = e2.part ? `to the ${DoorKit.partName(e2.part).toLowerCase()}${e2.kind === 'through' ? ', through the wall' : ''}` : 'open end (not at a part)';
+      foot.innerHTML = `<div class="dk-fl2"><p class="dk-hint"><b>${esc(sp ? sp.name : 'Raceway')}</b> · ${rs.face === 'door' ? 'Door side' : 'Other side'} · ${esc(to)} · ${T ? 'drag a stretch or a bend' : 'drag a stretch or a bend · Delete removes it'}</p><button class="btn sm ghost" id="dk-st-rdel">${ic('Trash')}<span>Remove run</span></button></div>`;
+      foot.querySelector('#dk-st-rdel').onclick = () => this.removeRun(rs.id);
+      return;
+    }
     const si = this.selItem && DKItems.list(k).find(x => x.id === this.selItem);
     if (si) {
       foot.innerHTML = `<div class="dk-fl2"><p class="dk-hint"><b>${esc(DKItems.name(si))}</b> ${esc(DKItems.where(k, si))} · ${T ? 'drag to move it' : 'drag to move it · Delete removes it'}</p><button class="btn sm ghost" id="dk-st-idel">${ic('Trash')}<span>Remove</span></button></div>`;
@@ -19721,12 +20446,12 @@ const DKStage = {
       if (rr) rr.onclick = () => { DKRoute.reset(k, sel); DoorKit.changed(d); toast('Wire back to the automatic route'); };
     } else {
       foot.innerHTML = `<p class="dk-hint">${T ? 'Drag a part to move it · <b>press and hold</b> a part to pick its model · pinch to zoom' : 'Drag a part to move it · <b>double-click</b> a part to pick its model · scroll to zoom'}</p>${where}
-        <div class="dk-legend"><span><i class="g"></i>Glowing gold: still needs a model</span><span><i class="s"></i>Solid: chosen</span><span><i class="in">IN</i>Inside face</span></div>`;
+        <div class="dk-legend"><span><i class="g"></i>Glowing gold: still needs a model</span><span><i class="s"></i>Solid: chosen</span><span><i class="gh"></i>Dashed: on the other side of the wall</span></div>`;
     }
   },
 
   /* ---------- dragging parts and shaping wires ---------- */
-  toScene(svg, cx, cy) { const p = svg.createSVGPoint(); p.x = cx; p.y = cy; const m = svg.getScreenCTM().inverse(); const r = p.matrixTransform(m); return { x: r.x, y: +svg.dataset.top - r.y }; },
+  toScene(svg, cx, cy) { const p = svg.createSVGPoint(); p.x = cx; p.y = cy; const m = svg.getScreenCTM().inverse(); const r = p.matrixTransform(m); return { x: DKPanel.view === 'other' ? -r.x : r.x, y: +svg.dataset.top - r.y }; },
   svg() { return this.el && this.el.querySelector('#dk-st-svg svg'); },
   /* redraw at most once a frame while something is being dragged; the view keeps its size so nothing jumps */
   live() {
@@ -19764,8 +20489,18 @@ const DKStage = {
       }
       if (ptrs.size > 2) return;
       const k = this.d.kit;
+      if (this.draw) { this.drawTap(e, svg); e.preventDefault(); return; }
+      const rr = e.target.closest('[data-rr]'), rhit = !rr && e.target.closest('[data-runhit]');
+      if ((rr || rhit) && DKPanel.view !== 'wall') {
+        const id = (rr || rhit).dataset.run;
+        if (this.runSel !== id) { this.runSel = id; this.sel = null; DKPanel.sel = null; this.selItem = null; this.paint(); }
+        const run = DKRuns.byId(k, id); if (!run) return;
+        const s = this.toScene(svg, e.clientX, e.clientY);
+        drag = { x0: e.clientX, y0: e.clientY, moved: false, pid: e.pointerId, kind: rr ? 'r' + rr.dataset.rr : 'rseg', i: +(rr || rhit).dataset.i, run, P0: run.pts.map(q => q.slice()), s0: s };
+        capture(e.pointerId); e.preventDefault(); return;
+      }
       const rh = e.target.closest('[data-rh]'), wire = !rh && e.target.closest('[data-rw]'), g = !rh && !wire && e.target.closest('.dk-part');
-      const wi = !rh && !wire && !g && DKPanel.view === 'door' && e.target.closest('.dk-item');
+      const wi = !rh && !wire && !g && DKPanel.view !== 'wall' && e.target.closest('.dk-item');
       if (wi) {
         const it = DKItems.list(k).find(x => x.id === wi.dataset.item); if (!it) return;
         if (this.bar) this.closeBar(true);
@@ -19803,6 +20538,7 @@ const DKStage = {
       e.preventDefault();
     });
     cv.addEventListener('pointermove', e => {
+      if (this.draw && !ptrs.size) { const svg = this.svg(); if (svg) { this.draw.hover = this.drawSnap(this.toScene(svg, e.clientX, e.clientY)); this.live(); } }
       if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch) {
         if (ptrs.size < 2) return;
@@ -19829,6 +20565,12 @@ const DKStage = {
         this.el.classList.add('dragging');
       }
       const s = this.toScene(svg, e.clientX, e.clientY);
+      if (drag.kind === 'rseg' || drag.kind === 'rcorner') {
+        if (!drag.edited) { DKRuns.edit(k); drag.run = DKRuns.byId(k, drag.run.id) || drag.run; drag.edited = true; }
+        const q = [Math.round(s.x * 4) / 4, Math.round(s.y * 4) / 4];
+        drag.run.pts = drag.kind === 'rseg' ? this.runMoveSeg(k, drag.run, drag.P0, drag.i, q) : this.runMoveCorner(drag.P0, drag.i, q);
+        DKRuns.settle(k, drag.run.id); this.live(); return;
+      }
       if (drag.kind === 'item') { drag.it.x = s.x - drag.dx; drag.it.y = s.y - drag.dy; DoorKit.keepItem(k, drag.it); this.live(); return; }
       if (drag.kind === 'part') {
         DKPlace.apply(k, drag.p, s.x - drag.dx, s.y - drag.dy, { user: true });
@@ -19864,6 +20606,12 @@ const DKStage = {
       if (!drag || (e && e.pointerId !== drag.pid)) return;
       const dr = drag; drag = null;
       this.el.classList.remove('dragging');
+      if (dr.kind === 'rseg' || dr.kind === 'rcorner') {
+        if (!dr.moved) { this.paintFoot(); return; }
+        const k = this.d.kit, why = DKRuns.check(k, dr.run) || DKRuns.kids(k, dr.run.id).map(c => DKRuns.check(k, c)).find(Boolean);
+        if (why) { dr.run.pts = dr.P0; DKRuns.settle(k, dr.run.id); this.refuse(why); this.paint(); return; }
+        dr.run.pts = DKRoute.simplify(dr.run.pts); this.vbLock = null; DoorKit.changed(this.d); return;
+      }
       if (dr.kind === 'item') { if (dr.moved) { this.vbLock = null; DoorKit.changed(this.d, { unconfirm: false }); } else this.paintFoot(); return; }
       if (dr.moved) {
         const k = this.d.kit;
@@ -19918,20 +20666,175 @@ const DKStage = {
     const b = DoorKit.bounds(k), g = DoorKit.geo(k), lo = DKRoute.feed(k) === 'down' ? -14 : 1, hi = g.C + 12;
     return P.map((q, n) => n === 0 ? q : [clamp(q[0], b.x0 + 1, b.x1 - 1), clamp(q[1], lo, hi)]);
   },
+  setView(v) {
+    const d = this.d; if (!d) return;
+    if (!DoorKit.viewOk(d.kit, v)) { toast(DK_SOLID_HINT); return; }
+    if (v === 'wall' && this.draw) this.drawEnd();
+    if (this.draw && (this.draw.pts.length || this.draw.parent)) { this.draw.pts = []; this.draw.parent = null; this.draw.hover = null; }   /* a run stays on one side */
+    DKPanel.view = v; this.closeBar(true); this.selItem = null; this.runSel = null; this.paint(); if (this.draw) this.paintFoot();
+    if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true);
+  },
+  /* ---------- drawing raceway: tap from the ceiling (or a run), tap bends, tap a part to end ---------- */
+  drawStart() {
+    const d = this.d; if (!d) return;
+    if (DKPanel.view === 'wall') DKPanel.view = 'door';
+    const k = d.kit, fam = DKRoute.surface(k.race.method) ? k.race.method : (DKRuns.list(k)[0] || {}).m || (DKRoute.surface((DoorKit.wallInfo(k.wall.mat) || [])[2]) ? DoorKit.wallInfo(k.wall.mat)[2] : 'conduit');
+    this.draw = { m: fam, pts: [], parent: null, hover: null };
+    this.runSel = null; this.sel = null; DKPanel.sel = null; this.selItem = null; this.closeBar(true);
+    if (this.trayOpen()) this.itemTray(false);
+    this.el.classList.add('drawing');
+    this.el.querySelector('#dk-st-race').setAttribute('aria-pressed', 'true');
+    this.paintDrawBar(); this.paint();
+  },
+  drawEnd() {
+    if (!this.el) return;
+    this.draw = null; this.el.classList.remove('drawing');
+    this.el.querySelector('#dk-st-race').setAttribute('aria-pressed', 'false');
+    this.el.querySelector('#dk-drawhold').innerHTML = ''; this.paint();
+  },
+  drawFace() { return DKPanel.view === 'other' ? 'other' : 'door'; },
+  drawHint() {
+    const dr = this.draw; if (!dr) return '';
+    const T = Device.touch, up = DKRoute.feed(this.d.kit) === 'up';
+    if (!dr.pts.length) return `${T ? 'Tap' : 'Click'} ${up ? 'near the ceiling' : 'near the floor'} to start a run, or on a run to branch off it`;
+    return `${T ? 'Tap' : 'Click'} to add a bend · ${T ? 'tap' : 'click'} a part to end the run there${this.drawFace() === 'other' ? ' (a dashed part goes through the wall)' : ''} · ${T ? 'tap' : 'click'} the last point to stop`;
+  },
+  paintDrawBar() {
+    const hold = this.el && this.el.querySelector('#dk-drawhold'); if (!hold || !this.draw) return;
+    const m = this.draw.m;
+    hold.innerHTML = `<div class="dk-drawbar" role="toolbar" aria-label="Draw raceway">
+      <div class="dk-seg dk-rfam" role="group" aria-label="Raceway type"><button data-rf="conduit" aria-pressed="${m === 'conduit'}">Conduit</button><button data-rf="wiremold" aria-pressed="${m === 'wiremold'}">Wire mold</button></div>
+      <button class="dk-dbtn" id="dk-dr-undo" title="Take back the last point (Backspace)">${ic('ArrowBackUp')}<span>Undo point</span></button>
+      <button class="dk-dbtn" id="dk-dr-auto" title="Go back to the automatic layout">${ic('Refresh')}<span>Auto layout</span></button>
+      <button class="dk-dbtn go" id="dk-dr-done">${ic('Check')}<span>Done</span></button></div>`;
+    hold.addEventListener('pointerdown', e => e.stopPropagation());
+    hold.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { if (this.draw.pts.length && this.draw.parent) { toast('A branch keeps the type of the run it comes off'); return; } this.draw.m = b.dataset.rf; this.paintDrawBar(); this.paint(); });
+    hold.querySelector('#dk-dr-undo').onclick = () => this.drawUndo();
+    hold.querySelector('#dk-dr-auto').onclick = () => this.autoLayout();
+    hold.querySelector('#dk-dr-done').onclick = () => { if (this.draw && this.draw.pts.length >= 2) this.drawCommit(null); this.drawEnd(); };
+  },
+  drawUndo() { const dr = this.draw; if (!dr) return; dr.pts.pop(); if (!dr.pts.length) dr.parent = null; this.paintFoot(); this.paint(); },
+  /* a point on the wall, snapped to 1/4"; while drawing, kept square from the last point */
+  drawSnap(s) {
+    const q = [Math.round(s.x * 4) / 4, Math.round(s.y * 4) / 4], dr = this.draw;
+    if (!dr || !dr.pts.length) return q;
+    const L = dr.pts[dr.pts.length - 1];
+    return Math.abs(q[0] - L[0]) >= Math.abs(q[1] - L[1]) ? [q[0], L[1]] : [L[0], q[1]];
+  },
+  refuse(why) {
+    toast(why);
+    const cv = this.el && this.el.querySelector('#dk-st-canvas'); if (!cv) return;
+    cv.classList.remove('refuse'); void cv.offsetWidth; cv.classList.add('refuse');
+  },
+  drawTap(e, svg) {
+    const k = this.d.kit, dr = this.draw, face = this.drawFace(), s = this.toScene(svg, e.clientX, e.clientY);
+    const g = DoorKit.geo(k), rootY = DKRuns.rootY(k), px = 18 / (svg.getScreenCTM().a || 1);   /* about 18 px in drawing units */
+    /* a part or a dashed part from the other side ends the run */
+    const pg = e.target.closest('.dk-part[data-part]'), gh = e.target.closest('.dk-ghost[data-ghost]');
+    const part = (pg || gh) && k.parts.find(p => p.id === (pg ? pg.dataset.part : gh.dataset.ghost));
+    if (!dr.pts.length) {
+      if (part) { this.refuse('Start the run at the ' + (DKRoute.feed(k) === 'up' ? 'ceiling' : 'floor') + ' or on a run, then end it at the part'); return; }
+      /* start on a run of this side (a branch), or on the ceiling / floor line */
+      let best = null;
+      for (const r of DKRuns.list(k)) {
+        if (r.face !== face) continue;
+        for (let i = 1; i < r.pts.length; i++) {
+          const a = r.pts[i - 1], b = r.pts[i], v = Math.abs(a[0] - b[0]) < 0.02;
+          const q = v ? [a[0], clamp(s.y, Math.min(a[1], b[1]), Math.max(a[1], b[1]))] : [clamp(s.x, Math.min(a[0], b[0]), Math.max(a[0], b[0])), a[1]];
+          const dd = Math.abs(q[0] - s.x) + Math.abs(q[1] - s.y); if (dd < px && (!best || dd < best.d)) best = { d: dd, q: q.map(v2 => Math.round(v2 * 4) / 4), r };
+        }
+      }
+      /* right at the ceiling (or floor) line starts a new run; anywhere else on a run branches off it */
+      const nearLine = DKRoute.feed(k) === 'up' ? s.y > rootY - Math.min(px, 3) : s.y < rootY + Math.min(px, 3);
+      if (best && !nearLine) { dr.pts = [best.q]; dr.parent = best.r.id; if (dr.m !== best.r.m) { dr.m = best.r.m; this.paintDrawBar(); } this.paintFoot(); this.paint(); return; }
+      if (nearLine || (DKRoute.feed(k) === 'up' ? s.y > rootY - Math.max(px, 6) : s.y < rootY + Math.max(px, 6))) {
+        const x = Math.round(s.x * 4) / 4;
+        if (DKRoute.zone(k, x, Math.min(rootY, g.C - 0.5)) !== 'wall') { this.refuse('Start beside the door, not over it'); return; }
+        dr.pts = [[x, rootY]]; dr.parent = null; this.paintFoot(); this.paint(); return;
+      }
+      this.refuse(DKRoute.feed(k) === 'up' ? 'Start at the ceiling or on a run' : 'Start at the floor or on a run'); return;
+    }
+    if (part) {
+      if (DKRuns.faceOf(part) !== face && !DKRuns.canThrough(k, part)) { this.refuse('Only wall-mounted parts can be reached through the wall'); return; }
+      const A = DKRuns.attach(k, part, face), L = dr.pts[dr.pts.length - 1];
+      const tries = Math.abs(A[0] - L[0]) < 0.02 || Math.abs(A[1] - L[1]) < 0.02 ? [[...dr.pts, A]] : [[...dr.pts, [A[0], L[1]], A], [...dr.pts, [L[0], A[1]], A]];
+      let why = '';
+      for (const pts of tries) {
+        const run = { face, m: dr.m, pts: DKRoute.simplify(pts), parent: dr.parent, to: part.id };
+        why = DKRuns.check(k, run);
+        if (!why) { this.drawCommit(run); return; }
+      }
+      this.refuse(why); return;
+    }
+    const q = this.drawSnap(s), L = dr.pts[dr.pts.length - 1];
+    if (Math.abs(q[0] - L[0]) + Math.abs(q[1] - L[1]) < Math.max(0.5, px / 3)) { if (dr.pts.length >= 2) this.drawCommit(null); return; }   /* the last point again: stop here */
+    const why = DKRuns.check(k, { face, m: dr.m, pts: [...dr.pts, q], parent: dr.parent, to: null });
+    if (why) { this.refuse(why); return; }
+    dr.pts.push(q); dr.hover = q; this.paintFoot(); this.paint();
+  },
+  /* save a finished run (or an open one when run is null) */
+  drawCommit(run) {
+    const d = this.d, k = d.kit, dr = this.draw;
+    if (!run) run = { face: this.drawFace(), m: dr.m, pts: dr.pts.slice(), parent: dr.parent, to: null };
+    const had = run.to && DKRuns.runOf(k, k.parts.find(p => p.id === run.to));
+    const added = DKRuns.add(k, run);
+    if (had) toast(`${DoorKit.partName(k.parts.find(p => p.id === run.to))} now takes this run`);
+    else if (!run.to) toast('Run saved with an open end: connect it to a part when you can');
+    dr.pts = []; dr.parent = null; dr.hover = null;
+    DoorKit.changed(d);
+    return added;
+  },
+  autoLayout() {
+    const d = this.d, k = d.kit; if (!k.runsEdited) { toast('Already on the automatic layout'); return; }
+    const was = { runs: JSON.parse(JSON.stringify(k.runs)), seen: (k.runsSeen || []).slice() };
+    DKRuns.reauto(k); this.runSel = null; if (this.draw) { this.draw.pts = []; this.draw.parent = null; }
+    DoorKit.changed(d);
+    toast('Raceway back to the automatic layout', { action: 'Undo', onAction: () => { k.runsEdited = true; k.runs = was.runs; k.runsSeen = was.seen; DoorKit.changed(d); } });
+  },
+  removeRun(id) {
+    const d = this.d; if (!d) return;
+    const k = d.kit; DKRuns.edit(k);
+    const before = JSON.parse(JSON.stringify(k.runs)), gone = DKRuns.remove(k, id);
+    this.runSel = null; DoorKit.changed(d);
+    toast(gone.length > 1 ? `Run removed with ${gone.length - 1} branch${gone.length > 2 ? 'es' : ''}` : 'Run removed', { action: 'Undo', onAction: () => { k.runs = before; DoorKit.changed(d); } });
+  },
+  /* drag a stretch of a run sideways; its ends stay put (a root's first stretch slides along the ceiling) */
+  runMoveSeg(k, run, P0, i, q) {
+    const P = P0.map(x => x.slice()), last = P.length - 1, v = Math.abs(P[i][0] - P[i + 1][0]) < 0.02, ax = v ? 0 : 1, val = q[ax];
+    let a = i, b = i + 1;
+    const slideRoot = a === 0 && !run.parent && v;
+    if (a === 0 && !slideRoot) { P.splice(1, 0, P[0].slice()); a++; b++; }
+    if (b === P.length - 1) { P.splice(b, 0, P[b].slice()); }
+    P[a][ax] = val; P[b][ax] = val;
+    void last;
+    return DKRoute.square(P);
+  },
+  /* drag a bend; the stretches either side stay square, the ends stay put */
+  runMoveCorner(P0, i, q) {
+    const P = P0.map(x => x.slice()), last = P.length - 1, o = P0[i];
+    if (i <= 0 || i >= last) return P;
+    P[i] = q.slice();
+    for (const j of [i - 1, i + 1]) {
+      if (j <= 0 || j >= last) continue;
+      const wasV = Math.abs(P0[j][0] - o[0]) < 0.02;
+      if (wasV) P[j][0] = q[0]; else P[j][1] = q[1];
+    }
+    return DKRoute.square(P);
+  },
   /* ---------- wall items in the big view ---------- */
   trayOpen() { return !!(this.el && this.el.querySelector('.dk-st-itray')); },
   itemTray(show) {
     if (!this.el) return;
     const hold = this.el.querySelector('#dk-st-ihold'), btn = this.el.querySelector('#dk-st-items');
     if (show === undefined) show = !this.trayOpen();
-    if (show && DKPanel.view !== 'door') { DKPanel.view = 'door'; this.paint(); if (Side.mode === 'device' && this.d && Side.id === this.d.id) Side.renderDevice(true); }
+    if (show && DKPanel.view === 'wall') { DKPanel.view = 'door'; this.paint(); if (Side.mode === 'device' && this.d && Side.id === this.d.id) Side.renderDevice(true); }
     hold.innerHTML = show ? `<div class="dk-st-itray-w"><div class="dk-st-ih"><b>Add to the wall</b><small>For the tech's reference. Not on the quote.</small></div>${DKItems.trayHtml('dk-st-itray')}</div>` : '';
     btn.setAttribute('aria-expanded', String(!!show));
     if (!show) return;
     hold.addEventListener('pointerdown', e => e.stopPropagation(), { once: false });
     hold.querySelectorAll('[data-dkitem]').forEach(b => b.onclick = e => {
       e.stopPropagation();
-      const it = DoorKit.addItem(this.d.kit, b.dataset.dkitem);
+      const it = DoorKit.addItem(this.d.kit, b.dataset.dkitem, DKPanel.view === 'other' ? 'other' : 'door');
       this.selItem = it.id; this.sel = null; DKPanel.sel = null; DKPanel.selItem = it.id;
       this.itemTray(false); DoorKit.changed(this.d, { unconfirm: false });
       toast(DKItems.name(it) + ' added · drag it where it goes');
@@ -20098,6 +21001,8 @@ const DKHub = {
   fieldNotes(p, d) {
     const x = DoorKit.installSpec(d);
     const lines = [`Door kit: ${x.doorType}, ${x.width}" wide, handle at ${dkIn(x.handle)}${x.wall ? ', ' + x.wall : ''}. Wires come from ${x.feed === 'down' ? 'below (floor)' : 'above (ceiling)'}.`];
+    if (x.raceway && x.raceway.length) lines.push('Raceway: ' + x.raceway.join(' · ') + '.');
+    for (const t of x.throughWall || []) lines.push(`• ${t.what} (${t.mount === 'box' ? 'part on its own box' : 'part mounts straight to the wall'})`);
     if (x.wallItems && x.wallItems.length) lines.push('On the wall (for reference): ' + x.wallItems.join('; ') + '.');
     for (const it of x.items) lines.push(`• ${it.name}${it.model ? ' (' + it.model + ')' : ''}: ${it.line}${it.cable ? `. ${it.cable}, ${it.way}, ${it.ft} ft` : ''}${it.drills.length ? '. ' + [...new Set(it.drills.map(dr => dr.what))].join('; ') : ''}`);
     return lines.join('\n');
@@ -20149,6 +21054,7 @@ const DKHub = {
               const k = d.kit; od.model = `${k.parts.filter(x => DoorKit.chosen(x)).length} of ${k.parts.length} parts picked`;
               /* the door as the PM laid it out, for the crew's device tab and the install guide */
               od.doorPic = await DKArt.picture(k);
+              if (DKArt.otherHas(k)) od.doorPic2 = await DKArt.picture(k, { side: 'other' });
               od.doorKit = { items: DKItems.list(k).length, raceway: DKRoute.raceway(k).map(r => r.name) };
             }
           }
