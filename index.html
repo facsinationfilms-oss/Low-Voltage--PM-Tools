@@ -8168,12 +8168,21 @@ queueMicrotask(() => {
 @media(hover:none){.pinned-job .jpin{min-width:40px;min-height:40px}}`, document.head.appendChild(s)
 }
 /* end PINFIX */
-/* ===== Colored bottom-bar icons (phone): Barry's two-tone set — orange + teal with a slate outline ===== */
+/* ===== Colored bottom-bar icons (phone) + side menu: Barry's two-tone set — orange + teal with a slate outline ===== */
 const HBI = {
  L: 'stroke="var(--hbi-ln)" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"',
  sh: (d, w = 1.15) => `<path d="${d}" stroke="#fff" stroke-opacity=".5" stroke-width="${w}" stroke-linecap="round" fill="none"/>`,
  coin(cx, cy, rx, ry, h, top) {
   return `<path d="M${cx-rx} ${cy}v${h}a${rx} ${ry} 0 0 0 ${2*rx} 0v-${h}" fill="url(#hbi-os)" ${this.L}/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#hbi-of)" ${this.L}/>` + (top ? `<ellipse cx="${cx}" cy="${cy}" rx="${(rx*.58).toFixed(2)}" ry="${(ry*.5).toFixed(2)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/>` : "")
+ },
+ gearPath(cx, cy, ro, ri, n) {
+  let d = "";
+  for (let i = 0; i < n; i++) {
+   const a = i / n * Math.PI * 2, w = Math.PI / n * .52, b = Math.PI / n * .7;
+   const p = (r, t) => (cx + r * Math.cos(t)).toFixed(2) + " " + (cy + r * Math.sin(t)).toFixed(2);
+   d += (i ? "L" : "M") + p(ri, a - b) + "L" + p(ro, a - w) + "L" + p(ro, a + w) + "L" + p(ri, a + b)
+  }
+  return d + "Z"
  },
  icons() {
   const L = this.L, sh = this.sh;
@@ -8184,6 +8193,10 @@ const HBI = {
    coins: this.coin(9.2, 12.1, 5.6, 2.2, 2.6) + this.coin(9.2, 9, 5.6, 2.2, 2.6) + this.coin(9.2, 5.9, 5.6, 2.2, 2.6, 1) + `<g>` + this.coin(15.4, 16.6, 5.3, 2.1, 2.5) + this.coin(15.4, 13.6, 5.3, 2.1, 2.5, 1) + `</g>`,
    planner: `<rect x="4.5" y="4.6" width="15" height="16.6" rx="3.1" fill="url(#hbi-t)" ${L}/><rect x="8.4" y="2.6" width="7.2" height="4.2" rx="1.6" fill="url(#hbi-c)" ${L} stroke-width="1.25"/><path d="M8.3 14.1l2.6 2.6 5-5.5" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .6)"/><path d="M8.3 14.1l2.6 2.6 5-5.5" fill="none" stroke="url(#hbi-ou)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${sh("M7 8.7v8.6",.95)}`,
    markup: `<path d="M3 6.6 8.6 4.2v13.4L3 20z" fill="url(#hbi-t)"/><path d="M8.6 4.2l6.8 2.4v13.4l-6.8-2.4z" fill="url(#hbi-tl)"/><path d="M15.4 6.6 21 4.2v13.4L15.4 20z" fill="url(#hbi-t)"/><path d="M3 6.6 8.6 4.2l6.8 2.4L21 4.2v13.4L15.4 20l-6.8-2.4L3 20z" fill="none" ${L}/><path d="M8.6 5.6v10.6M15.4 8v10.6" stroke="url(#hbi-ou)" stroke-width="1.7" stroke-linecap="round"/><g><path d="M15.4 18.4l4.7-4.7 2.3 2.3-4.7 4.7-3.4 1.1z" fill="none" stroke="var(--hbi-bg)" stroke-width="3.4" stroke-linejoin="round"/><path d="M15.6 18.2l4.5-4.5 2.3 2.3-4.5 4.5z" fill="url(#hbi-o)" ${L} stroke-width="1.15"/><path d="M15.6 18.2l2.3 2.3-3.3 1z" fill="#E6ECF5" ${L} stroke-width="1.15"/><path d="M19.4 14.4l2.3 2.3" stroke="url(#hbi-t)" stroke-width="1.4"/></g>`,
+   project: `<path d="M3 7.6A2.6 2.6 0 0 1 5.6 5h3.9l2.1 2.3h6.8A2.6 2.6 0 0 1 21 9.9V18a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18z" fill="url(#hbi-o)" ${L}/><path d="M3 10.6h18V18a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18z" fill="url(#hbi-t)" ${L}/><path d="M8.6 15.2l2.2 2.2 4.4-4.8" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .55)"/><path d="M8.6 15.2l2.2 2.2 4.4-4.8" fill="none" stroke="url(#hbi-ou)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${sh("M5.8 7.3h2.6",.95)}`,
+   help: `<circle cx="12" cy="12" r="9" fill="url(#hbi-t)" ${L}/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.8 2.4c-.8.4-1.2.9-1.2 1.7v.5" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" transform="translate(0 .55)"/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.8 2.4c-.8.4-1.2.9-1.2 1.7v.5" fill="none" stroke="url(#hbi-ou)" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.35" fill="url(#hbi-ou)"/>${sh("M7.2 6.8a6.8 6.8 0 0 1 4-1.6",.95)}`,
+   gear: `<path d="${this.gearPath(12, 12, 9.4, 7.2, 8)}" fill="url(#hbi-o)" ${L}/><circle cx="12" cy="12" r="3.4" fill="url(#hbi-t)" ${L}/><circle cx="12" cy="12" r="1.2" fill="var(--hbi-bg)"/>${sh("M9 5.6h2",.95)}`,
+   box: `<path d="M3.5 7.6 12 11.6v9.1l-8.5-4.1z" fill="url(#hbi-o)" ${L}/><path d="M20.5 7.6 12 11.6v9.1l8.5-4.1z" fill="url(#hbi-os)" ${L}/><path d="M3.5 7.6 12 3.6l8.5 4-8.5 4z" fill="url(#hbi-tl)" ${L}/><path d="M7.75 5.6l8.5 4v3.2" fill="none" stroke="#1D96BF" stroke-width="1.9" stroke-linejoin="round"/><path d="M5.6 13.4l3.6 1.7" stroke="#fff" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round"/>`,
    checkbox: `<rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="url(#hbi-t)" ${L}/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .6)"/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="url(#hbi-ou)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${sh("M6.4 6.4h6",.95)}`
   }
  },
@@ -8200,6 +8213,20 @@ const HBI = {
 <linearGradient id="hbi-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EBF5"/><stop offset="1" stop-color="#B7C3D8"/></linearGradient>
 </defs></svg>`;
   document.body.appendChild(d.firstChild)
+ },
+ NAV: { dash: "dash", schedule: "sched", projects: "project", work: "job", planner: "planner", finances: "coins", tools: "markup", help: "help", settings: "gear", inventory: "box" },
+ paintNav() {
+  const nav = document.getElementById("nav");
+  if (!nav) return;
+  this.defs();
+  const I = this._i || (this._i = this.icons());
+  for (const t of nav.querySelectorAll(".nav-top[data-area]")) {
+   const k = this.NAV[t.dataset.area], b = t.querySelector(":scope>.nav-main");
+   if (!k || !b || b.querySelector("svg.hbi")) continue;
+   const old = b.querySelector("svg");
+   const s = `<svg class="i hbi hbi-${k}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
+   old ? old.outerHTML = s : b.insertAdjacentHTML("afterbegin", s)
+  }
  },
  /* which icon each bottom-bar button gets: by the icon it already shows */
  key(b) {
@@ -8235,20 +8262,22 @@ const HBI = {
  const e = Pn;
  Pn = function() {
   const t = e.apply(this, arguments);
-  try { HBI.paint() } catch (a) { console.warn("bottom icons", a) }
+  try { HBI.paint(), HBI.paintNav() } catch (a) { console.warn("bottom icons", a) }
   return t
  };
  const s = is;
  is = function() {
   const t = s.apply(this, arguments);
-  try { HBI.paint() } catch (a) {}
+  try { HBI.paint(), HBI.paintNav() } catch (a) {}
   return t
  };
  const go = () => {
   const b = document.getElementById("hub-bottom");
   if (!b) return setTimeout(go, 400);
-  HBI.paint();
-  new MutationObserver(() => HBI.paint()).observe(b, { childList: !0, subtree: !0 })
+  HBI.paint(), HBI.paintNav();
+  new MutationObserver(() => HBI.paint()).observe(b, { childList: !0, subtree: !0 });
+  const n = document.getElementById("nav");
+  n && new MutationObserver(() => HBI.paintNav()).observe(n, { childList: !0, subtree: !0 })
  };
  setTimeout(go, 0);
  const c = document.createElement("style");
@@ -8260,7 +8289,11 @@ const HBI = {
 #hub-bottom .hb.on svg.hbi,#hub-bottom .hb.fan-open svg.hbi{transform:translateY(-2px) scale(1.12);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent,#2AAFCF) 55%,transparent)) drop-shadow(0 2px 1.5px rgba(0,0,0,.35)) saturate(1.08)}
 #hub-bottom .hb:active svg.hbi{transform:scale(.88);transition-duration:.12s}
 #hub-bottom .hb.on span{color:var(--accent)}
-@media(prefers-reduced-motion:reduce){#hub-bottom .hb svg.hbi,#hub-bottom .hb::before{transition:none}}`, document.head.appendChild(c)
+#nav .nav-main svg.hbi{stroke:none;fill:none;width:22px;height:22px;flex:none;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.32)) saturate(.9);transition:transform .3s cubic-bezier(.34,1.56,.64,1),filter .3s ease}
+#nav .nav-main:hover svg.hbi{transform:scale(1.08)}
+#nav .nav-top.here>.nav-main svg.hbi{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent,#2AAFCF) 50%,transparent)) drop-shadow(0 1px 1px rgba(0,0,0,.3)) saturate(1.08)}
+#nav .nav-main:active svg.hbi{transform:scale(.9)}
+@media(prefers-reduced-motion:reduce){#nav .nav-main svg.hbi{transition:none}#hub-bottom .hb svg.hbi,#hub-bottom .hb::before{transition:none}}`, document.head.appendChild(c)
 }
 /* end HBI */
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
