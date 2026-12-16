@@ -7409,6 +7409,172 @@ window.QSELL=QSELL;QSELL.init();
 .qftp-r{display:inline-flex;align-items:center;gap:8px}`;document.head.appendChild(st)}
 
 (window.QFSP=window.QFSP||[]).push(window.__qfsMain={sel:"#search",clearOnPick:!0,takeover:()=>y.view!=="search",onInput:q=>{const b=M("#search-box");b&&b.classList.toggle("has-q",!!q)},all:q=>{Us(q)},query(q){const t=ec(q),terms=t.terms,out=[];const jobs=terms.length?Object.values(h.jobs).map(d=>({o:d,sc:Jo([[d.name,6],[d.client,4],[d.address,3],[d.contact,3],[d.po,3],[Ut(d.notes),1]],terms)})).filter(d=>d.sc).sort((a,b)=>b.sc-a.sc):[];jobs.slice(0,4).forEach(({o})=>out.push({g:"Jobs & customers",icon:f(o.type==="project"?"project":"job"),t:o.name,sub:[o.client,o.address].filter(Boolean).join(" \xB7 "),act:"open-job",id:o.id}));t.lists.slice(0,2).forEach(({o})=>out.push({g:"Lists",icon:`<i style="--c:${p(o.color)}"></i>`,t:o.name,sub:os(o.id).length>1?Jt(o.id):"",act:"open-folder",id:o.id}));t.tasks.slice(0,5).forEach(({o})=>out.push({g:"Tasks",icon:f("checkbox"),t:o.title,sub:[o.job,o.due].filter(Boolean).join(" \xB7 "),act:"open-task",id:o.id}));t.notes.slice(0,3).forEach(({o})=>out.push({g:"Notes",icon:f("note"),t:o.title||"Untitled note",sub:"",act:"open-note",id:o.id}));return window.QINV&&QINV.searchParts?out.concat(QINV.searchParts(q)):out}});window.QFGSEL=["#jobs-q","#inv-q","#quotes-q","#exp-q","#con-q","#pg-q",'input[placeholder^="Search tasks, notes, jobs"]'];window.QFGS={query:q=>window.__qfsMain.query(q),open(it){try{const b=document.createElement("button");b.type="button";b.dataset.act=it.act;if(it.id!=null)b.dataset.id=it.id;b.style.display="none";document.body.appendChild(b);b.click();b.remove()}catch(e){console.warn(e)}}};
+/* ===== Pinned list: tap the pin to unpin (side menu) + pin/unpin from inside a map ===== */
+{
+ const unpin = (k, id, label) => {
+  Pins.set(k, id, !1), x(`Unpinned ${label?"“"+label.slice(0,40)+"”":""}`.trim(), {
+   action: () => Pins.set(k, id, !0)
+  })
+ };
+ document.addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest(".pinned-job .jpin");
+  if (!t) return;
+  const b = t.closest(".pinned-job");
+  if (!b) return;
+  e.preventDefault(), e.stopPropagation(), e.stopImmediatePropagation();
+  const k = b.dataset.pk || "jobs",
+   id = b.dataset.pid || b.dataset.id,
+   n = b.querySelector(".jn");
+  id && unpin(k, id, n ? n.textContent : "")
+ }, !0);
+ /* label the pins as buttons (screen readers, long-press tips) after each redraw */
+ const e = is;
+ is = function() {
+  const t = e.apply(this, arguments);
+  try {
+   for (const a of document.querySelectorAll(".pinned-job .jpin:not([role])")) a.setAttribute("role", "button"), a.setAttribute("aria-label", "Unpin"), a.title = "Unpin"
+  } catch {}
+  return t
+ };
+ window.HubBridge.isPinned = t => !!(h.maps[t] && Pins.has("maps", t)), window.HubBridge.togglePin = t => {
+  if (!h.maps[t]) return x("Save this map to a job first to pin it"), null;
+  const a = !Pins.has("maps", t);
+  return Pins.set("maps", t, a), x(a ? "Pinned — find it under Pinned" : "Unpinned"), a
+ };
+ const s = document.createElement("style");
+ s.id = "pin-css", s.textContent = `.pinned-job .jpin{display:inline-grid;place-items:center;min-width:34px;min-height:34px;margin:-8px -8px -8px 2px;border-radius:50%;cursor:pointer;transition:background .15s,color .15s,transform .15s}
+.pinned-job .jpin svg{width:14px;height:14px;color:var(--accent-strong,var(--accent))}@media(hover:hover){.pinned-job .jpin:hover{background:var(--danger-soft)}.pinned-job .jpin:hover svg{color:var(--danger)}}.pinned-job .jpin:active{transform:scale(.88)}
+@media(hover:none){.pinned-job .jpin{min-width:40px;min-height:40px}}`, document.head.appendChild(s)
+}
+/* end PINFIX */
+/* ===== Colored bottom-bar icons (phone) + side menu: Barry's two-tone set — orange + teal with a slate outline ===== */
+const HBI = {
+ L: 'stroke="var(--hbi-ln)" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"',
+ sh: (d, w = 1.15) => `<path d="${d}" stroke="#fff" stroke-opacity=".5" stroke-width="${w}" stroke-linecap="round" fill="none"/>`,
+ coin(cx, cy, rx, ry, h, top) {
+  return `<path d="M${cx-rx} ${cy}v${h}a${rx} ${ry} 0 0 0 ${2*rx} 0v-${h}" fill="url(#hbi-os)" ${this.L}/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#hbi-of)" ${this.L}/>` + (top ? `<ellipse cx="${cx}" cy="${cy}" rx="${(rx*.58).toFixed(2)}" ry="${(ry*.5).toFixed(2)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/>` : "")
+ },
+ gearPath(cx, cy, ro, ri, n) {
+  let d = "";
+  for (let i = 0; i < n; i++) {
+   const a = i / n * Math.PI * 2, w = Math.PI / n * .52, b = Math.PI / n * .7;
+   const p = (r, t) => (cx + r * Math.cos(t)).toFixed(2) + " " + (cy + r * Math.sin(t)).toFixed(2);
+   d += (i ? "L" : "M") + p(ri, a - b) + "L" + p(ro, a - w) + "L" + p(ro, a + w) + "L" + p(ri, a + b)
+  }
+  return d + "Z"
+ },
+ icons() {
+  const L = this.L, sh = this.sh;
+  return {
+   dash: `<rect x="3" y="3" width="8" height="10" rx="2.3" fill="url(#hbi-o)" ${L}/><rect x="13" y="3" width="8" height="6.2" rx="2.3" fill="url(#hbi-t)" ${L}/><rect x="3" y="15" width="8" height="6" rx="2.3" fill="url(#hbi-t)" ${L}/><rect x="13" y="11.2" width="8" height="9.8" rx="2.3" fill="url(#hbi-o)" ${L}/>${sh("M5.3 5.3h3.4")}${sh("M15.3 5.3h3.4")}${sh("M5.3 17.3h3.4")}${sh("M15.3 13.5h3.4")}`,
+   sched: `<rect x="3" y="5.2" width="18" height="15.8" rx="3.2" fill="url(#hbi-t)"/><path d="M3 8.4a3.2 3.2 0 0 1 3.2-3.2h11.6A3.2 3.2 0 0 1 21 8.4v2.4H3z" fill="url(#hbi-o)"/><rect x="3" y="5.2" width="18" height="15.8" rx="3.2" fill="none" ${L}/><path d="M3 10.8h18" ${L} fill="none"/><rect x="6.2" y="13.1" width="6.8" height="2.2" rx="1.1" fill="#FFB43C"/><rect x="6.2" y="16.6" width="10.6" height="2.2" rx="1.1" fill="#FFB43C"/><path d="M8 3v4.2M16 3v4.2" stroke="var(--hbi-ln)" stroke-width="2" stroke-linecap="round"/>${sh("M6.4 7.2h11.2",.95)}`,
+   job: `<path d="M9 7.2V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6v1.6" fill="none" stroke="var(--hbi-ln)" stroke-width="1.8" stroke-linecap="round"/><path d="M3 13.4h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="url(#hbi-o)"/><path d="M3 10.2a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.2H3z" fill="url(#hbi-t)"/><rect x="3" y="7.2" width="18" height="13.8" rx="3" fill="none" ${L}/><path d="M3 13.4h18" ${L} fill="none"/><rect x="10.4" y="11.8" width="3.2" height="3.2" rx="1.1" fill="#EAF1FA" ${L} stroke-width="1.1"/>${sh("M6.2 9.4h11.6",.95)}`,
+   coins: this.coin(9.2, 12.1, 5.6, 2.2, 2.6) + this.coin(9.2, 9, 5.6, 2.2, 2.6) + this.coin(9.2, 5.9, 5.6, 2.2, 2.6, 1) + `<g>` + this.coin(15.4, 16.6, 5.3, 2.1, 2.5) + this.coin(15.4, 13.6, 5.3, 2.1, 2.5, 1) + `</g>`,
+   planner: `<rect x="4.5" y="4.6" width="15" height="16.6" rx="3.1" fill="url(#hbi-t)" ${L}/><rect x="8.4" y="2.6" width="7.2" height="4.2" rx="1.6" fill="url(#hbi-c)" ${L} stroke-width="1.25"/><path d="M8.3 14.1l2.6 2.6 5-5.5" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .6)"/><path d="M8.3 14.1l2.6 2.6 5-5.5" fill="none" stroke="url(#hbi-ou)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${sh("M7 8.7v8.6",.95)}`,
+   markup: `<path d="M3 6.6 8.6 4.2v13.4L3 20z" fill="url(#hbi-t)"/><path d="M8.6 4.2l6.8 2.4v13.4l-6.8-2.4z" fill="url(#hbi-tl)"/><path d="M15.4 6.6 21 4.2v13.4L15.4 20z" fill="url(#hbi-t)"/><path d="M3 6.6 8.6 4.2l6.8 2.4L21 4.2v13.4L15.4 20l-6.8-2.4L3 20z" fill="none" ${L}/><path d="M8.6 5.6v10.6M15.4 8v10.6" stroke="url(#hbi-ou)" stroke-width="1.7" stroke-linecap="round"/><g><path d="M15.4 18.4l4.7-4.7 2.3 2.3-4.7 4.7-3.4 1.1z" fill="none" stroke="var(--hbi-bg)" stroke-width="3.4" stroke-linejoin="round"/><path d="M15.6 18.2l4.5-4.5 2.3 2.3-4.5 4.5z" fill="url(#hbi-o)" ${L} stroke-width="1.15"/><path d="M15.6 18.2l2.3 2.3-3.3 1z" fill="#E6ECF5" ${L} stroke-width="1.15"/><path d="M19.4 14.4l2.3 2.3" stroke="url(#hbi-t)" stroke-width="1.4"/></g>`,
+   project: `<path d="M3 7.6A2.6 2.6 0 0 1 5.6 5h3.9l2.1 2.3h6.8A2.6 2.6 0 0 1 21 9.9V18a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18z" fill="url(#hbi-o)" ${L}/><path d="M3 10.6h18V18a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18z" fill="url(#hbi-t)" ${L}/><path d="M8.6 15.2l2.2 2.2 4.4-4.8" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .55)"/><path d="M8.6 15.2l2.2 2.2 4.4-4.8" fill="none" stroke="url(#hbi-ou)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${sh("M5.8 7.3h2.6",.95)}`,
+   help: `<circle cx="12" cy="12" r="9" fill="url(#hbi-t)" ${L}/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.8 2.4c-.8.4-1.2.9-1.2 1.7v.5" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" transform="translate(0 .55)"/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.8 2.4c-.8.4-1.2.9-1.2 1.7v.5" fill="none" stroke="url(#hbi-ou)" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.35" fill="url(#hbi-ou)"/>${sh("M7.2 6.8a6.8 6.8 0 0 1 4-1.6",.95)}`,
+   gear: `<path d="${this.gearPath(12, 12, 9.4, 7.2, 8)}" fill="url(#hbi-o)" ${L}/><circle cx="12" cy="12" r="3.4" fill="url(#hbi-t)" ${L}/><circle cx="12" cy="12" r="1.2" fill="var(--hbi-bg)"/>${sh("M9 5.6h2",.95)}`,
+   box: `<path d="M3.5 7.6 12 11.6v9.1l-8.5-4.1z" fill="url(#hbi-o)" ${L}/><path d="M20.5 7.6 12 11.6v9.1l8.5-4.1z" fill="url(#hbi-os)" ${L}/><path d="M3.5 7.6 12 3.6l8.5 4-8.5 4z" fill="url(#hbi-tl)" ${L}/><path d="M7.75 5.6l8.5 4v3.2" fill="none" stroke="#1D96BF" stroke-width="1.9" stroke-linejoin="round"/><path d="M5.6 13.4l3.6 1.7" stroke="#fff" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round"/>`,
+   checkbox: `<rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="url(#hbi-t)" ${L}/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .6)"/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="url(#hbi-ou)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${sh("M6.4 6.4h6",.95)}`
+  }
+ },
+ defs() {
+  if (document.getElementById("hbi-defs")) return;
+  const d = document.createElement("div");
+  d.innerHTML = `<svg id="hbi-defs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="hbi-o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC25C"/><stop offset=".55" stop-color="#F7A126"/><stop offset="1" stop-color="#EC8410"/></linearGradient>
+<linearGradient id="hbi-ou" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="20"><stop offset="0" stop-color="#FFC963"/><stop offset="1" stop-color="#F28A12"/></linearGradient>
+<linearGradient id="hbi-of" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD98A"/><stop offset="1" stop-color="#F9AD33"/></linearGradient>
+<linearGradient id="hbi-os" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F29620"/><stop offset="1" stop-color="#D9730A"/></linearGradient>
+<linearGradient id="hbi-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#66DCF2"/><stop offset=".55" stop-color="#33B8DA"/><stop offset="1" stop-color="#1D96BF"/></linearGradient>
+<linearGradient id="hbi-tl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8EE8F7"/><stop offset="1" stop-color="#3CC0E0"/></linearGradient>
+<linearGradient id="hbi-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EBF5"/><stop offset="1" stop-color="#B7C3D8"/></linearGradient>
+</defs></svg>`;
+  document.body.appendChild(d.firstChild)
+ },
+ NAV: { dash: "dash", schedule: "sched", projects: "project", work: "job", planner: "planner", finances: "coins", tools: "markup", help: "help", settings: "gear", inventory: "box" },
+ paintNav() {
+  const nav = document.getElementById("nav");
+  if (!nav) return;
+  this.defs();
+  const I = this._i || (this._i = this.icons());
+  for (const t of nav.querySelectorAll(".nav-top[data-area]")) {
+   const k = this.NAV[t.dataset.area], b = t.querySelector(":scope>.nav-main");
+   if (!k || !b || b.querySelector("svg.hbi")) continue;
+   const old = b.querySelector("svg");
+   const s = `<svg class="i hbi hbi-${k}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
+   old ? old.outerHTML = s : b.insertAdjacentHTML("afterbegin", s)
+  }
+ },
+ /* which icon each bottom-bar button gets: by the icon it already shows */
+ key(b) {
+  const a = b.dataset.act, v = b.dataset.view;
+  if (a === "nav-jobs") return "job";
+  if (a === "hb-fan") return "planner";
+  if (a === "tools-menu") return "markup";
+  if (v === "home") return "dash";
+  if (v === "schedule") return "sched";
+  if (v === "quotes") return "coins";
+  if (v === "today") return "checkbox";
+  return ""
+ },
+ paint() {
+  const bar = document.getElementById("hub-bottom");
+  if (!bar) return;
+  this.defs();
+  const I = this._i || (this._i = this.icons());
+  for (const b of bar.querySelectorAll(".hb")) {
+   const k = this.key(b);
+   if (!k || !I[k] || b.dataset.hbi === k && b.querySelector("svg.hbi")) continue;
+   const old = b.querySelector("svg");
+   const s = `<svg class="i hbi hbi-${k}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
+   old ? old.outerHTML = s : b.insertAdjacentHTML("afterbegin", s);
+   b.dataset.hbi = k
+  }
+  /* the Jobs tab lights up on the Jobs page too (it never did before) */
+  const j = bar.querySelector('.hb[data-act="nav-jobs"]');
+  if (j) { let w = !1; try { w = qa() === "work" } catch {} j.classList.toggle("on", w); j.setAttribute("aria-current", w ? "page" : "false") }
+ }
+};
+{
+ const e = Pn;
+ Pn = function() {
+  const t = e.apply(this, arguments);
+  try { HBI.paint(), HBI.paintNav() } catch (a) { console.warn("bottom icons", a) }
+  return t
+ };
+ const s = is;
+ is = function() {
+  const t = s.apply(this, arguments);
+  try { HBI.paint(), HBI.paintNav() } catch (a) {}
+  return t
+ };
+ const go = () => {
+  const b = document.getElementById("hub-bottom");
+  if (!b) return setTimeout(go, 400);
+  HBI.paint(), HBI.paintNav();
+  new MutationObserver(() => HBI.paint()).observe(b, { childList: !0, subtree: !0 });
+  const n = document.getElementById("nav");
+  n && new MutationObserver(() => HBI.paintNav()).observe(n, { childList: !0, subtree: !0 })
+ };
+ setTimeout(go, 0);
+ const c = document.createElement("style");
+ c.id = "hbi-css", c.textContent = `:root{--hbi-ln:#A9B7D0;--hbi-bg:var(--surface,#101a30)}:root[data-bs-theme="light"]{--hbi-ln:#5C6C8A}
+#hub-bottom .hb{position:relative;isolation:isolate;-webkit-tap-highlight-color:transparent}
+#hub-bottom .hb svg.hbi{stroke:none;fill:none;width:27px;height:27px;overflow:visible;transform-origin:50% 60%;filter:drop-shadow(0 1px 1.2px rgba(0,0,0,.38)) saturate(.88);transition:transform .32s cubic-bezier(.34,1.56,.64,1),filter .3s ease}
+#hub-bottom .hb::before{content:"";position:absolute;left:50%;top:1px;width:48px;height:33px;margin-left:-24px;border-radius:13px;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--accent,#2AAFCF) 26%,transparent),transparent 72%);opacity:0;transform:scale(.6);transition:opacity .3s ease,transform .38s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:-1}
+#hub-bottom .hb.on::before,#hub-bottom .hb.fan-open::before{opacity:1;transform:scale(1)}
+#hub-bottom .hb.on svg.hbi,#hub-bottom .hb.fan-open svg.hbi{transform:translateY(-2px) scale(1.12);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent,#2AAFCF) 55%,transparent)) drop-shadow(0 2px 1.5px rgba(0,0,0,.35)) saturate(1.08)}
+#hub-bottom .hb:active svg.hbi{transform:scale(.88);transition-duration:.12s}
+#hub-bottom .hb.on span{color:var(--accent)}
+#nav .nav-main svg.hbi{stroke:none;fill:none;width:22px;height:22px;flex:none;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.32)) saturate(.9);transition:transform .3s cubic-bezier(.34,1.56,.64,1),filter .3s ease}
+#nav .nav-main:hover svg.hbi{transform:scale(1.08)}
+#nav .nav-top.here>.nav-main svg.hbi{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent,#2AAFCF) 50%,transparent)) drop-shadow(0 1px 1px rgba(0,0,0,.3)) saturate(1.08)}
+#nav .nav-main:active svg.hbi{transform:scale(.9)}
+@media(prefers-reduced-motion:reduce){#nav .nav-main svg.hbi{transition:none}#hub-bottom .hb svg.hbi,#hub-bottom .hb::before{transition:none}}`, document.head.appendChild(c)
+}
+/* end HBI */
 /* ===== Install guide (Hub) =====
    The map tool turns each map into an install guide (MarkupAPI.installGuide). Here the crew checks the steps off on the visit,
    a PM can rename / skip phases, hide steps and add steps for the job, and finishing every step of a device marks it Installed
@@ -7722,7 +7888,7 @@ const IG = {
    st = z.st,
    r = st.row,
    by = st.done ? st.der && !r ? '<div class="ig-by">✓ Installed on the map</div>' : `<div class="ig-by">✓ ${p(r.byName||"Done")}${r.at?" \xB7 "+p(we(r.at)):""}</div>` : "";
-  return `<div class="ig-st ${st.done?"done":""} ${s.custom?"cus":""}" data-ig="tog" data-m="${z.m}" data-s="${p(s.id)}" role="checkbox" tabindex="0" aria-checked="${st.done}"><span class="ig-ck">${f("check")}</span><div class="ig-tx"><b>${p(s.title)}</b>${(s.detail||[]).map(d=>`<div class="ig-dt">${p(d)}</div>`).join("")}${by}</div>${v.editing&&ae.canSee()?`<button type="button" class="ig-hide" data-ig="hide" data-m="${z.m}" data-s="${p(s.id)}" aria-label="Hide this step for this job">${f("close")}</button>`:""}</div>`
+  return `<div class="ig-st ${st.done?"done":""} ${s.custom?"cus":""}" data-ig="tog" data-m="${z.m}" data-s="${p(s.id)}" role="checkbox" tabindex="0" aria-checked="${st.done}"><span class="ig-ck">${f("check")}</span><div class="ig-tx"><b>${p(s.title)}</b>${(s.detail||[]).map(d=>`<div class="ig-dt">${p(d)}</div>`).join("")}${s.pic&&this.picHtml?this.picHtml(z):""}${by}</div>${v.editing&&ae.canSee()?`<button type="button" class="ig-hide" data-ig="hide" data-m="${z.m}" data-s="${p(s.id)}" aria-label="Hide this step for this job">${f("close")}</button>`:""}</div>`
  },
  paint(v) {
   if (!v.el.isConnected && v !== this.vv) return;
@@ -8130,172 +8296,128 @@ queueMicrotask(() => {
 @media(prefers-reduced-motion:reduce){.ig-ph-b{animation:none}.ig-ring,.ig-bar i,.ig-ck{transition:none}}`, document.head.appendChild(e)
 }
 /* end IGHUB */
-/* ===== Pinned list: tap the pin to unpin (side menu) + pin/unpin from inside a map ===== */
+/* ===== Door kit picture (Hub) =====
+   The map tool draws each door kit the way the PM laid it out (parts, heights, raceway on the wall, exit sign, extinguisher…)
+   and puts it in the field map as doorPic. The crew sees it on the visit's device tab and on the door's first install-guide
+   step; tapping it opens it full screen with pinch / wheel zoom. No prices are in the picture. */
+const DKV = {
+ el: null, z: 1, x: 0, y: 0,
+ open(src, title) {
+  if (!src) return;
+  this.close(true);
+  const el = this.el = document.createElement("div");
+  el.className = "dkv"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", title || "Door layout");
+  el.innerHTML = `<div class="dkv-top"><b>${p(title || "Door layout")}</b><small>As the PM laid it out · pinch or scroll to zoom</small><button type="button" class="icon-btn dkv-x" aria-label="Close">${f("close")}</button></div><div class="dkv-stage"><img class="dkv-img" alt="${p(title || "Door layout")}" draggable="false"></div>`;
+  const img = el.querySelector(".dkv-img"), st = el.querySelector(".dkv-stage");
+  img.src = src;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  this.z = 1; this.x = 0; this.y = 0; this.apply();
+  el.querySelector(".dkv-x").onclick = () => this.close();
+  const pts = new Map(); let g = null, last = 0;
+  st.addEventListener("pointerdown", e => {
+   pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); st.setPointerCapture(e.pointerId);
+   if (pts.size === 2) { const [a, b] = [...pts.values()]; g = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: this.z }; }
+   else { const now = Date.now(); if (now - last < 320) { this.z = this.z > 1.2 ? 1 : 2.5; if (this.z === 1) this.x = this.y = 0; this.apply(); } last = now; g = { px: e.clientX, py: e.clientY, x: this.x, y: this.y }; }
+  });
+  st.addEventListener("pointermove", e => {
+   if (!pts.has(e.pointerId) || !g) return;
+   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+   if (pts.size === 2 && g.d) { const [a, b] = [...pts.values()]; this.z = Math.min(6, Math.max(1, g.z * Math.hypot(a.x - b.x, a.y - b.y) / g.d)); }
+   else if (g.px != null && this.z > 1) { this.x = g.x + e.clientX - g.px; this.y = g.y + e.clientY - g.py; }
+   this.apply();
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) g = pts.size ? { px: [...pts.values()][0].x, py: [...pts.values()][0].y, x: this.x, y: this.y } : null; };
+  st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
+  st.addEventListener("wheel", e => { e.preventDefault(); this.z = Math.min(6, Math.max(1, this.z * Math.exp(-e.deltaY * 0.0022))); if (this.z === 1) this.x = this.y = 0; this.apply(); }, { passive: false });
+  st.addEventListener("click", e => { if (e.target === st && this.z === 1) this.close(); });
+  this._k = e => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); this.close(); } };
+  window.addEventListener("keydown", this._k, true);   /* first in line, so Esc closes only the picture */
+  setTimeout(() => el.querySelector(".dkv-x").focus({ preventScroll: true }), 50);
+ },
+ apply() { const i = this.el && this.el.querySelector(".dkv-img"); i && (i.style.transform = `translate(${this.x}px,${this.y}px) scale(${this.z})`); },
+ close(now) {
+  const el = this.el; if (!el) return;
+  this.el = null; window.removeEventListener("keydown", this._k, true);
+  if (now) { el.remove(); return; }
+  el.classList.remove("show"); setTimeout(() => el.remove(), 200);
+ },
+ /* the picture as a tappable card */
+ card(src, title, cls) {
+  return `<button type="button" class="dkp ${cls || ""}" data-dkv aria-label="Open the door layout full screen"><img src="${src}" alt="${p(title || "Door layout")}" loading="lazy"><span class="dkp-tag">${f("expand")}Door layout</span></button>`;
+ },
+ wire(root, src, title) { root.querySelectorAll("[data-dkv]").forEach(b => b.onclick = e => { e.stopPropagation(); DKV.open(b.dataset.src || src, b.dataset.title || title); }); },
+};
+/* the visit's device tab: the door picture first, so the tech sees where everything goes */
 {
- const unpin = (k, id, label) => {
-  Pins.set(k, id, !1), x(`Unpinned ${label?"“"+label.slice(0,40)+"”":""}`.trim(), {
-   action: () => Pins.set(k, id, !0)
-  })
- };
- document.addEventListener("click", e => {
-  const t = e.target.closest && e.target.closest(".pinned-job .jpin");
-  if (!t) return;
-  const b = t.closest(".pinned-job");
-  if (!b) return;
-  e.preventDefault(), e.stopPropagation(), e.stopImmediatePropagation();
-  const k = b.dataset.pk || "jobs",
-   id = b.dataset.pid || b.dataset.id,
-   n = b.querySelector(".jn");
-  id && unpin(k, id, n ? n.textContent : "")
- }, !0);
- /* label the pins as buttons (screen readers, long-press tips) after each redraw */
- const e = is;
- is = function() {
-  const t = e.apply(this, arguments);
+ const r = hs.render;
+ hs.render = function () {
+  r.apply(this, arguments);
   try {
-   for (const a of document.querySelectorAll(".pinned-job .jpin:not([role])")) a.setAttribute("role", "button"), a.setAttribute("aria-label", "Unpin"), a.title = "Unpin"
-  } catch {}
-  return t
+   const t = this.ctx && this.ctx.dev, body = this.el && this.el.querySelector(".dp-body");
+   if (!t || !t.doorPic || !body || body.querySelector(".dp-door")) return;
+   const sec = document.createElement("div");
+   sec.className = "dp-sec dp-door";
+   sec.innerHTML = `<div class="dp-l">Door layout</div>${DKV.card(t.doorPic, (t.label || "Door") + " · door layout")}`;
+   body.insertBefore(sec, body.firstChild);
+   DKV.wire(sec, t.doorPic, (t.label || "Door") + " · door layout");
+  } catch (e) { console.warn("door picture", e) }
  };
- window.HubBridge.isPinned = t => !!(h.maps[t] && Pins.has("maps", t)), window.HubBridge.togglePin = t => {
-  if (!h.maps[t]) return x("Save this map to a job first to pin it"), null;
-  const a = !Pins.has("maps", t);
-  return Pins.set("maps", t, a), x(a ? "Pinned — find it under Pinned" : "Unpinned"), a
- };
- const s = document.createElement("style");
- s.id = "pin-css", s.textContent = `.pinned-job .jpin{display:inline-grid;place-items:center;min-width:34px;min-height:34px;margin:-8px -8px -8px 2px;border-radius:50%;cursor:pointer;transition:background .15s,color .15s,transform .15s}
-.pinned-job .jpin svg{width:14px;height:14px;color:var(--accent-strong,var(--accent))}@media(hover:hover){.pinned-job .jpin:hover{background:var(--danger-soft)}.pinned-job .jpin:hover svg{color:var(--danger)}}.pinned-job .jpin:active{transform:scale(.88)}
-@media(hover:none){.pinned-job .jpin{min-width:40px;min-height:40px}}`, document.head.appendChild(s)
 }
-/* end PINFIX */
-/* ===== Colored bottom-bar icons (phone) + side menu: Barry's two-tone set — orange + teal with a slate outline ===== */
-const HBI = {
- L: 'stroke="var(--hbi-ln)" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"',
- sh: (d, w = 1.15) => `<path d="${d}" stroke="#fff" stroke-opacity=".5" stroke-width="${w}" stroke-linecap="round" fill="none"/>`,
- coin(cx, cy, rx, ry, h, top) {
-  return `<path d="M${cx-rx} ${cy}v${h}a${rx} ${ry} 0 0 0 ${2*rx} 0v-${h}" fill="url(#hbi-os)" ${this.L}/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#hbi-of)" ${this.L}/>` + (top ? `<ellipse cx="${cx}" cy="${cy}" rx="${(rx*.58).toFixed(2)}" ry="${(ry*.5).toFixed(2)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/>` : "")
- },
- gearPath(cx, cy, ro, ri, n) {
-  let d = "";
-  for (let i = 0; i < n; i++) {
-   const a = i / n * Math.PI * 2, w = Math.PI / n * .52, b = Math.PI / n * .7;
-   const p = (r, t) => (cx + r * Math.cos(t)).toFixed(2) + " " + (cy + r * Math.sin(t)).toFixed(2);
-   d += (i ? "L" : "M") + p(ri, a - b) + "L" + p(ro, a - w) + "L" + p(ro, a + w) + "L" + p(ri, a + b)
-  }
-  return d + "Z"
- },
- icons() {
-  const L = this.L, sh = this.sh;
-  return {
-   dash: `<rect x="3" y="3" width="8" height="10" rx="2.3" fill="url(#hbi-o)" ${L}/><rect x="13" y="3" width="8" height="6.2" rx="2.3" fill="url(#hbi-t)" ${L}/><rect x="3" y="15" width="8" height="6" rx="2.3" fill="url(#hbi-t)" ${L}/><rect x="13" y="11.2" width="8" height="9.8" rx="2.3" fill="url(#hbi-o)" ${L}/>${sh("M5.3 5.3h3.4")}${sh("M15.3 5.3h3.4")}${sh("M5.3 17.3h3.4")}${sh("M15.3 13.5h3.4")}`,
-   sched: `<rect x="3" y="5.2" width="18" height="15.8" rx="3.2" fill="url(#hbi-t)"/><path d="M3 8.4a3.2 3.2 0 0 1 3.2-3.2h11.6A3.2 3.2 0 0 1 21 8.4v2.4H3z" fill="url(#hbi-o)"/><rect x="3" y="5.2" width="18" height="15.8" rx="3.2" fill="none" ${L}/><path d="M3 10.8h18" ${L} fill="none"/><rect x="6.2" y="13.1" width="6.8" height="2.2" rx="1.1" fill="#FFB43C"/><rect x="6.2" y="16.6" width="10.6" height="2.2" rx="1.1" fill="#FFB43C"/><path d="M8 3v4.2M16 3v4.2" stroke="var(--hbi-ln)" stroke-width="2" stroke-linecap="round"/>${sh("M6.4 7.2h11.2",.95)}`,
-   job: `<path d="M9 7.2V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6v1.6" fill="none" stroke="var(--hbi-ln)" stroke-width="1.8" stroke-linecap="round"/><path d="M3 13.4h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="url(#hbi-o)"/><path d="M3 10.2a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.2H3z" fill="url(#hbi-t)"/><rect x="3" y="7.2" width="18" height="13.8" rx="3" fill="none" ${L}/><path d="M3 13.4h18" ${L} fill="none"/><rect x="10.4" y="11.8" width="3.2" height="3.2" rx="1.1" fill="#EAF1FA" ${L} stroke-width="1.1"/>${sh("M6.2 9.4h11.6",.95)}`,
-   coins: this.coin(9.2, 12.1, 5.6, 2.2, 2.6) + this.coin(9.2, 9, 5.6, 2.2, 2.6) + this.coin(9.2, 5.9, 5.6, 2.2, 2.6, 1) + `<g>` + this.coin(15.4, 16.6, 5.3, 2.1, 2.5) + this.coin(15.4, 13.6, 5.3, 2.1, 2.5, 1) + `</g>`,
-   planner: `<rect x="4.5" y="4.6" width="15" height="16.6" rx="3.1" fill="url(#hbi-t)" ${L}/><rect x="8.4" y="2.6" width="7.2" height="4.2" rx="1.6" fill="url(#hbi-c)" ${L} stroke-width="1.25"/><path d="M8.3 14.1l2.6 2.6 5-5.5" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .6)"/><path d="M8.3 14.1l2.6 2.6 5-5.5" fill="none" stroke="url(#hbi-ou)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${sh("M7 8.7v8.6",.95)}`,
-   markup: `<path d="M3 6.6 8.6 4.2v13.4L3 20z" fill="url(#hbi-t)"/><path d="M8.6 4.2l6.8 2.4v13.4l-6.8-2.4z" fill="url(#hbi-tl)"/><path d="M15.4 6.6 21 4.2v13.4L15.4 20z" fill="url(#hbi-t)"/><path d="M3 6.6 8.6 4.2l6.8 2.4L21 4.2v13.4L15.4 20l-6.8-2.4L3 20z" fill="none" ${L}/><path d="M8.6 5.6v10.6M15.4 8v10.6" stroke="url(#hbi-ou)" stroke-width="1.7" stroke-linecap="round"/><g><path d="M15.4 18.4l4.7-4.7 2.3 2.3-4.7 4.7-3.4 1.1z" fill="none" stroke="var(--hbi-bg)" stroke-width="3.4" stroke-linejoin="round"/><path d="M15.6 18.2l4.5-4.5 2.3 2.3-4.5 4.5z" fill="url(#hbi-o)" ${L} stroke-width="1.15"/><path d="M15.6 18.2l2.3 2.3-3.3 1z" fill="#E6ECF5" ${L} stroke-width="1.15"/><path d="M19.4 14.4l2.3 2.3" stroke="url(#hbi-t)" stroke-width="1.4"/></g>`,
-   project: `<path d="M3 7.6A2.6 2.6 0 0 1 5.6 5h3.9l2.1 2.3h6.8A2.6 2.6 0 0 1 21 9.9V18a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18z" fill="url(#hbi-o)" ${L}/><path d="M3 10.6h18V18a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18z" fill="url(#hbi-t)" ${L}/><path d="M8.6 15.2l2.2 2.2 4.4-4.8" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .55)"/><path d="M8.6 15.2l2.2 2.2 4.4-4.8" fill="none" stroke="url(#hbi-ou)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${sh("M5.8 7.3h2.6",.95)}`,
-   help: `<circle cx="12" cy="12" r="9" fill="url(#hbi-t)" ${L}/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.8 2.4c-.8.4-1.2.9-1.2 1.7v.5" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" transform="translate(0 .55)"/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.8 2.4c-.8.4-1.2.9-1.2 1.7v.5" fill="none" stroke="url(#hbi-ou)" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.1" r="1.35" fill="url(#hbi-ou)"/>${sh("M7.2 6.8a6.8 6.8 0 0 1 4-1.6",.95)}`,
-   gear: `<path d="${this.gearPath(12, 12, 9.4, 7.2, 8)}" fill="url(#hbi-o)" ${L}/><circle cx="12" cy="12" r="3.4" fill="url(#hbi-t)" ${L}/><circle cx="12" cy="12" r="1.2" fill="var(--hbi-bg)"/>${sh("M9 5.6h2",.95)}`,
-   box: `<path d="M3.5 7.6 12 11.6v9.1l-8.5-4.1z" fill="url(#hbi-o)" ${L}/><path d="M20.5 7.6 12 11.6v9.1l8.5-4.1z" fill="url(#hbi-os)" ${L}/><path d="M3.5 7.6 12 3.6l8.5 4-8.5 4z" fill="url(#hbi-tl)" ${L}/><path d="M7.75 5.6l8.5 4v3.2" fill="none" stroke="#1D96BF" stroke-width="1.9" stroke-linejoin="round"/><path d="M5.6 13.4l3.6 1.7" stroke="#fff" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round"/>`,
-   checkbox: `<rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="url(#hbi-t)" ${L}/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="#9A4E00" stroke-opacity=".35" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 .6)"/><path d="M7.6 12.4l3 3 5.8-6.4" fill="none" stroke="url(#hbi-ou)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${sh("M6.4 6.4h6",.95)}`
-  }
- },
- defs() {
-  if (document.getElementById("hbi-defs")) return;
-  const d = document.createElement("div");
-  d.innerHTML = `<svg id="hbi-defs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>
-<linearGradient id="hbi-o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC25C"/><stop offset=".55" stop-color="#F7A126"/><stop offset="1" stop-color="#EC8410"/></linearGradient>
-<linearGradient id="hbi-ou" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="20"><stop offset="0" stop-color="#FFC963"/><stop offset="1" stop-color="#F28A12"/></linearGradient>
-<linearGradient id="hbi-of" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD98A"/><stop offset="1" stop-color="#F9AD33"/></linearGradient>
-<linearGradient id="hbi-os" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F29620"/><stop offset="1" stop-color="#D9730A"/></linearGradient>
-<linearGradient id="hbi-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#66DCF2"/><stop offset=".55" stop-color="#33B8DA"/><stop offset="1" stop-color="#1D96BF"/></linearGradient>
-<linearGradient id="hbi-tl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8EE8F7"/><stop offset="1" stop-color="#3CC0E0"/></linearGradient>
-<linearGradient id="hbi-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EBF5"/><stop offset="1" stop-color="#B7C3D8"/></linearGradient>
-</defs></svg>`;
-  document.body.appendChild(d.firstChild)
- },
- NAV: { dash: "dash", schedule: "sched", projects: "project", work: "job", planner: "planner", finances: "coins", tools: "markup", help: "help", settings: "gear", inventory: "box" },
- paintNav() {
-  const nav = document.getElementById("nav");
-  if (!nav) return;
-  this.defs();
-  const I = this._i || (this._i = this.icons());
-  for (const t of nav.querySelectorAll(".nav-top[data-area]")) {
-   const k = this.NAV[t.dataset.area], b = t.querySelector(":scope>.nav-main");
-   if (!k || !b || b.querySelector("svg.hbi")) continue;
-   const old = b.querySelector("svg");
-   const s = `<svg class="i hbi hbi-${k}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
-   old ? old.outerHTML = s : b.insertAdjacentHTML("afterbegin", s)
-  }
- },
- /* which icon each bottom-bar button gets: by the icon it already shows */
- key(b) {
-  const a = b.dataset.act, v = b.dataset.view;
-  if (a === "nav-jobs") return "job";
-  if (a === "hb-fan") return "planner";
-  if (a === "tools-menu") return "markup";
-  if (v === "home") return "dash";
-  if (v === "schedule") return "sched";
-  if (v === "quotes") return "coins";
-  if (v === "today") return "checkbox";
-  return ""
- },
- paint() {
-  const bar = document.getElementById("hub-bottom");
-  if (!bar) return;
-  this.defs();
-  const I = this._i || (this._i = this.icons());
-  for (const b of bar.querySelectorAll(".hb")) {
-   const k = this.key(b);
-   if (!k || !I[k] || b.dataset.hbi === k && b.querySelector("svg.hbi")) continue;
-   const old = b.querySelector("svg");
-   const s = `<svg class="i hbi hbi-${k}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
-   old ? old.outerHTML = s : b.insertAdjacentHTML("afterbegin", s);
-   b.dataset.hbi = k
-  }
-  /* the Jobs tab lights up on the Jobs page too (it never did before) */
-  const j = bar.querySelector('.hb[data-act="nav-jobs"]');
-  if (j) { let w = !1; try { w = qa() === "work" } catch {} j.classList.toggle("on", w); j.setAttribute("aria-current", w ? "page" : "false") }
+/* the install guide: the door's picture on its first step (taken from the field map, loaded once per map) */
+IG.pics = {};
+IG.picFor = function (m, id) {
+ const c = this.pics[m];
+ if (c === undefined) {
+  this.pics[m] = null;
+  Ld.pack(m).then(pk => {
+   const o = {};
+   for (const pl of (pk && pk.plans) || []) for (const d of pl.devices || []) d.doorPic && (o[d.id] = { src: d.doorPic, name: d.label || "Door" });
+   this.pics[m] = o;
+   if (Object.keys(o).length) for (const v of this.views) (v.el.isConnected || v === this.vv) && this.paint(v);
+  }).catch(() => { this.pics[m] = {} });
+  return null;
  }
+ return c && c[id] || null;
+};
+IG.picHtml = function (z) {
+ const pc = this.picFor(z.m, z.s.pic);
+ return pc ? `<button type="button" class="dkp ig-pic" data-dkv data-src="${pc.src}" data-title="${p(pc.name + " · door layout")}" aria-label="Open the door layout full screen"><img src="${pc.src}" alt="${p(pc.name)} door layout" loading="lazy"><span class="dkp-tag">${f("expand")}Door layout</span></button>` : "";
 };
 {
- const e = Pn;
- Pn = function() {
-  const t = e.apply(this, arguments);
-  try { HBI.paint(), HBI.paintNav() } catch (a) { console.warn("bottom icons", a) }
-  return t
- };
- const s = is;
- is = function() {
-  const t = s.apply(this, arguments);
-  try { HBI.paint(), HBI.paintNav() } catch (a) {}
-  return t
- };
- const go = () => {
-  const b = document.getElementById("hub-bottom");
-  if (!b) return setTimeout(go, 400);
-  HBI.paint(), HBI.paintNav();
-  new MutationObserver(() => HBI.paint()).observe(b, { childList: !0, subtree: !0 });
-  const n = document.getElementById("nav");
-  n && new MutationObserver(() => HBI.paintNav()).observe(n, { childList: !0, subtree: !0 })
- };
- setTimeout(go, 0);
- const c = document.createElement("style");
- c.id = "hbi-css", c.textContent = `:root{--hbi-ln:#A9B7D0;--hbi-bg:var(--surface,#101a30)}:root[data-bs-theme="light"]{--hbi-ln:#5C6C8A}
-#hub-bottom .hb{position:relative;isolation:isolate;-webkit-tap-highlight-color:transparent}
-#hub-bottom .hb svg.hbi{stroke:none;fill:none;width:27px;height:27px;overflow:visible;transform-origin:50% 60%;filter:drop-shadow(0 1px 1.2px rgba(0,0,0,.38)) saturate(.88);transition:transform .32s cubic-bezier(.34,1.56,.64,1),filter .3s ease}
-#hub-bottom .hb::before{content:"";position:absolute;left:50%;top:1px;width:48px;height:33px;margin-left:-24px;border-radius:13px;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--accent,#2AAFCF) 26%,transparent),transparent 72%);opacity:0;transform:scale(.6);transition:opacity .3s ease,transform .38s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:-1}
-#hub-bottom .hb.on::before,#hub-bottom .hb.fan-open::before{opacity:1;transform:scale(1)}
-#hub-bottom .hb.on svg.hbi,#hub-bottom .hb.fan-open svg.hbi{transform:translateY(-2px) scale(1.12);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent,#2AAFCF) 55%,transparent)) drop-shadow(0 2px 1.5px rgba(0,0,0,.35)) saturate(1.08)}
-#hub-bottom .hb:active svg.hbi{transform:scale(.88);transition-duration:.12s}
-#hub-bottom .hb.on span{color:var(--accent)}
-#nav .nav-main svg.hbi{stroke:none;fill:none;width:22px;height:22px;flex:none;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.32)) saturate(.9);transition:transform .3s cubic-bezier(.34,1.56,.64,1),filter .3s ease}
-#nav .nav-main:hover svg.hbi{transform:scale(1.08)}
-#nav .nav-top.here>.nav-main svg.hbi{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent,#2AAFCF) 50%,transparent)) drop-shadow(0 1px 1px rgba(0,0,0,.3)) saturate(1.08)}
-#nav .nav-main:active svg.hbi{transform:scale(.9)}
-@media(prefers-reduced-motion:reduce){#nav .nav-main svg.hbi{transition:none}#hub-bottom .hb svg.hbi,#hub-bottom .hb::before{transition:none}}`, document.head.appendChild(c)
+ /* a tap on the picture opens it; it never ticks the step */
+ document.addEventListener("click", e => {
+  const b = e.target.closest(".ig-pic[data-dkv]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); DKV.open(b.dataset.src, b.dataset.title);
+ }, true);
+ document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const b = e.target.closest && e.target.closest(".ig-pic[data-dkv]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); DKV.open(b.dataset.src, b.dataset.title);
+ }, true);
 }
-/* end HBI */
+{
+ const st = document.createElement("style");
+ st.id = "dkpic-css";
+ st.textContent = `.dkp{position:relative;display:block;width:100%;padding:0;border:1px solid var(--line,#2a3342);border-radius:12px;overflow:hidden;background:#0d1320;cursor:zoom-in;transition:transform .18s ease,box-shadow .2s}
+.dkp img{display:block;width:100%;height:auto;aspect-ratio:1.4}
+.dkp-tag{position:absolute;right:8px;bottom:8px;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;min-height:32px;border-radius:999px;background:rgba(11,17,28,.82);color:#fff;font:600 12.5px var(--f-body,system-ui);backdrop-filter:blur(6px)}
+.dkp-tag svg{width:15px;height:15px}
+@media(hover:hover){.dkp:hover{box-shadow:0 8px 26px rgba(0,0,0,.35);transform:translateY(-1px)}}
+.dkp:active{transform:scale(.99)}
+.ig-pic{margin:8px 0 2px;max-width:560px}
+.dkv{position:fixed;inset:0;z-index:9000;background:rgba(5,9,16,.94);display:flex;flex-direction:column;opacity:0;transition:opacity .2s}
+.dkv.show{opacity:1}
+.dkv-top{display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px 10px;color:#fff}
+.dkv-top b{font-size:16px}.dkv-top small{opacity:.65;font-size:12.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dkv-x{width:44px;height:44px;color:#fff}
+.dkv-stage{flex:1;display:grid;place-items:center;overflow:hidden;touch-action:none;padding:0 10px max(14px,env(safe-area-inset-bottom))}
+.dkv-img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center;transition:transform .08s linear;user-select:none}`;
+ document.head.appendChild(st);
+}
+/* handles for checks from the console / tests */
+queueMicrotask(() => { window.__hub && Object.assign(window.__hub, { DKV, fieldDev: hs }) });
+/* end DKPIC */
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
 
 </script>
