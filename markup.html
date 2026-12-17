@@ -1138,6 +1138,8 @@ html.in-hub .hub-only { display: inline-flex !important; }
 .wire-linked-note .btn { flex-shrink: 0; }
 html.phone #ed-quote span { display: none; }
 html.hub-tech #ed-quote { display: none !important; }
+/* techs: no prices */
+html.hub-tech .fld-price, html.hub-tech .cl-r .cl-price, html.hub-tech .cmb-right-price { display: none !important; }
 
 /* the Save button always says Save (phones too) */
 .ed-right #ed-save span { display: inline !important; }
@@ -2181,6 +2183,10 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .dk-ctrl-use { min-height: 30px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(125,211,252,.45); background: rgba(125,211,252,.1); color: #bae6fd; font: inherit; font-weight: 700; cursor: pointer; transition: background .15s var(--ease); }
 .dk-ctrl-use:hover { background: rgba(125,211,252,.2); }
 @media (pointer: coarse) { .dk-ctrl-use { min-height: 44px; padding: 6px 14px; } }
+/* one-line footer text: long lines end in "…" instead of growing the footer (the full text is in the part card) */
+.dk-one { min-width: 0; flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-where.dk-one { width: auto; }
+.dk-where b { color: #fff; }
 </style></head>
 <body data-view="home">
 
@@ -9562,7 +9568,7 @@ const Side = {
     } else {
       input = `<input class="inp" id="${id}" data-f="${key}" type="${type === 'number' ? 'number' : type === 'date' ? 'date' : 'text'}" value="${esc(val)}" ${type === 'number' ? 'step="any"' : ''}>`;
     }
-    return `<label class="fld" for="${id}"><span>${esc(label)}</span>${input}</label>`;
+    return `<label class="fld${key === 'msrp' ? ' fld-price' : ''}" for="${id}"><span>${esc(label)}</span>${input}</label>`;
   },
 
   mountHtml(d) {
@@ -11179,7 +11185,7 @@ const CatLink = {
         const dup = have.has(key(x.mfr) + '|' + key(x.model));
         return `<label class="cl-row ${dup ? 'dis' : ''}" role="listitem"><input type="checkbox" data-id="${esc(x.id)}" ${dup || sel.has(x.id) ? 'checked' : ''} ${dup ? 'disabled' : ''}>
           <span class="cl-t"><b>${esc(x.mfr)} ${esc(x.model)}</b><small>${esc([nameOf(x.cat), x.desc].filter(Boolean).join(' · '))}</small></span>
-          <span class="cl-r">${dup ? '<em>Already a choice</em>' : x.msrp ? Combo.money(x.msrp) : ''}</span></label>`;
+          <span class="cl-r">${dup ? '<em>Already a choice</em>' : x.msrp && !document.documentElement.classList.contains('hub-tech') ? `<span class="cl-price">${Combo.money(x.msrp)}</span>` : ''}</span></label>`;
       }).join('') : `<div class="cl-empty">Nothing matches. Try another type or manufacturer.</div>`;
     };
     $t.onchange = () => { fillMfr(''); draw(); };
@@ -11226,7 +11232,7 @@ const DevCatUI = {
     Combo.attach(model, {
       link: () => CatLink.open(d.type, { mfr: mfr.value.trim() }),
       title: () => mfr.value.trim() ? `${mfr.value.trim()} models` : `Models for ${tname()}`,
-      items: () => CatSrc.models(d.type, mfr.value.trim()).map(x => ({ value: x.model, sub: mfr.value.trim() ? x.desc : [x.mfr, x.desc].filter(Boolean).join(' · '), right: x.msrp ? `${Combo.money(x.msrp)}${x.est ? '<small>est.</small>' : ''}` : '', data: x })),
+      items: () => CatSrc.models(d.type, mfr.value.trim()).map(x => ({ value: x.model, sub: mfr.value.trim() ? x.desc : [x.mfr, x.desc].filter(Boolean).join(' · '), right: x.msrp && !document.documentElement.classList.contains('hub-tech') ? `${Combo.money(x.msrp)}${x.est ? '<small>est.</small>' : ''}` : '', data: x })),
       hint: (q, exact) => hub && q && !exact ? `New model? Keep typing — it’s saved to the catalog.` : '',
       onPick: o => {
         const x = o.data || {};
@@ -15767,7 +15773,7 @@ const Overview = {
       Combo.attach(model, {
         link: () => CatLink.open(t.id, { mfr: mfr.value.trim() }),
         title: () => mfr.value.trim() ? `${mfr.value.trim()} models` : `Models for ${t.name}`,
-        items: () => CatSrc.models(t.id, mfr.value.trim()).map(x => ({ value: x.model, sub: mfr.value.trim() ? x.desc : [x.mfr, x.desc].filter(Boolean).join(' · '), right: x.msrp ? `${Combo.money(x.msrp)}${x.est ? '<small>est.</small>' : ''}` : '', data: x })),
+        items: () => CatSrc.models(t.id, mfr.value.trim()).map(x => ({ value: x.model, sub: mfr.value.trim() ? x.desc : [x.mfr, x.desc].filter(Boolean).join(' · '), right: x.msrp && !document.documentElement.classList.contains('hub-tech') ? `${Combo.money(x.msrp)}${x.est ? '<small>est.</small>' : ''}` : '', data: x })),
         hint: (q, exact) => hub && q && !exact ? 'New model? Keep typing — it’s saved to the catalog.' : '',
         onPick: o => { const x = o.data || {}; if (x.mfr && CatSrc.key(x.mfr) !== CatSrc.key(mfr.value)) { mfr.value = x.mfr; mfr.dispatchEvent(new Event('change', { bubbles: true })); } },
       });
@@ -19642,7 +19648,8 @@ const DKArt = {
       const tees = [r, ...DKRuns.kids(k, r.id)].filter(x => DKRuns.teeKind(x)).filter((x, i, a) => a.findIndex(y => DKRuns.near(y.pts[0], x.pts[0])) === i);
       for (const t of tees) edit += `<g class="dk-rknob tee" data-rr="tee" data-run="${esc(t.id)}" data-i="0" transform="translate(${n(t.pts[0][0])} ${n(Y(t.pts[0][1]))})" style="--c:#E9B44C"><title>Tap for the fitting where this branch comes off</title><circle class="dk-rhit" r="2.2"/><circle class="dk-rk" r="1.15"/></g>`;
     }
-    return `<g class="dk-runhits">${hits}</g>${sel}<g class="dk-redit">${edit}</g>`;
+    /* tap areas sit under the parts (a part is always easy to pick, even where its raceway ends on it); the picked run's handles sit on top */
+    return o.part === 'hits' ? `<g class="dk-runhits">${hits}</g>` : `${sel}<g class="dk-redit">${edit}</g>`;
   },
   /* the run being drawn: what's placed so far, and a dashed line to where the next tap would go */
   drawLayer(k, Y, o = {}) {
@@ -19751,6 +19758,7 @@ const DKArt = {
       <g class="dk-ghosts">${ghosts}</g>
       <g class="dk-items">${DKItems.layer(k, Y, { ...o, mode })}</g>
       <g class="dk-routes">${wall ? this.routes(k, P, Y, o) : ''}</g>
+      <g class="dk-runhitsg">${this.runsLayer(k, Y, { ...o, mode, part: 'hits' })}</g>
       <g class="dk-parts">${parts}</g>
       <g class="dk-runs">${this.runsLayer(k, Y, { ...o, mode })}</g>
       <g class="dk-labels">${o.labels ? this.labelsSvg(k, o, Y, mode) : ''}</g>
@@ -20514,7 +20522,7 @@ const DKStage = {
     if (live && old) {
       const t = document.createElement('template'); t.innerHTML = html.trim();
       const ns = t.content.querySelector('svg');
-      for (const c of ['.dk-doorg', '.dk-race-face', '.dk-ghosts', '.dk-items', '.dk-routes', '.dk-parts', '.dk-runs', '.dk-labels', '.dk-dimwrap', '.dk-drawlayer']) { const a = old.querySelector(c), b = ns.querySelector(c); if (a && b) a.innerHTML = b.innerHTML; }
+      for (const c of ['.dk-doorg', '.dk-race-face', '.dk-ghosts', '.dk-items', '.dk-routes', '.dk-runhitsg', '.dk-parts', '.dk-runs', '.dk-labels', '.dk-dimwrap', '.dk-drawlayer']) { const a = old.querySelector(c), b = ns.querySelector(c); if (a && b) a.innerHTML = b.innerHTML; }
       old.dataset.vb = ns.dataset.vb;
       this.applyZoom(old);
     } else {
@@ -20620,20 +20628,22 @@ const DKStage = {
       foot.querySelector('#dk-st-idel').onclick = () => this.removeItem(si.id);
       return;
     }
-    const where = sel ? `<p class="dk-where"><b>${esc(DoorKit.partName(sel))}</b> ${esc(DKPlace.installLine(k, sel))}</p>` : '';
+    /* a picked part's spot replaces a line rather than adding one, so the picture never jumps when you tap (double-tap keeps working) */
+    const whereTxt = sel ? `<b>${esc(DoorKit.partName(sel))}</b> ${esc(DKPlace.installLine(k, sel))}` : '';
     if (view === 'wall') {
       const t = DKRoute.totals(k), sum = (o, u) => Object.entries(o).map(([n, v]) => `<span class="dk-sum"><b>${v}${u}</b>${esc(n)}</span>`).join('');
       const tip = sel && DKRoute.cableType(k, sel)
         ? (T ? 'Drag a wire to reroute it · <b>press and hold</b> a wire to add a bend · press and hold a bend to take it out' : 'Drag a wire to reroute it · <b>double-click</b> a wire to add a bend · double-click a bend to take it out')
         : 'Tap a part or a wire to shape its route';
       const zt = T ? ' · pinch to zoom' : ' · scroll to zoom';
-      foot.innerHTML = `<div class="dk-fl2"><p class="dk-hint">${tip}${zt}</p>${sel && DKRoute.custom(k, sel) ? '<button class="btn sm ghost" id="dk-st-rreset">Reset this wire</button>' : ''}</div>${where}
+      foot.innerHTML = `<div class="dk-fl2"><p class="dk-hint dk-one">${sel ? whereTxt + ' · ' : ''}${tip}${zt}</p>${sel && DKRoute.custom(k, sel) ? '<button class="btn sm ghost" id="dk-st-rreset">Reset this wire</button>' : ''}</div>
         <div class="dk-legend">${[['reader', 'Readers'], ['lock', 'Lock power'], ['rex', 'REX'], ['dps', 'Door contacts'], ['alarm', 'Alarm']].filter(([r]) => k.parts.some(p => p.role.startsWith(r) && DKRoute.cableType(k, p))).map(([r, n]) => `<span><i style="background:${DK_ROUTE_COLORS[r]}"></i>${n}</span>`).join('')}<span><i class="dr"></i>Drill</span></div>
         <div class="dk-sums">${sum(t.cable, ' ft')}${sum(t.race, ' ft')}${sum(t.boxes, '')}</div>`;
       const rr = foot.querySelector('#dk-st-rreset');
       if (rr) rr.onclick = () => { DKRoute.reset(k, sel); DoorKit.changed(d); toast('Wire back to the automatic route'); };
     } else {
-      foot.innerHTML = `<p class="dk-hint">${T ? 'Drag a part to move it · <b>press and hold</b> a part to pick its model · pinch to zoom' : 'Drag a part to move it · <b>double-click</b> a part to pick its model · scroll to zoom'}</p>${where}
+      const how = T ? '<b>press and hold</b> to pick its model' : '<b>double-click</b> to pick its model';
+      foot.innerHTML = sel ? `<p class="dk-where dk-one">${whereTxt} · ${how}</p>` : `<p class="dk-hint">${T ? 'Drag a part to move it · <b>press and hold</b> a part to pick its model · pinch to zoom' : 'Drag a part to move it · <b>double-click</b> a part to pick its model · scroll to zoom'}</p>
         <div class="dk-legend"><span><i class="g"></i>Glowing gold: still needs a model</span><span><i class="s"></i>Solid: chosen</span><span><i class="gh"></i>Dashed: on the other side of the wall</span></div>`;
     }
   },
@@ -21133,7 +21143,7 @@ const DKStage = {
     if (absL + dw > c.width - 12) dl -= absL + dw - (c.width - 12);
     drop.style.left = dl + 'px'; drop.style.width = dw + 'px';
     const below = c.height - y - 16, above = y - 16;
-    if (below < 260 && above > below) { drop.style.top = 'auto'; drop.style.bottom = '10px'; drop.style.maxHeight = Math.min(420, above - 4) + 'px'; b.el.classList.add('up'); }
+    if (below < 340 && above > below) { drop.style.top = 'auto'; drop.style.bottom = '10px'; drop.style.maxHeight = Math.min(420, above - 4) + 'px'; b.el.classList.add('up'); }
     else { drop.style.top = '10px'; drop.style.bottom = 'auto'; drop.style.maxHeight = Math.min(420, below - 4) + 'px'; b.el.classList.remove('up'); }
   },
   fillBar() {
