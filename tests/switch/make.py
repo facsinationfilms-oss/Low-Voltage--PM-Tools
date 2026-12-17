@@ -1,0 +1,16 @@
+import openpyxl, datetime, zipfile, io
+wb=openpyxl.Workbook(); ws=wb.active; ws.title='Estimates'
+ws.append(['Maple Test Co - Estimate Export']); ws.append([])
+ws.append(['Estimate #','Customer Name','Issue Date','Status','Grand Total','Zip'])
+ws.append(['E-1','Harbor Dental',datetime.date(2026,3,2),'Approved',1234.56,'02134'])
+ws.append(['E-2','Ünïcode & <Sons>',datetime.datetime(2026,11,30,14,5),'Sent',0.1+0.2,'21601'])
+ws.append(['Total','', '', '',1234.86,''])
+w2=wb.create_sheet('Items'); w2.append(['Item Name','Unit Price','Unit Cost','SKU']); w2.append(['Dome',310,182.5,'D4'])
+wb.create_sheet('Empty')
+wb.save('book.xlsx')
+z=zipfile.ZipFile('all.zip','w',zipfile.ZIP_DEFLATED)
+z.write('book.xlsx','export/book.xlsx')
+z.writestr('export/clients.csv','Name;Email;Phone\n"Smith; Jones";s@x.co;555-123-4567\n'.encode('cp1252'))
+z.writestr('export/photos/a.jpg',b'\xff\xd8junk'); z.writestr('__MACOSX/x',b'1')
+inner=io.BytesIO(); y=zipfile.ZipFile(inner,'w'); y.writestr('pay.csv','Payment Date,Invoice Number,Amount\n1/2/2026,9,$5.00\n'); y.close()
+z.writestr('export/more.zip',inner.getvalue()); z.close()
