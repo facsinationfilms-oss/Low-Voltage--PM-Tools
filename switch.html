@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Switch to QuaField · file check</title>
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0B2A55">
+<link rel="icon" href="favicon-64.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="switch.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon-192.png" alt="" width="40" height="40">
+  <div>
+    <h1>Switch to QuaField</h1>
+    <p>Step 1 · Check your files</p>
+  </div>
+</header>
+
+<main>
+  <p class="safe"><b>Your files stay on this device.</b> Nothing is uploaded and nothing in QuaField changes.</p>
+
+  <label class="drop" id="drop">
+    <input type="file" id="pick" multiple accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.zip,.pdf,.jpg,.jpeg,.png,.heic,.doc,.docx">
+    <span class="drop-icon" aria-hidden="true">⇪</span>
+    <span class="drop-title">Add the files from your old system</span>
+    <span class="drop-sub">Drop them here or tap to choose. Spreadsheets, Excel files or a zip of everything.</span>
+  </label>
+  <p class="actions-row"><button type="button" class="link" id="sample">Or try it with a made-up sample company</button></p>
+  <p class="busy" id="busy" role="status" hidden><span class="spin" aria-hidden="true"></span> Reading your files…</p>
+
+  <section id="summary" hidden aria-label="What is in your files"></section>
+  <section id="tables" aria-label="Your files"></section>
+  <section id="aside" hidden></section>
+</main>
+
+<div class="bar" id="bar" hidden>
+  <button type="button" class="ghost" id="reset">Start over</button>
+  <button type="button" class="primary" id="report">Download report</button>
+</div>
+
+<script src="switch-read.js"></script>
+<script src="switch-match.js"></script>
+<script src="switch.js"></script>
+</body>
+</html>
