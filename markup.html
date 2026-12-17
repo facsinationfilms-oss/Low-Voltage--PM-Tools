@@ -2157,6 +2157,30 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .dk-rp-runs { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2, #c5cfdf); }
 .dk-rp-runs .btn { min-height: 40px; }
 .dk-note.warn { color: #f5c46b; }
+/* fittings */
+.dk-rknob.lb .dk-rk { fill: #E9B44C; }
+.dk-rknob.tee .dk-rk { fill: #E9B44C; stroke: #1b1406; }
+.dk-fic { width: 18px; height: 18px; flex: none; }
+.dk-dbtn[aria-pressed="true"] { border-color: #E9B44C; color: #E9B44C; }
+.dk-dbtn[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+.dk-fitmenu { position: absolute; z-index: 9; width: 240px; padding: 10px; border-radius: 16px; background: rgba(11,17,28,.96); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 18px 46px rgba(0,0,0,.55); backdrop-filter: blur(12px); display: flex; flex-direction: column; gap: 6px; animation: dkFadeIn .16s var(--ease); }
+.dk-fitmenu > b { font-size: 12.5px; color: #aebfd8; margin: 0 4px 2px; }
+.dk-fitmenu p { margin: 2px 4px; font-size: 12.5px; color: #c9d4e4; }
+.dk-fitmenu button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.04); color: #e8eef8; text-align: left; cursor: pointer; }
+.dk-fitmenu button[aria-pressed="true"] { border-color: #E9B44C; background: rgba(233,180,76,.12); }
+.dk-fitmenu button em { display: block; font-style: normal; font-weight: 700; font-size: 13px; }
+.dk-fitmenu button small { display: block; font-size: 11px; color: #94a3b8; }
+.dk-fm-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: rgba(255,255,255,.06); color: #cbd5e1; }
+.dk-fm-ic .dk-fic { width: 22px; height: 22px; }
+@media (hover: hover) { .dk-fitmenu button:hover { background: rgba(255,255,255,.09); } }
+/* ceiling to controller: where the number comes from */
+.dk-ctrl .dk-ctrl-src { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; font-size: 11.5px; color: #94a3b8; line-height: 1.3; }
+.dk-ctrl .dk-ctrl-src.run { color: #7dd3fc; }
+.dk-ctrl .dk-ctrl-src.run svg { width: 13px; height: 13px; flex: none; }
+.dk-ctrl .dk-ctrl-src.muted { color: #64748b; }
+.dk-ctrl-use { min-height: 30px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(125,211,252,.45); background: rgba(125,211,252,.1); color: #bae6fd; font: inherit; font-weight: 700; cursor: pointer; transition: background .15s var(--ease); }
+.dk-ctrl-use:hover { background: rgba(125,211,252,.2); }
+@media (pointer: coarse) { .dk-ctrl-use { min-height: 44px; padding: 6px 14px; } }
 </style></head>
 <body data-view="home">
 
@@ -17881,6 +17905,11 @@ const DK_WALLS = [
 /* the three views: [id, name, icon] */
 const DK_VIEWS = [['door', 'Door side', 'Door'], ['wall', 'Inside the wall', 'Wall'], ['other', 'Other side', 'DkOther']];
 const DK_SOLID_HINT = 'Solid wall: nothing runs inside';
+/* small fitting pictures for the draw bar and the fitting menu */
+const DK_TEE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" class="dk-fic"><path d="M3 9h18v6H3z" fill="currentColor" opacity=".25"/><path d="M3 9h18M3 15h7v6h4v-6h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const DK_LB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" class="dk-fic"><rect x="7" y="4" width="10" height="16" rx="3" fill="currentColor" opacity=".25"/><rect x="7" y="4" width="10" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 20v3M10 8h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="14" r="1.4" fill="currentColor"/></svg>';
+const DK_JBOX_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" class="dk-fic"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" opacity=".25"/><rect x="5" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>';
+const DK_ELBOW_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" class="dk-fic"><path d="M6 3v8a7 7 0 0 0 7 7h8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".35"/><path d="M6 3v8a7 7 0 0 0 7 7h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 if (typeof TB !== 'undefined' && !TB.DkOther) TB.DkOther = '<path d="M7 3v18M17 3v18"/><path d="M3 12h18"/><path d="M15 9l3 3-3 3"/>';
 /* how a wire gets to its part. The product (which wire mold, which conduit) comes from the wire runs' shared list (Conduit.TYPES) */
 const DK_METHODS = [['fish', 'Inside the wall'], ['wiremold', 'Wire mold'], ['conduit', 'Conduit'], ['open', 'Open / exposed']];
@@ -18059,12 +18088,32 @@ const DoorKit = {
   chosen(p) { return !!String(p.model || '').trim(); },
 
   /* ---------- what still needs checking ---------- */
+  /* the device a kit belongs to (the Other side picture works on a copy that points back to it) */
+  devOf(k) {
+    k = (k && k._src) || k;
+    if (typeof App === 'undefined' || !App.project) return null;
+    for (const pl of App.project.plans || []) for (const d of pl.devices || []) if (d.kit === k) return d;
+    return null;
+  },
+  /* the wire run drawn on the map to this door: its distance from the start of the run (the map keeps it current) */
+  runFt(k) {
+    const d = this.devOf(k), f = d && d.fields;
+    if (!f || !f._wireRef || f.runDistance == null || !(+f.runDistance >= 0)) return null;
+    return { ft: Math.ceil(+f.runDistance), label: f.cableId || '' };
+  },
+  /* cable from the ceiling (or floor) to the controller: the connected wire run's distance, unless a number was typed over it */
+  ctrl(k) {
+    const run = this.runFt(k), typed = k.ctrlFt != null && k.ctrlFt !== '' && +k.ctrlFt >= 0 ? +k.ctrlFt : null;
+    if (run && k.ctrlUseRun !== false) return { ft: run.ft, src: 'run', run, typed };
+    if (typed != null) return { ft: typed, src: 'typed', run, typed };
+    return { ft: null, src: null, run, typed };
+  },
   status(k) {
     const miss = [];
     for (const p of k.parts) if (!this.chosen(p)) miss.push({ key: 'part:' + p.id, part: p.id, text: `${this.partName(p)}: choose a model` });
     if (!k.wall.mat) miss.push({ key: 'wall', text: 'Wall material' });
     if (!k.wall.ceilSrc) miss.push({ key: 'ceil', text: 'Ceiling height (using 9 ft)' });
-    if (k.ctrlFt == null || k.ctrlFt === '') miss.push({ key: 'ctrl', text: 'Cable from the ceiling to the controller' });
+    if (this.ctrl(k).ft == null) miss.push({ key: 'ctrl', text: 'Cable from the ceiling to the controller' });
     if (typeof DKRuns !== 'undefined') miss.push(...DKRuns.issues(k));
     return { ok: !miss.length, missing: miss };
   },
@@ -18587,7 +18636,7 @@ const DKRoute = {
   },
 
   totals(k) {
-    const routes = this.plan(k), race = this.raceway(k, routes), ctrl = Math.max(0, +k.ctrlFt || 0);
+    const routes = this.plan(k), race = this.raceway(k, routes), ctrl = Math.max(0, DoorKit.ctrl(k).ft || 0);
     const cable = {}, raceFt = {}, boxes = {}, notes = [], drillCount = {};
     const add = (o, key, v) => { if (key && v > 0) o[key] = (o[key] || 0) + v; };
     for (const r of routes) add(cable, r.cable, Math.ceil(r.inches / 12 + 1 + ctrl));   /* +1 ft service loop at the part */
@@ -18615,14 +18664,24 @@ const DKRoute = {
         add(boxes, `${sp.short} wire mold couplings`, rw.segs.reduce((t, s) => t + Math.max(0, Math.ceil((s.to - s.from) / 12 / sp.stick) - 1), 0));
         if (fast) add(boxes, `${fast} (wire mold clips)`, clips);
       } else {
-        const sup = Conduit.support(k.race.sup), n = Math.ceil(ft / 8) + rw.segs.length, roots = rw.runs.filter(x => !x.parent).length;
-        /* real life: no tee in EMT, so every branch is a junction box (two more connectors where the run passes through) */
-        add(boxes, `${sp.name} connectors`, rw.runs.length * 2 + rw.branches * 2);
-        add(boxes, '4" square junction box', rw.branches);
+        const sup = Conduit.support(k.race.sup), n = Math.ceil(ft / 8) + rw.segs.length, roots = rw.runs.filter(x => !x.parent).length, sz = Conduit.sizeLabel(sp.size);
+        /* every body or box that cuts a run takes two more connectors (in and out); a branch's own end is counted with its run */
+        add(boxes, `${sp.name} connectors`, rw.runs.length * 2 + (rw.tbody + rw.jbox + rw.lb) * 2);
+        add(boxes, '4" square junction box', rw.jbox);
+        add(boxes, `${sz} T conduit body w/ cover & gasket`, rw.tbody);
+        add(boxes, `${sz} LB conduit body w/ cover & gasket`, rw.lb);
         if (!sp.coil) add(boxes, `${sp.name} couplings`, rw.segs.reduce((t, s) => t + Math.max(0, Math.ceil((s.to - s.from) / 120) - 1), 0));
-        add(boxes, `${Conduit.sizeLabel(sp.size)} ${sup.name}`, n); add(boxes, `${sp.name} elbows`, rw.bends + roots);
+        add(boxes, `${Conduit.sizeLabel(sp.size)} ${sup.name}`, n); add(boxes, `${sp.name} elbows`, rw.bends - rw.lb + roots);
         if (fast && sup.fast) add(boxes, `${fast} (straps)`, n * sup.fast);
       }
+    }
+    /* LBs that take the conduit through the wall partway along: two bodies, a nipple through the wall, duct seal */
+    for (const h of DKRuns.lbHoles(k)) {
+      const sp = this.raceSpec(k, 'conduit', null), sz = Conduit.sizeLabel(sp.size);
+      add(boxes, `${sz} LB conduit body w/ cover & gasket`, 2);
+      add(boxes, `${sz} nipple (${dkIn(Math.ceil(DKRuns.thick(k) + 2))})`, 1);
+      add(boxes, 'Duct seal / fire caulk (through the wall)', 1);
+      drillCount[h.what] = (drillCount[h.what] || 0) + 1;
     }
     for (const [what, n] of Object.entries(drillCount)) notes.push(`${what}: ${n} hole${n === 1 ? '' : 's'}`);
     if (routes.some(r => r.method === 'open')) notes.push('Cable runs exposed: add J-hooks or clips as needed');
@@ -18734,16 +18793,21 @@ const DKRuns = {
       if (i + 1 < Q.length) {
         /* walk along the next stretch while it stays on the network */
         const a = Q[i], b = Q[i + 1], v = Math.abs(a[0] - b[0]) < this.EPS, dir = Math.sign(v ? b[1] - a[1] : b[0] - a[0]);
-        let reach = 0;
-        for (const r of net) for (let j = 1; j < r.pts.length; j++) {
-          const c = r.pts[j - 1], d = r.pts[j];
-          if (!this.onSeg(a, c, d)) continue;
-          const cv = Math.abs(c[0] - d[0]) < this.EPS; if (cv !== v) continue;
-          const far = dir > 0 ? Math.max(v ? c[1] : c[0], v ? d[1] : d[0]) : Math.min(v ? c[1] : c[0], v ? d[1] : d[0]);
-          const got = Math.min(Math.abs((v ? b[1] : b[0]) - (v ? a[1] : a[0])), Math.max(0, (far - (v ? a[1] : a[0])) * dir));
-          if (got > reach) { reach = got; hit.run = r; }
-        }
         const full = Math.abs((v ? b[1] : b[0]) - (v ? a[1] : a[0]));
+        /* hop from run to run along the stretch (a branch that carries on a trunk's line shares it too) */
+        let reach = 0, moved = true;
+        while (moved && reach < full - this.EPS) {
+          moved = false;
+          const at = v ? [a[0], a[1] + dir * reach] : [a[0] + dir * reach, a[1]];
+          for (const r of net) for (let j = 1; j < r.pts.length; j++) {
+            const c = r.pts[j - 1], d = r.pts[j];
+            if (!this.onSeg(at, c, d)) continue;
+            const cv = Math.abs(c[0] - d[0]) < this.EPS; if (cv !== v) continue;
+            const far = dir > 0 ? Math.max(v ? c[1] : c[0], v ? d[1] : d[0]) : Math.min(v ? c[1] : c[0], v ? d[1] : d[0]);
+            const got = Math.min(full, Math.max(0, (far - (v ? a[1] : a[0])) * dir));
+            if (got > reach + this.EPS) { reach = got; hit.run = r; moved = true; }
+          }
+        }
         if (reach < full - this.EPS) { const at = v ? [a[0], a[1] + dir * reach] : [a[0] + dir * reach, a[1]]; hit = { i, run: hit.run, at, mid: true }; break; }
       }
     }
@@ -18802,6 +18866,37 @@ const DKRuns = {
     return best ? best.run : null;
   },
 
+  /* ---------- fittings: LB bodies at bends, T body / junction box / tee at branches, LB through the wall ---------- */
+  near(a, b) { return Math.abs(a[0] - b[0]) < 0.05 && Math.abs(a[1] - b[1]) < 0.05; },
+  fitAt(r, q) { return (r.fits || []).find(f => this.near([f.x, f.y], q)) || null; },
+  /* what sits at bend i (an interior point): 'lb' or 'elbow' (wire mold is always an elbow) */
+  bendKind(r, i) { if (r.m !== 'conduit') return 'elbow'; const f = this.fitAt(r, r.pts[i]); return f ? f.k : 'elbow'; },
+  setFit(k, id, q, kind) {
+    this.edit(k);
+    const r = this.byId(k, id); if (!r) return null;
+    r.fits = (r.fits || []).filter(f => !this.near([f.x, f.y], q));
+    if (kind === 'lb' && r.m === 'conduit') r.fits.push({ x: q[0], y: q[1], k: 'lb' });
+    if (!r.fits.length) delete r.fits;
+    return r;
+  },
+  /* the fitting where a branch comes off: 'tbody' | 'jbox' (conduit), 'tee' (wire mold), null (not a branch) */
+  teeKind(r) { if (!r.parent || r.via) return null; if (r.m !== 'conduit') return 'tee'; return r.tee === 'jbox' ? 'jbox' : 'tbody'; },
+  setTee(k, id, kind) { this.edit(k); const r = this.byId(k, id); if (!r) return null; if (kind === 'jbox') r.tee = 'jbox'; else delete r.tee; return r; },
+  /* after a run's points change, keep each LB on its bend (or drop it if the bend is gone) */
+  remapFits(r, P0) {
+    if (!r.fits) return;
+    const P = r.pts;
+    r.fits = r.fits.map(f => {
+      const i = P0.findIndex(q => this.near(q, [f.x, f.y])); if (i < 0) return null;
+      let q = P.length === P0.length && i > 0 && i < P.length - 1 ? P[i] : null;
+      if (!q) { let best = null; for (let j = 1; j < P.length - 1; j++) { const d = Math.abs(P[j][0] - P0[i][0]) + Math.abs(P[j][1] - P0[i][1]); if (d < 6 && (!best || d < best.d)) best = { d, q: P[j] }; } q = best && best.q; }
+      return q ? { ...f, x: q[0], y: q[1] } : null;
+    }).filter(Boolean);
+    if (!r.fits.length) delete r.fits;
+  },
+  /* LB pairs that take the conduit through the wall partway along */
+  lbThrough(k) { return this.list(k).filter(r => r.via === 'lb' && r.parent).map(r => ({ run: r, x: r.pts[0][0], y: r.pts[0][1] })); },
+
   /* ---------- rules: '' when the run can be installed, or the reason it can't ---------- */
   check(k, r) {
     const P = r.pts || [], g = DoorKit.geo(k), e = this.EPS;
@@ -18823,8 +18918,14 @@ const DKRuns = {
     } else {
       const pr = this.byId(k, r.parent);
       if (!pr) return 'Start on a run';
-      if (pr.face !== r.face) return 'A branch stays on the same side of the wall';
-      if (this.segAt(pr.pts, P[0]) < 0) return 'A branch starts on a run';
+      if (r.via === 'lb') {
+        if (r.m !== 'conduit' || pr.m !== 'conduit') return 'An LB through the wall is for conduit';
+        if (pr.face === r.face) return 'An LB through the wall comes out on the other side';
+        if (!this.same(P[0], pr.pts[pr.pts.length - 1])) return 'An LB through the wall starts where the run ends';
+      } else {
+        if (pr.face !== r.face) return 'A branch stays on the same side of the wall';
+        if (this.segAt(pr.pts, P[0]) < 0) return 'A branch starts on a run';
+      }
     }
     if (r.to) {
       const p = k.parts.find(q => q.id === r.to);
@@ -18840,6 +18941,9 @@ const DKRuns = {
     this.edit(k);
     /* taps are already snapped to 1/4" and the ends are exact (on the parent run, at the part): keep them as they are */
     const run = { id: r.id || uid('rw'), face: r.face, m: r.m, pts: DKRoute.simplify(r.pts.map(q => q.slice())), parent: r.parent || null, to: r.to || null };
+    if (r.via === 'lb') run.via = 'lb';
+    if (r.tee === 'jbox') run.tee = 'jbox';
+    if (r.fits && r.fits.length) run.fits = r.fits.map(f => ({ ...f }));
     /* one run per part: the new one takes it; the old one goes if it served only that part, else it stays open */
     if (run.to) { const pr = run.parent && this.byId(k, run.parent); if (pr && pr.to === run.to) pr.to = null; }   /* branching off the part's own run: that run becomes a trunk */
     if (run.to) for (const o of k.runs.slice()) if (o.to === run.to && o.id !== run.parent) { if (this.kids(k, o.id).length) o.to = null; else k.runs.splice(k.runs.indexOf(o), 1); }
@@ -18858,7 +18962,10 @@ const DKRuns = {
   settle(k, id) {
     const r = this.byId(k, id); if (!r) return;
     for (const c of this.kids(k, id)) {
-      const s = c.pts[0]; if (this.segAt(r.pts, s) >= 0) continue;
+      const s = c.pts[0];
+      /* an LB through the wall stays at the end of its run, with its first stretch kept square */
+      if (c.via === 'lb') { const e = r.pts[r.pts.length - 1]; if (this.same(s, e)) continue; const P0 = c.pts.map(q => q.slice()); c.pts = DKRoute.simplify(DKRoute.square([e.slice(), ...c.pts.slice(1)])); this.remapFits(c, P0); this.settle(k, c.id); continue; }
+      if (this.segAt(r.pts, s) >= 0) continue;
       /* the nearest point on the parent, keeping the branch's first stretch straight */
       let best = null;
       for (let i = 1; i < r.pts.length; i++) {
@@ -18896,9 +19003,14 @@ const DKRuns = {
       const p = r.to && k.parts.find(q => q.id === r.to);
       const spec = DKRoute.raceSpec(k, r.m, p || null); if (!spec) continue;
       const key = spec.name + '|' + r.face;
-      if (!by.has(key)) by.set(key, { name: spec.name, method: r.m, spec, face: r.face, lines: new Map(), bends: 0, branches: 0, runs: [] });
+      if (!by.has(key)) by.set(key, { name: spec.name, method: r.m, spec, face: r.face, lines: new Map(), bends: 0, branches: 0, lb: 0, tbody: 0, jbox: 0, runs: [] });
       const o = by.get(key);
-      o.runs.push(r); o.bends += Math.max(0, r.pts.length - 2); if (r.parent) o.branches++;
+      o.runs.push(r); o.bends += Math.max(0, r.pts.length - 2);
+      for (let i = 1; i < r.pts.length - 1; i++) {
+        if (this.bendKind(r, i) === 'lb') o.lb++;
+        else if (this.kids(k, r.id).some(c => !c.via && this.near(c.pts[0], r.pts[i]))) o.bends--;   /* the T body at that corner does the turn */
+      }
+      const tk = this.teeKind(r); if (tk) { o.branches++; if (tk === 'tbody') o.tbody++; if (tk === 'jbox') o.jbox++; }
       for (let i = 1; i < r.pts.length; i++) {
         const a = r.pts[i - 1], b = r.pts[i], v = Math.abs(a[0] - b[0]) < this.EPS, at = v ? a[0] : a[1];
         const lo = v ? Math.min(a[1], b[1]) : Math.min(a[0], b[0]), hi = v ? Math.max(a[1], b[1]) : Math.max(a[0], b[0]);
@@ -18917,7 +19029,7 @@ const DKRuns = {
         for (const s of ln.spans) { if (cur && s[0] <= cur[1] + 0.05) cur[1] = Math.max(cur[1], s[1]); else { if (cur) segs.push({ v: ln.v, at: ln.at, from: cur[0], to: cur[1] }); cur = s.slice(); } }
         if (cur) segs.push({ v: ln.v, at: ln.at, from: cur[0], to: cur[1] });
       }
-      out.push({ name: o.name, method: o.method, spec: o.spec, face: o.face, segs, inches: segs.reduce((t, s) => t + s.to - s.from, 0), joints: o.bends + o.branches, bends: o.bends, branches: o.branches, runs: o.runs });
+      out.push({ name: o.name, method: o.method, spec: o.spec, face: o.face, segs, inches: segs.reduce((t, s) => t + s.to - s.from, 0), joints: o.bends + o.branches, bends: o.bends, branches: o.branches, lb: o.lb, tbody: o.tbody, jbox: o.jbox, runs: o.runs });
     }
     return out;
   },
@@ -18927,13 +19039,26 @@ const DKRuns = {
     return this.ensure(k).map(r => ({ r, e: this.end(k, r) })).filter(x => x.e.kind === 'through').map(({ r, e }) => ({ run: r, part: e.part, x: e.part.x, y: e.part.y,
       what: `Drill through the wall (${dkIn(t)} ${wn}) at ${dkIn(e.part.y)} for the ${String(DoorKit.partName(e.part)).toLowerCase()}` }));
   },
+  lbHoles(k) {
+    const t = this.thick(k), wn = DK_WALL_SHORT[k.wall.mat] || 'wall';
+    return this.lbThrough(k).map(x => ({ ...x, what: `Drill through the wall (${dkIn(t)} ${wn}) at ${dkIn(x.y)} for an LB (conduit to the other side)` }));
+  },
   /* the summary per side, for install details and the guide */
   summary(k) {
     const out = [];
     for (const face of ['door', 'other']) {
       const rw = this.raceway(k).filter(x => x.face === face); if (!rw.length) continue;
-      const bits = rw.map(x => `${Math.ceil(x.inches / 12 * 1.1)} ft ${x.name}${x.bends ? `, ${x.bends} bend${x.bends === 1 ? '' : 's'}` : ''}${x.branches ? `, ${x.branches} ${x.method === 'conduit' ? 'junction box' + (x.branches === 1 ? '' : 'es') : 'tee' + (x.branches === 1 ? '' : 's')}` : ''}`);
+      const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+      const bits = rw.map(x => {
+        const el = x.bends - x.lb, parts = [];
+        if (el) parts.push(pl(el, 'bend', 'bends'));
+        if (x.lb) parts.push(pl(x.lb, 'LB body', 'LB bodies'));
+        if (x.method === 'conduit') { if (x.tbody) parts.push(pl(x.tbody, 'T body', 'T bodies')); if (x.jbox) parts.push(pl(x.jbox, 'junction box', 'junction boxes')); }
+        else if (x.branches) parts.push(pl(x.branches, 'tee', 'tees'));
+        return `${Math.ceil(x.inches / 12 * 1.1)} ft ${x.name}${parts.length ? ', ' + parts.join(', ') : ''}`;
+      });
       const thr = this.holes(k).filter(h => h.run.face === face).map(h => `through the wall to the ${String(DoorKit.partName(h.part)).toLowerCase()} at ${dkIn(h.y)}`);
+      for (const t of this.lbThrough(k)) { const pr = this.byId(k, t.run.parent); if (pr && pr.face === face) thr.push(`LB through the wall at ${dkIn(t.y)} to the ${face === 'door' ? 'other' : 'door'} side`); }
       out.push({ face, text: (face === 'door' ? 'Door side: ' : 'Other side: ') + [...bits, ...thr].join('; ') });
     }
     return out;
@@ -19427,7 +19552,28 @@ const DKArt = {
       }
     }
     /* junction boxes where a conduit run branches */
-    for (const rw of race) if (rw.method === 'conduit') for (const r of rw.runs) if (r.parent) {
+    /* LB bodies at bends, T bodies at branches, LBs that take the run through the wall */
+    for (const rw of race) if (rw.method === 'conduit') {
+      const th = this.raceThick(rw.spec);
+      for (const r of rw.runs) {
+        for (let i = 1; i < r.pts.length - 1; i++) if (DKRuns.bendKind(r, i) === 'lb') {
+          const a = r.pts[i - 1], q = r.pts[i], b = r.pts[i + 1], la = Math.abs(a[0] - q[0]) + Math.abs(a[1] - q[1]), lb2 = Math.abs(b[0] - q[0]) + Math.abs(b[1] - q[1]);
+          boxes += this.body(P, Y, q, la >= lb2 ? a : b, la >= lb2 ? b : a, th, 'LB');
+        }
+        if (DKRuns.teeKind(r) === 'tbody') {
+          const pr = DKRuns.byId(k, r.parent), q = r.pts[0], j = pr ? DKRuns.segAt(pr.pts, q) : -1;
+          if (j >= 0) boxes += this.body(P, Y, q, pr.pts[j], r.pts[1], th, 'T', pr.pts[j + 1]);
+        }
+      }
+    }
+    for (const t of DKRuns.lbThrough(k)) {
+      const r = t.run, pr = DKRuns.byId(k, r.parent); if (!pr) continue;
+      const here = pr.face === face ? pr : r.face === face ? r : null; if (!here) continue;
+      const q = r.pts[0], leg = here === pr ? pr.pts[pr.pts.length - 2] : r.pts[1], th = this.raceThick(DKRoute.raceSpec(k, 'conduit', null));
+      boxes += this.body(P, Y, q, leg, null, th, 'LB') + `<g class="dk-thru sm" transform="translate(${n(q[0])} ${n(Y(q[1]))}) scale(.62)"><title>LB through the wall</title><circle r="1.15"/><path d="M-.6 0h1.2M0 -.6v1.2"/></g>`;
+    }
+    /* junction boxes where a conduit branch was set to a box */
+    for (const rw of race) if (rw.method === 'conduit') for (const r of rw.runs) if (DKRuns.teeKind(r) === 'jbox') {
       const q = r.pts[0];
       boxes += `<g class="dk-jbox"><rect x="${n(q[0] - 2.25)}" y="${n(Y(q[1]) - 2.25)}" width="4.5" height="4.5" rx=".3" fill="url(#${P}-alum)"/><rect x="${n(q[0] - 1.9)}" y="${n(Y(q[1]) - 1.9)}" width="3.8" height="3.8" rx=".25" fill="none" stroke="#00000035" stroke-width=".12"/><circle cx="${n(q[0] - 1.5)}" cy="${n(Y(q[1]) - 1.5)}" r=".15" fill="#6b737c"/><circle cx="${n(q[0] + 1.5)}" cy="${n(Y(q[1]) + 1.5)}" r=".15" fill="#6b737c"/></g>`;
     }
@@ -19457,6 +19603,23 @@ const DKArt = {
     return `<g class="dk-rshadow" fill="#00000030">${sh}</g><g class="dk-rbody">${body}${fit}</g><g class="dk-rstraps">${straps}</g><g class="dk-rboxes" filter="url(#${P}-soft)">${boxes}</g>`;
   },
 
+  /* a cast conduit body (LB or T) at q: its long side runs toward `along`, a hub points toward `out` (and `along2` for a T) */
+  body(P, Y, q, along, out, th, label, along2) {
+    const n = this.n, v = Math.abs(along[0] - q[0]) < 0.02, L = label === 'T' ? 6.2 : 6.6, W = Math.max(2.7, th * 2.6);
+    const dir = v ? Math.sign(along[1] - q[1]) || 1 : Math.sign(along[0] - q[0]) || 1;
+    /* an LB sits with the corner at one end; a T is centered on the run */
+    const off = label === 'T' ? 0 : dir * (L / 2 - W / 2);
+    const cx = v ? q[0] : q[0] + off, cy = v ? q[1] + off : q[1];
+    const w = v ? W : L, h = v ? L : W;
+    let hub = '';
+    if (out) { const ov = Math.abs(out[0] - q[0]) < 0.02, od = ov ? Math.sign(out[1] - q[1]) : Math.sign(out[0] - q[0]); const hx = ov ? q[0] : q[0] + od * (W / 2 + 0.45), hy = ov ? q[1] + od * (W / 2 + 0.45) : q[1]; hub = `<rect x="${n(hx - (ov ? th * 0.75 : 0.5))}" y="${n(Y(hy) - (ov ? 0.5 : th * 0.75))}" width="${n(ov ? th * 1.5 : 1)}" height="${n(ov ? 1 : th * 1.5)}" rx=".25" fill="url(#${P}-alum)" stroke="#00000035" stroke-width=".1"/>`; }
+    const fs = Math.min(1.7, W * 0.58);
+    return `<g class="dk-body" data-body="${label}">${hub}<rect x="${n(cx - w / 2)}" y="${n(Y(cy) - h / 2)}" width="${n(w)}" height="${n(h)}" rx="${n(Math.min(w, h) * 0.32)}" fill="#8e969f" stroke="#00000045" stroke-width=".14"/>
+      <rect x="${n(cx - w / 2 + 0.35)}" y="${n(Y(cy) - h / 2 + 0.35)}" width="${n(w - 0.7)}" height="${n(h - 0.7)}" rx="${n(Math.min(w, h) * 0.22)}" fill="url(#${P}-alum)" stroke="#00000030" stroke-width=".1"/>
+      <circle cx="${n(cx - (v ? 0 : w / 2 - 0.75))}" cy="${n(Y(cy) - (v ? h / 2 - 0.75 : 0))}" r=".17" fill="#5d656e"/><circle cx="${n(cx + (v ? 0 : w / 2 - 0.75))}" cy="${n(Y(cy) + (v ? h / 2 - 0.75 : 0))}" r=".17" fill="#5d656e"/>
+      <text x="${n(cx)}" y="${n(Y(cy))}" font-size="${n(fs)}" font-weight="800" fill="#2b3138" text-anchor="middle" dominant-baseline="central" font-family="Arial">${label}</text></g>`;
+  },
+
   /* ---------- runs you can tap and drag (big view, Door side / Other side) ---------- */
   runsLayer(k, Y, o = {}) {
     if (!o.big || o.mode === 'wall' || o.drawing) return '';
@@ -19474,7 +19637,10 @@ const DKArt = {
         const v = Math.abs(a[0] - b[0]) < 0.02, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
         edit += `<g class="dk-rgrip" data-rr="seg" data-run="${esc(r.id)}" data-i="${i - 1}" transform="translate(${n(mx)} ${n(Y(my))})" style="--c:${col}"><rect class="dk-rhit" x="-2.2" y="-2.2" width="4.4" height="4.4"/><rect class="dk-rg" x="${v ? -0.55 : -1.5}" y="${v ? -1.5 : -0.55}" width="${v ? 1.1 : 3}" height="${v ? 3 : 1.1}" rx=".5"/></g>`;
       }
-      for (let i = 1; i < P0.length - 1; i++) edit += `<g class="dk-rknob" data-rr="corner" data-run="${esc(r.id)}" data-i="${i}" transform="translate(${n(P0[i][0])} ${n(Y(P0[i][1]))})" style="--c:${col}"><circle class="dk-rhit" r="2.2"/><circle class="dk-rk" r="1.05"/></g>`;
+      for (let i = 1; i < P0.length - 1; i++) edit += `<g class="dk-rknob${DKRuns.bendKind(r, i) === 'lb' ? ' lb' : ''}" data-rr="corner" data-run="${esc(r.id)}" data-i="${i}" transform="translate(${n(P0[i][0])} ${n(Y(P0[i][1]))})" style="--c:${col}"><title>Drag to move · tap for the fitting</title><circle class="dk-rhit" r="2.2"/><circle class="dk-rk" r="1.05"/></g>`;
+      /* branch points (this run's own start, and the branches off it): tap to pick T body / junction box */
+      const tees = [r, ...DKRuns.kids(k, r.id)].filter(x => DKRuns.teeKind(x)).filter((x, i, a) => a.findIndex(y => DKRuns.near(y.pts[0], x.pts[0])) === i);
+      for (const t of tees) edit += `<g class="dk-rknob tee" data-rr="tee" data-run="${esc(t.id)}" data-i="0" transform="translate(${n(t.pts[0][0])} ${n(Y(t.pts[0][1]))})" style="--c:#E9B44C"><title>Tap for the fitting where this branch comes off</title><circle class="dk-rhit" r="2.2"/><circle class="dk-rk" r="1.15"/></g>`;
     }
     return `<g class="dk-runhits">${hits}</g>${sel}<g class="dk-redit">${edit}</g>`;
   },
@@ -19533,7 +19699,7 @@ const DKArt = {
       }
       for (let i = 1; i < P0.length - 1; i++) edit += `<g class="dk-rknob" data-rh="corner" data-i="${i}" transform="translate(${this.n(P0[i][0])} ${this.n(Y(P0[i][1]))})" style="--c:${col}"><circle class="dk-rhit" r="2.2"/><circle class="dk-rk" r="1.05"/></g>`;
     }
-    const tx = DKRoute.trunkX(k), ctrl = k.ctrlFt == null || k.ctrlFt === '' ? '? ft' : `${k.ctrlFt} ft`, dir = g.latch;
+    const tx = DKRoute.trunkX(k), ctrl = (c => c == null ? '? ft' : `${c} ft`)(DoorKit.ctrl(k).ft), dir = g.latch;
     const trunk = k.door.type === 'gate' ? '' : `<g class="dk-trunk" transform="translate(${this.n(tx)} ${this.n(Y(E))})"><circle r="1.6" fill="#0b1220" stroke="#4fd1ff" stroke-width=".35"/><path d="M${dir * 2.4} 0h${dir * 7}m${-dir * 2} -1.6l${dir * 2} 1.6l${-dir * 2} 1.6" fill="none" stroke="#4fd1ff" stroke-width=".35" stroke-linecap="round"/><text x="${-dir * 2.6}" y=".1" font-size="2" dominant-baseline="central" text-anchor="${dir > 0 ? 'end' : 'start'}" class="dk-ctrl">${up ? 'To controller' : 'To controller (below)'} · ${ctrl}</text></g>`;
     return `<g class="dk-boxes">${boxes}</g>${race}<g class="dk-wires">${lines}</g><g class="dk-drills">${drills}</g>${trunk}<g class="dk-fts">${tags}</g><g class="dk-redit">${edit}</g>`;
   },
@@ -19545,8 +19711,8 @@ const DKArt = {
     for (const p of m.parts || []) if (p.x != null) p.x = -p.x;
     for (const it of m.items || []) it.x = -it.x;
     for (const o of Object.values(m.routes || {})) if (o && o.pts) o.pts.forEach(fx);
-    for (const r of m.runs || []) (r.pts || []).forEach(fx);
-    m._mirror = true;
+    for (const r of m.runs || []) { (r.pts || []).forEach(fx); for (const f of r.fits || []) f.x = -f.x; }
+    m._mirror = true; Object.defineProperty(m, '_src', { value: k._src || k, enumerable: false });
     return m;
   },
   /* a part seen through the wall from the other side: a dashed outline in its spot */
@@ -19900,7 +20066,7 @@ const DKPanel = {
       ${this.open === 'check' && !k.confirmed ? this.checkHtml(d) : ''}
       <div class="dk-chips">
         <button class="dk-chip${this.open === 'door' ? ' on' : ''}" id="dk-doorchip"><span class="dk-thumb">${DKArt.thumb(k.door.type, k)}</span><span><b>${esc(door[1])}</b><small>${k.door.w}" × ${Math.round(k.door.h / 12 * 10) / 10} ft · ${esc((DK_GLASS.find(x => x[0] === k.door.glass) || [])[1] || '')} · ${esc((DK_FRAMES.find(x => x[0] === k.door.frame) || [])[1] || '')}</small></span>${ic('ChevronDown', 'chev')}</button>
-        <button class="dk-chip${this.open === 'wall' ? ' on' : ''}${wall ? '' : ' need'}" id="dk-wallchip"><span class="dk-wicon">${ic('Wall')}</span><span><b>${wall ? esc(wall[1]) : 'Wall: not set'}</b><small>Ceiling ${Math.round(k.wall.ceil / 12 * 10) / 10} ft${k.wall.ceilSrc ? '' : ' (guess)'} · ${k.ctrlFt == null || k.ctrlFt === '' ? 'controller cable not set' : k.ctrlFt + ' ft to controller'}</small></span>${ic('ChevronDown', 'chev')}</button>
+        <button class="dk-chip${this.open === 'wall' ? ' on' : ''}${wall ? '' : ' need'}" id="dk-wallchip"><span class="dk-wicon">${ic('Wall')}</span><span><b>${wall ? esc(wall[1]) : 'Wall: not set'}</b><small>Ceiling ${Math.round(k.wall.ceil / 12 * 10) / 10} ft${k.wall.ceilSrc ? '' : ' (guess)'} · ${(c => c.ft == null ? 'controller cable not set' : c.ft + ' ft to controller' + (c.src === 'run' ? ' (wire run)' : ''))(DoorKit.ctrl(k))}</small></span>${ic('ChevronDown', 'chev')}</button>
       </div>
       ${this.open === 'door' ? this.doorPicker(k) : ''}
       ${this.open === 'wall' ? this.wallPicker(k) : ''}
@@ -19950,7 +20116,7 @@ const DKPanel = {
       route = `<div class="dk-fl"><span>Gets there by</span>${this.seg('route:' + p.id, ways, m)}</div>${race}
         ${r && r.path ? `<div class="dk-fl"><span>Wire leaves the ${p.kind === 'elock' ? 'power transfer' : 'part'}</span>${this.seg('rpath:' + p.id, [['frame', 'Up through the frame'], ['bay', surf ? 'Out the side, right here' : 'Into the wall bay, right here']], r.path)}</div>` : ''}
         <label class="dk-fl"><span>Cable</span><select class="inp sm" data-dkcable="${p.id}">${cableOptGroups(DKRoute.cableType(k, p))}</select></label>
-        ${r ? `<p class="dk-note">${Math.ceil(r.inches / 12 + 1)} ft from the part to ${DKRoute.feed(k) === 'down' ? 'below the floor' : 'above the ceiling'} (with a 1 ft loop)${k.ctrlFt ? ` + ${k.ctrlFt} ft to the controller` : ''}.${r.drills.length ? ' ' + esc([...new Set(r.drills.map(x => x.what))].join('; ')) + '.' : ''}</p>` : ''}
+        ${r ? `<p class="dk-note">${Math.ceil(r.inches / 12 + 1)} ft from the part to ${DKRoute.feed(k) === 'down' ? 'below the floor' : 'above the ceiling'} (with a 1 ft loop)${DoorKit.ctrl(k).ft ? ` + ${DoorKit.ctrl(k).ft} ft to the controller` : ''}.${r.drills.length ? ' ' + esc([...new Set(r.drills.map(x => x.what))].join('; ')) + '.' : ''}</p>` : ''}
         <div class="dk-pact">${surf ? `<button class="btn sm ghost" id="dk-rdraw">${ic('Line')}<span>Draw its raceway</span></button>` : `${r && r.custom ? `<button class="btn sm ghost" id="dk-rreset">${ic('Refresh')}<span>Reset this wire</span></button>` : ''}<button class="btn sm ghost" id="dk-rshape">${ic('ArrowsMaximize')}<span>Shape this wire</span></button>`}</div>`;
     } else if (DKPlace.wireless(p)) route = '<p class="dk-note">Wireless: no cable to run.</p>';
     route = this.placeHtml(k, p) + route;
@@ -19999,7 +20165,7 @@ const DKPanel = {
       ${k.rooms && k.rooms.length ? `<p class="dk-note">From the drawing: ${esc(k.rooms.join(' / '))}.</p>` : ''}
       <div class="dk-two"><label class="dk-fl"><span>Ceiling height</span><span class="dk-num"><input class="inp sm" id="dk-ceil" inputmode="decimal" value="${Math.round(k.wall.ceil / 12 * 100) / 100}"><em>ft</em></span></label>
         <label class="dk-fl"><span>Wall thickness</span><span class="dk-num"><input class="inp sm" id="dk-thick" inputmode="decimal" value="${esc(dkIn(DKRuns.thick(k), ''))}"><em>in</em></span></label>
-        <label class="dk-fl"><span>${DKRoute.feed(k) === 'down' ? 'Floor to controller' : 'Ceiling to controller'}</span><span class="dk-num"><input class="inp sm" id="dk-ctrl" inputmode="numeric" placeholder="e.g. 60" value="${k.ctrlFt == null ? '' : esc(k.ctrlFt)}"><em>ft</em></span></label></div>
+        ${this.ctrlField(k)}</div>
       <div class="dk-fl"><span>Wires come from</span>${this.seg('feed', [['up', 'Above (ceiling)'], ['down', 'Below (floor / basement)']], DKRoute.feed(k))}</div>
       <div class="dk-fl"><span>All parts get there by</span>${this.seg('method', [['', 'Best for this wall'], ...DK_METHODS], m)}</div>
       ${this.racePicker(k)}
@@ -20012,6 +20178,14 @@ const DKPanel = {
     const m = k.race.method; if (DKRoute.surface(m)) fam.add(m);
     const first = DKRoute.surface(m) ? m : [...fam][0];
     return { first, fam };
+  },
+  /* ceiling (floor) to controller: fills in from a wire run connected to this door on the map; typing a number overrides it */
+  ctrlField(k) {
+    const c = DoorKit.ctrl(k), lbl = DKRoute.feed(k) === 'down' ? 'Floor to controller' : 'Ceiling to controller';
+    const note = c.src === 'run' ? `<small class="dk-ctrl-src run">${ic('Route')}<span>From wire run${c.run.label ? ' <b>' + esc(c.run.label) + '</b>' : ''}</span></small>`
+      : c.run ? `<small class="dk-ctrl-src">Typed · wire run says ${c.run.ft} ft <button type="button" class="dk-ctrl-use" id="dk-ctrl-run">Use run</button></small>`
+      : `<small class="dk-ctrl-src muted">Or connect a wire run to this door on the map</small>`;
+    return `<div class="dk-fl dk-ctrl"><span>${lbl}</span><span class="dk-num"><input class="inp sm" id="dk-ctrl" inputmode="numeric" placeholder="e.g. 60" aria-label="${lbl} in feet" value="${c.ft == null ? '' : esc(c.ft)}"><em>ft</em></span>${note}</div>`;
   },
   racePicker(k) {
     const { first, fam } = this.raceFamilies(k); if (!first) return '';
@@ -20045,7 +20219,7 @@ const DKPanel = {
       { key: 'door', t: 'Door', sub: `${DoorKit.doorInfo(k.door.type)[1]} · ${k.door.w}" · ${Math.round(k.door.h / 12 * 10) / 10} ft tall`, ok: true },
       { key: 'wall', t: 'Wall', sub: k.wall.mat ? DoorKit.wallInfo(k.wall.mat)[1] : 'Pick what the wall is made of', ok: !!k.wall.mat },
       { key: 'ceil', t: 'Ceiling height', sub: `${Math.round(k.wall.ceil / 12 * 10) / 10} ft${k.wall.ceilSrc ? '' : ' (a guess: tap to check)'}`, ok: !!k.wall.ceilSrc },
-      { key: 'ctrl', t: 'Cable to the controller', sub: k.ctrlFt == null || k.ctrlFt === '' ? 'How far above the ceiling to the controller' : `${k.ctrlFt} ft from the ceiling`, ok: !(k.ctrlFt == null || k.ctrlFt === '') },
+      { key: 'ctrl', t: 'Cable to the controller', sub: (c => c.ft == null ? 'How far above the ceiling to the controller' : `${c.ft} ft from the ceiling${c.src === 'run' ? ' (from the wire run)' : ''}`)(DoorKit.ctrl(k)), ok: DoorKit.ctrl(k).ft != null },
       ...DKRuns.issues(k).map(x => ({ key: x.key, t: 'Raceway', sub: x.text, ok: false })),
       { key: 'routes', t: 'Wire routes', sub: (() => { const t = DKRoute.totals(k); const c = Object.values(t.cable).reduce((a, b) => a + b, 0), r = Object.values(t.race).reduce((a, b) => a + b, 0); return `${c} ft of cable${r ? ' · ' + r + ' ft of raceway' : ''}`; })(), ok: true },
     ];
@@ -20129,7 +20303,16 @@ const DKPanel = {
     const wIn = $h('#dk-w'); if (wIn) wIn.onchange = () => { const v = +wIn.value; if (v >= 18 && v <= 240) { k.door.w = v; save(); } else toast('Door width: 18" to 240"'); };
     hero.querySelectorAll('[data-dkwall]').forEach(b => b.onclick = () => { k.wall.mat = b.dataset.dkwall; k.race.method = ''; save(); });
     const ce = $h('#dk-ceil'); if (ce) ce.onchange = () => { const v = DoorKit.ceilIn(ce.value.includes("'") || ce.value.includes('"') ? ce.value : ce.value + "'"); if (v && v >= 84 && v <= 360) { k.wall.ceil = v; k.wall.ceilSrc = 'user'; save(); } else toast("Ceiling height: 7 to 30 ft"); };
-    const ct = $h('#dk-ctrl'); if (ct) ct.onchange = () => { const s = ct.value.trim(); if (!s) { k.ctrlFt = null; save(); return; } const v = Math.round(+s); if (v >= 0 && v <= 2000) { k.ctrlFt = v; save(); } else toast('Enter the feet to the controller, 0 to 2000'); };
+    const ct = $h('#dk-ctrl'); if (ct) ct.onchange = () => {
+      const s = ct.value.trim(), c = DoorKit.ctrl(k);
+      /* cleared: back to the wire run when there is one */
+      if (!s) { k.ctrlFt = null; if (c.run) k.ctrlUseRun = true; save(); return; }
+      const v = Math.round(+s.replace(/[^\d.]/g, ''));
+      if (!(s.replace(/[^\d.]/g, '') && v >= 0 && v <= 2000)) { toast('Enter the feet to the controller, 0 to 2000'); ct.value = c.ft == null ? '' : c.ft; return; }
+      if (c.run && v === c.run.ft) k.ctrlUseRun = true; else { k.ctrlFt = v; if (c.run) k.ctrlUseRun = false; }
+      save();
+    };
+    const cu = $h('#dk-ctrl-run'); if (cu) cu.onclick = e => { e.preventDefault(); k.ctrlUseRun = true; save(); toast('Using the wire run’s distance'); };
     const rt = $h('#dk-rc-type'); if (rt) rt.onchange = () => {
       const wm = Conduit.isWm(rt.value), fam = wm ? 'wiremold' : 'conduit';
       if (wm) k.race.wm = rt.value; else k.race.ctype = rt.value;
@@ -20288,7 +20471,8 @@ const DKStage = {
       }
       if (e.key !== 'Escape') return;
       e.preventDefault(); e.stopPropagation();
-      if (this.draw) { if (this.draw.pts.length >= 2) this.drawCommit(null); else this.drawEnd(); }
+      if (this.fitEl) this.closeFitMenu();
+      else if (this.draw) { if (this.draw.pts.length >= 2) this.drawCommit(null); else this.drawEnd(); }
       else if (this.runSel) { this.runSel = null; this.paint(); }
       else if (this.trayOpen()) this.itemTray(false); else if (this.selItem) { this.selItem = null; this.paint(); } else if (this.bar) this.closeBar(); else this.close();
     };
@@ -20304,7 +20488,7 @@ const DKStage = {
     const el = this.el;
     document.removeEventListener('keydown', this._key, true);
     window.removeEventListener('resize', this._rs);
-    this.bar = null; this.el = null; this.draft = null; this.vbLock = null; this.draw = null; this.runSel = null;
+    this.closeFitMenu(); this.bar = null; this.el = null; this.draft = null; this.vbLock = null; this.draw = null; this.runSel = null;
     const d = this.d; this.d = null;
     if (quiet) { el.remove(); return; }
     el.classList.remove('show'); el.classList.add('hide');
@@ -20414,6 +20598,10 @@ const DKStage = {
   },
   paintFoot() {
     const d = this.d, k = d.kit, view = DKPanel.view, sel = this.sel && k.parts.find(p => p.id === this.sel);
+    /* the draw bar's buttons follow the drawing: LB needs a conduit run of 2+ points, T shows when it's on */
+    const lbB = this.draw && this.el.querySelector('#dk-dr-lb');
+    if (lbB) { const on = this.draw.m === 'conduit' && this.draw.pts.length >= 2; if (on) lbB.removeAttribute('aria-disabled'); else lbB.setAttribute('aria-disabled', 'true'); }
+    const teeB = this.draw && this.el.querySelector('#dk-dr-tee'); if (teeB) teeB.setAttribute('aria-pressed', String(!!this.draw.tee));
     const done = k.parts.filter(p => DoorKit.chosen(p)).length;
     this.el.querySelector('#dk-st-sub').textContent = `${DoorKit.doorInfo(k.door.type)[1]} · ${done} of ${k.parts.length} parts chosen${k.confirmed ? ' · confirmed' : ''}`;
     const foot = this.el.querySelector('#dk-st-foot'), T = Device.touch;
@@ -20565,6 +20753,7 @@ const DKStage = {
         this.el.classList.add('dragging');
       }
       const s = this.toScene(svg, e.clientX, e.clientY);
+      if (drag.kind === 'rtee') return;
       if (drag.kind === 'rseg' || drag.kind === 'rcorner') {
         if (!drag.edited) { DKRuns.edit(k); drag.run = DKRuns.byId(k, drag.run.id) || drag.run; drag.edited = true; }
         const q = [Math.round(s.x * 4) / 4, Math.round(s.y * 4) / 4];
@@ -20606,11 +20795,12 @@ const DKStage = {
       if (!drag || (e && e.pointerId !== drag.pid)) return;
       const dr = drag; drag = null;
       this.el.classList.remove('dragging');
+      if (dr.kind === 'rtee') { this.fitMenu(dr.run, 'tee', 0, e); return; }
       if (dr.kind === 'rseg' || dr.kind === 'rcorner') {
-        if (!dr.moved) { this.paintFoot(); return; }
+        if (!dr.moved) { if (dr.kind === 'rcorner') this.fitMenu(dr.run, 'bend', dr.i, e); else this.paintFoot(); return; }
         const k = this.d.kit, why = DKRuns.check(k, dr.run) || DKRuns.kids(k, dr.run.id).map(c => DKRuns.check(k, c)).find(Boolean);
         if (why) { dr.run.pts = dr.P0; DKRuns.settle(k, dr.run.id); this.refuse(why); this.paint(); return; }
-        dr.run.pts = DKRoute.simplify(dr.run.pts); this.vbLock = null; DoorKit.changed(this.d); return;
+        dr.run.pts = DKRoute.simplify(dr.run.pts); DKRuns.remapFits(dr.run, dr.P0); this.vbLock = null; DoorKit.changed(this.d); return;
       }
       if (dr.kind === 'item') { if (dr.moved) { this.vbLock = null; DoorKit.changed(this.d, { unconfirm: false }); } else this.paintFoot(); return; }
       if (dr.moved) {
@@ -20696,7 +20886,9 @@ const DKStage = {
   drawHint() {
     const dr = this.draw; if (!dr) return '';
     const T = Device.touch, up = DKRoute.feed(this.d.kit) === 'up';
-    if (!dr.pts.length) return `${T ? 'Tap' : 'Click'} ${up ? 'near the ceiling' : 'near the floor'} to start a run, or on a run to branch off it`;
+    if (dr.tee && !dr.pts.length) return `${T ? 'Tap' : 'Click'} a run where the T goes, then draw the branch from it`;
+    if (dr.via && dr.pts.length === 1) return `LB through the wall: carry on along this side, then ${T ? 'tap' : 'click'} a part to end the run`;
+    if (!dr.pts.length) return `${T ? 'Tap' : 'Click'} ${up ? 'near the ceiling' : 'near the floor'} to start a run, or on a run to branch off it (or use T)`;
     return `${T ? 'Tap' : 'Click'} to add a bend · ${T ? 'tap' : 'click'} a part to end the run there${this.drawFace() === 'other' ? ' (a dashed part goes through the wall)' : ''} · ${T ? 'tap' : 'click'} the last point to stop`;
   },
   paintDrawBar() {
@@ -20704,16 +20896,59 @@ const DKStage = {
     const m = this.draw.m;
     hold.innerHTML = `<div class="dk-drawbar" role="toolbar" aria-label="Draw raceway">
       <div class="dk-seg dk-rfam" role="group" aria-label="Raceway type"><button data-rf="conduit" aria-pressed="${m === 'conduit'}">Conduit</button><button data-rf="wiremold" aria-pressed="${m === 'wiremold'}">Wire mold</button></div>
+      <button class="dk-dbtn" id="dk-dr-tee" aria-pressed="${!!this.draw.tee}" title="Tap a run to put a T there and branch off it">${DK_TEE_ICON}<span>T</span></button>
+      <button class="dk-dbtn" id="dk-dr-lb" ${m === 'conduit' && this.draw.pts.length >= 2 ? '' : 'aria-disabled="true"'} title="${m === 'conduit' ? 'Put an LB at the last point and carry on through the wall on the other side' : 'LBs are for conduit'}">${DK_LB_ICON}<span>Through wall (LB)</span></button>
       <button class="dk-dbtn" id="dk-dr-undo" title="Take back the last point (Backspace)">${ic('ArrowBackUp')}<span>Undo point</span></button>
       <button class="dk-dbtn" id="dk-dr-auto" title="Go back to the automatic layout">${ic('Refresh')}<span>Auto layout</span></button>
       <button class="dk-dbtn go" id="dk-dr-done">${ic('Check')}<span>Done</span></button></div>`;
     hold.addEventListener('pointerdown', e => e.stopPropagation());
     hold.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { if (this.draw.pts.length && this.draw.parent) { toast('A branch keeps the type of the run it comes off'); return; } this.draw.m = b.dataset.rf; this.paintDrawBar(); this.paint(); });
     hold.querySelector('#dk-dr-undo').onclick = () => this.drawUndo();
+    hold.querySelector('#dk-dr-tee').onclick = () => { const dr = this.draw; if (dr.pts.length) { toast('Finish or undo this run first, then tap T'); return; } dr.tee = !dr.tee; this.paintDrawBar(); this.paintFoot(); };
+    hold.querySelector('#dk-dr-lb').onclick = () => this.drawLB();
     hold.querySelector('#dk-dr-auto').onclick = () => this.autoLayout();
     hold.querySelector('#dk-dr-done').onclick = () => { if (this.draw && this.draw.pts.length >= 2) this.drawCommit(null); this.drawEnd(); };
   },
-  drawUndo() { const dr = this.draw; if (!dr) return; dr.pts.pop(); if (!dr.pts.length) dr.parent = null; this.paintFoot(); this.paint(); },
+  drawUndo() { const dr = this.draw; if (!dr) return; dr.pts.pop(); if (!dr.pts.length) { dr.parent = null; dr.via = null; } this.paintDrawBar(); this.paintFoot(); this.paint(); },
+  /* an LB at the last point: save what's drawn, then carry on from the same spot on the other side of the wall */
+  drawLB() {
+    const dr = this.draw, d = this.d; if (!dr) return;
+    if (dr.m !== 'conduit') { this.refuse('LBs are for conduit'); return; }
+    if (dr.pts.length < 2) { this.refuse('Draw the run up to where the LB goes first'); return; }
+    const k = d.kit, face = this.drawFace(), P = dr.pts[dr.pts.length - 1].slice();
+    if (DKRoute.zone(k, P[0], P[1]) !== 'wall') { this.refuse('The LB has to be on the wall'); return; }
+    const added = DKRuns.add(k, { face, m: 'conduit', pts: dr.pts.slice(), parent: dr.parent, to: null, via: dr.via });
+    DKPanel.view = face === 'door' ? 'other' : 'door';
+    this.draw = { m: 'conduit', pts: [P], parent: added.id, via: 'lb', hover: null };
+    DoorKit.changed(d);
+    if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true);
+    this.paintDrawBar(); this.paint(); this.paintFoot();
+    toast(`LB through the wall: carry on along the ${face === 'door' ? 'other' : 'door'} side`);
+  },
+  /* the little menu at a bend or a branch point: pick the fitting */
+  fitMenu(run, what, i, e) {
+    this.closeFitMenu();
+    const d = this.d, k = d.kit, cv = this.el.querySelector('#dk-st-canvas'), r = DKRuns.byId(k, run.id) || run; if (!r) return;
+    const q = r.pts[i], conduit = r.m === 'conduit';
+    let opts = [], cur = '', title = '';
+    if (what === 'bend') { title = conduit ? 'Fitting at this bend' : 'Wire mold bend'; opts = conduit ? [['elbow', 'Bend (elbow)', 'A sweep or a 90° elbow'], ['lb', 'LB body', 'Cast body with a cover']] : []; cur = DKRuns.bendKind(r, i); }
+    else { title = conduit ? 'Fitting where this branch comes off' : 'Wire mold branch'; opts = conduit ? [['tbody', 'T body', 'Cast T with a cover'], ['jbox', 'Junction box', '4″ square box']] : []; cur = DKRuns.teeKind(r); }
+    const box = cv.getBoundingClientRect(), x = clamp(e.clientX - box.left, 12, box.width - 252), y = clamp(e.clientY - box.top + 14, 12, box.height - 190);
+    const m2 = document.createElement('div');
+    m2.className = 'dk-fitmenu'; m2.dataset.run = r.id; m2.style.left = x + 'px'; m2.style.top = y + 'px';
+    m2.innerHTML = `<b>${esc(title)}</b>${opts.length ? opts.map(([v, l, sub]) => `<button data-fit="${v}" aria-pressed="${cur === v}"><span class="dk-fm-ic">${v === 'lb' ? DK_LB_ICON : v === 'tbody' ? DK_TEE_ICON : v === 'jbox' ? DK_JBOX_ICON : DK_ELBOW_ICON}</span><span><em>${esc(l)}</em><small>${esc(sub)}</small></span></button>`).join('') : `<p>${what === 'bend' ? 'Wire mold turns with an elbow fitting.' : 'Wire mold branches with a tee fitting.'}</p>`}`;
+    m2.addEventListener('pointerdown', ev => ev.stopPropagation());
+    m2.querySelectorAll('[data-fit]').forEach(b => b.onclick = () => {
+      const v = b.dataset.fit;
+      /* branches that leave from the same spot share the fitting */
+      if (what === 'bend') DKRuns.setFit(k, r.id, q, v); else for (const x of DKRuns.list(k).filter(x => x.parent === r.parent && DKRuns.teeKind(x) && DKRuns.near(x.pts[0], q))) DKRuns.setTee(k, x.id, v);
+      this.closeFitMenu(); DoorKit.changed(d);
+      toast(v === 'lb' ? 'LB body at this bend' : v === 'tbody' ? 'T body here' : v === 'jbox' ? 'Junction box here' : 'Bend (elbow) here');
+    });
+    cv.appendChild(m2); this.fitEl = m2;
+    setTimeout(() => { this._fitOff = ev => { if (!m2.contains(ev.target)) this.closeFitMenu(); }; document.addEventListener('pointerdown', this._fitOff, true); }, 0);
+  },
+  closeFitMenu() { if (this.fitEl) { this.fitEl.remove(); this.fitEl = null; } if (this._fitOff) { document.removeEventListener('pointerdown', this._fitOff, true); this._fitOff = null; } },
   /* a point on the wall, snapped to 1/4"; while drawing, kept square from the last point */
   drawSnap(s) {
     const q = [Math.round(s.x * 4) / 4, Math.round(s.y * 4) / 4], dr = this.draw;
@@ -20745,7 +20980,9 @@ const DKStage = {
         }
       }
       /* right at the ceiling (or floor) line starts a new run; anywhere else on a run branches off it */
-      const nearLine = DKRoute.feed(k) === 'up' ? s.y > rootY - Math.min(px, 3) : s.y < rootY + Math.min(px, 3);
+      const nearLine = !dr.tee && (DKRoute.feed(k) === 'up' ? s.y > rootY - Math.min(px, 3) : s.y < rootY + Math.min(px, 3));
+      if (dr.tee && !best) { this.refuse('Tap on a run to put the T there'); return; }
+      if (best && dr.tee) dr.tee = false;
       if (best && !nearLine) { dr.pts = [best.q]; dr.parent = best.r.id; if (dr.m !== best.r.m) { dr.m = best.r.m; this.paintDrawBar(); } this.paintFoot(); this.paint(); return; }
       if (nearLine || (DKRoute.feed(k) === 'up' ? s.y > rootY - Math.max(px, 6) : s.y < rootY + Math.max(px, 6))) {
         const x = Math.round(s.x * 4) / 4;
@@ -20760,7 +20997,7 @@ const DKStage = {
       const tries = Math.abs(A[0] - L[0]) < 0.02 || Math.abs(A[1] - L[1]) < 0.02 ? [[...dr.pts, A]] : [[...dr.pts, [A[0], L[1]], A], [...dr.pts, [L[0], A[1]], A]];
       let why = '';
       for (const pts of tries) {
-        const run = { face, m: dr.m, pts: DKRoute.simplify(pts), parent: dr.parent, to: part.id };
+        const run = { face, m: dr.m, pts: DKRoute.simplify(pts), parent: dr.parent, to: part.id, via: dr.via };
         why = DKRuns.check(k, run);
         if (!why) { this.drawCommit(run); return; }
       }
@@ -20768,20 +21005,20 @@ const DKStage = {
     }
     const q = this.drawSnap(s), L = dr.pts[dr.pts.length - 1];
     if (Math.abs(q[0] - L[0]) + Math.abs(q[1] - L[1]) < Math.max(0.5, px / 3)) { if (dr.pts.length >= 2) this.drawCommit(null); return; }   /* the last point again: stop here */
-    const why = DKRuns.check(k, { face, m: dr.m, pts: [...dr.pts, q], parent: dr.parent, to: null });
+    const why = DKRuns.check(k, { face, m: dr.m, pts: [...dr.pts, q], parent: dr.parent, to: null, via: dr.via });
     if (why) { this.refuse(why); return; }
     dr.pts.push(q); dr.hover = q; this.paintFoot(); this.paint();
   },
   /* save a finished run (or an open one when run is null) */
   drawCommit(run) {
     const d = this.d, k = d.kit, dr = this.draw;
-    if (!run) run = { face: this.drawFace(), m: dr.m, pts: dr.pts.slice(), parent: dr.parent, to: null };
+    if (!run) run = { face: this.drawFace(), m: dr.m, pts: dr.pts.slice(), parent: dr.parent, to: null, via: dr.via };
     const had = run.to && DKRuns.runOf(k, k.parts.find(p => p.id === run.to));
     const added = DKRuns.add(k, run);
     if (had) toast(`${DoorKit.partName(k.parts.find(p => p.id === run.to))} now takes this run`);
     else if (!run.to) toast('Run saved with an open end: connect it to a part when you can');
-    dr.pts = []; dr.parent = null; dr.hover = null;
-    DoorKit.changed(d);
+    dr.pts = []; dr.parent = null; dr.hover = null; dr.via = null;
+    DoorKit.changed(d); this.paintDrawBar();
     return added;
   },
   autoLayout() {
@@ -20956,7 +21193,7 @@ const DKHub = {
 
   /* one kit -> the parts a quote lists */
   partDevices(p, d) {
-    const k = DoorKit.ensure(d, p), t = DKRoute.totals(k), ctrl = Math.max(0, +k.ctrlFt || 0);
+    const k = DoorKit.ensure(d, p), t = DKRoute.totals(k), ctrl = Math.max(0, DoorKit.ctrl(k).ft || 0);
     const byPart = new Map(t.routes.map(r => [r.part.id, r]));
     return k.parts.map(part => {
       const ty = HubField.typeOf(p, part.kind), known = ty && !ty.missing && ty.id === part.kind;
