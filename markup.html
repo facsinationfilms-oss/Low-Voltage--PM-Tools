@@ -1907,6 +1907,10 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .dk-st-title > div { display: flex; flex-direction: column; min-width: 0; }
 .dk-st-title small { color: #9fb3d1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-st-top .dk-vseg { position: static; transform: none; }
+.dk-st-undo { display: inline-flex; gap: 6px; }
+.dk-ubtn { height: 40px; min-width: 44px; justify-content: center; }
+.dk-ubtn[disabled] { opacity: .38; cursor: default; pointer-events: none; }
+@media (max-width: 560px) { .dk-ubtn span { display: none; } .dk-ubtn { height: 44px; min-width: 44px; padding: 0 12px; } }
 .dk-st-canvas { position: relative; flex: 1; min-height: 0; }
 .dk-st-svg { position: absolute; inset: 0 10px; }
 .dk-st-bars { position: absolute; inset: 0; pointer-events: none; }
@@ -20448,6 +20452,7 @@ const DKStage = {
       <div class="dk-st-top">
         <div class="dk-st-title">${typeIconHtml(Reg.type(d.type), 30)}<div><b>${esc(d.label || 'Door kit')}</b><small id="dk-st-sub"></small></div></div>
         <span id="dk-st-vseg">${DKPanel.viewSeg(d.kit, 'stview', DKPanel.fixView(d.kit))}</span>
+        <span class="dk-st-undo" role="group" aria-label="Undo and redo"><button class="dk-big dk-ubtn" id="dk-st-undo" title="Undo the last change (Ctrl+Z)" aria-label="Undo">${ic('ArrowBackUp')}<span>Undo</span></button><button class="dk-big dk-ubtn" id="dk-st-redo" title="Redo (Ctrl+Y)" aria-label="Redo">${ic('ArrowForwardUp')}</button></span>
         <button class="dk-big dk-st-race" id="dk-st-race" aria-pressed="false" title="Draw the conduit or wire mold (Door side or Other side)">${ic('Line')}<span>Raceway</span></button>
         <button class="dk-big dk-st-items" id="dk-st-items" aria-expanded="false" title="Add things on the wall (exit sign, extinguisher…)">${ic('Plus')}<span>Wall items</span></button>
         <button class="dk-big dk-shrink" id="dk-st-done" title="Back to the panel (Esc)">${ic('ArrowsMinimize')}<span>Done</span></button>
@@ -20461,6 +20466,8 @@ const DKStage = {
     el.querySelector('.dk-st-back').onclick = () => this.close();
     el.querySelector('#dk-st-done').onclick = () => this.close();
     el.querySelector('#dk-st-items').onclick = () => this.itemTray();
+    el.querySelector('#dk-st-undo').onclick = () => this.undoStep(false);
+    el.querySelector('#dk-st-redo').onclick = () => this.undoStep(true);
     el.querySelector('#dk-st-race').onclick = () => this.draw ? this.drawEnd() : this.drawStart();
     el.querySelector('#dk-st-vseg').addEventListener('click', e => { const b = e.target.closest('[data-stview]'); if (b) this.setView(b.dataset.stview); });
     if (0) el.querySelectorAll('[data-stview]').forEach(b => b.onclick = () => { DKPanel.view = b.dataset.stview; this.closeBar(true); this.paint(); if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true); });
@@ -20533,6 +20540,7 @@ const DKStage = {
     }
     this.sizeHandles(host);
     if (this.bar) this.placeBar();
+    this.paintUndo();
   },
 
   /* ---------- zoom: pinch, wheel / trackpad, buttons, keys; drag an empty spot to slide around ---------- */
@@ -20613,6 +20621,7 @@ const DKStage = {
     const done = k.parts.filter(p => DoorKit.chosen(p)).length;
     this.el.querySelector('#dk-st-sub').textContent = `${DoorKit.doorInfo(k.door.type)[1]} · ${done} of ${k.parts.length} parts chosen${k.confirmed ? ' · confirmed' : ''}`;
     const foot = this.el.querySelector('#dk-st-foot'), T = Device.touch;
+    this.paintUndo();
     if (this.draw) { foot.innerHTML = `<p class="dk-hint">${esc(this.drawHint())}</p>`; return; }
     const rs = this.runSel && DKRuns.byId(k, this.runSel);
     if (rs) {
@@ -20795,6 +20804,7 @@ const DKStage = {
       if (pan && e && e.pointerId === pan.pid) {
         const pn = pan; pan = null; this.el.classList.remove('panning');
         if (!pn.moved && e.type === 'pointerup') {
+          if (!this.draw) this.deselect();
           const now = Date.now(), l = lastEmpty;
           if (l && now - l.t < 400 && Math.hypot(l.x - e.clientX, l.y - e.clientY) < 30) { lastEmpty = null; this.zoomTo(this.zoom < 3 ? this.zoom * 2 : 1, e.clientX, e.clientY); }
           else lastEmpty = { t: now, x: e.clientX, y: e.clientY };
@@ -20918,6 +20928,29 @@ const DKStage = {
     hold.querySelector('#dk-dr-lb').onclick = () => this.drawLB();
     hold.querySelector('#dk-dr-auto').onclick = () => this.autoLayout();
     hold.querySelector('#dk-dr-done').onclick = () => { if (this.draw && this.draw.pts.length >= 2) this.drawCommit(null); this.drawEnd(); };
+  },
+  /* the Undo / Redo buttons: while a raceway is being drawn Undo takes back the last point, otherwise it steps the whole editor history */
+  undoStep(redo) {
+    if (!this.d) return;
+    if (!redo && this.draw && this.draw.pts.length) { this.drawUndo(); return; }
+    if (this.draw) this.drawEnd();
+    if (this.bar) this.closeBar(true);
+    this.runSel = null; this.selItem = null; this.sel = null; DKPanel.sel = null; DKPanel.selItem = null;
+    if (redo) Editor.doRedo(); else Editor.doUndo();
+    this.paintUndo();
+  },
+  paintUndo() {
+    if (!this.el) return;
+    const u = this.el.querySelector('#dk-st-undo'), r = this.el.querySelector('#dk-st-redo');
+    if (u) u.disabled = !(Editor.undo.length || (this.draw && this.draw.pts.length));
+    if (r) r.disabled = !Editor.redo.length || !!this.draw;
+  },
+  /* a tap on empty space: nothing stays picked until something else is tapped */
+  deselect() {
+    const had = this.sel || this.selItem || this.runSel || this.bar || this.draft;
+    this.sel = null; this.selItem = null; this.runSel = null; this.draft = null; DKPanel.sel = null; DKPanel.selItem = null;
+    if (this.bar) this.closeBar(true);
+    if (had) { this.paint(); this.paintFoot(); }
   },
   drawUndo() { const dr = this.draw; if (!dr) return; dr.pts.pop(); if (!dr.pts.length) { dr.parent = null; dr.via = null; } this.paintDrawBar(); this.paintFoot(); this.paint(); },
   /* an LB at the last point: save what's drawn, then carry on from the same spot on the other side of the wall */
