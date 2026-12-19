@@ -1907,6 +1907,10 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .dk-st-title > div { display: flex; flex-direction: column; min-width: 0; }
 .dk-st-title small { color: #9fb3d1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-st-top .dk-vseg { position: static; transform: none; }
+.dk-st-undo { display: inline-flex; gap: 6px; }
+.dk-ubtn { height: 40px; min-width: 44px; justify-content: center; }
+.dk-ubtn[disabled] { opacity: .38; cursor: default; pointer-events: none; }
+@media (max-width: 560px) { .dk-ubtn span { display: none; } .dk-ubtn { height: 44px; min-width: 44px; padding: 0 12px; } }
 .dk-st-canvas { position: relative; flex: 1; min-height: 0; }
 .dk-st-svg { position: absolute; inset: 0 10px; }
 .dk-st-bars { position: absolute; inset: 0; pointer-events: none; }
@@ -19771,9 +19775,35 @@ const DKArt = {
      A stand-alone JPEG of the Door view with labels, raceway and wall items. No prices are in it. '' if it can't be made. */
   /* does the other side of the wall have anything on it (parts, raceway, wall items)? */
   otherHas(k) { return k.parts.some(p => DoorKit.side(p) === 'in') || DKRuns.list(k).some(r => r.face === 'other') || (k.items || []).some(it => it.face === 'other'); },
+  picScene(k, side, aspect) { return this.scene(k, { id: 'dkpic' + side, mode: side === 'other' ? 'other' : 'door', big: true, labels: true, mag: 1.6, aspect }); },
+  /* where each part sits on the picture (0–1 across and down), for the crew's numbered pins */
+  /* the picture's height ÷ width (so the crew's pins can keep apart) */
+  picRatio(k, side = 'door', aspect = 1.4) { const vb = (this.picScene(k, side, aspect).match(/viewBox="([^"]+)"/) || [])[1]; if (!vb) return 0.72; const v = vb.split(' ').map(Number); return +(v[3] / v[2]).toFixed(4); },
+  pins(k, { aspect = 1.4, side = 'door' } = {}) {
+    /* worked out from the drawing itself (no layout needed, so it also works while the map tool is hidden) */
+    const out = {};
+    try {
+      const svg = this.picScene(k, side, aspect), vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; if (!vb) return out;
+      const [vx, vy, vw, vh] = vb.split(' ').map(Number);
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml'), root = doc.documentElement;
+      const tf = el => { const t = el.getAttribute && el.getAttribute('transform') || ''; let a = 1, e = 0, f = 0;
+        for (const m of t.matchAll(/(translate|scale)\(([^)]*)\)/g)) { const v = m[2].split(/[\s,]+/).filter(Boolean).map(Number);
+          if (m[1] === 'translate') { e += a * (v[0] || 0); f += a * (v[1] || 0); } else a *= v[0] || 1; }
+        return [a, e, f]; };
+      for (const g of root.querySelectorAll('[data-part]')) {
+        if (!/(^|\s)dk-part(\s|$)/.test(g.getAttribute('class') || '') || /(^|\s)far(\s|$)/.test(g.getAttribute('class') || '')) continue;
+        const hit = g.querySelector('.dk-hit'); if (!hit) continue;
+        let x = +hit.getAttribute('x') + +hit.getAttribute('width') / 2, y = +hit.getAttribute('y') + +hit.getAttribute('height') / 2;
+        for (let el = g; el && el !== root; el = el.parentNode) { const [a, e, f] = tf(el); x = a * x + e; y = a * y + f; }
+        const fx = (x - vx) / vw, fy = (y - vy) / vh;
+        if (isFinite(fx) && isFinite(fy) && fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1) out[g.getAttribute('data-part')] = [+fx.toFixed(4), +fy.toFixed(4)];
+      }
+    } catch (e) { console.warn('door pins', e); }
+    return out;
+  },
   async picture(k, { width = 1500, aspect = 1.4, quality = 0.84, side = 'door' } = {}) {
     try {
-      let svg = this.scene(k, { id: 'dkpic' + side, mode: side === 'other' ? 'other' : 'door', big: true, labels: true, mag: 1.6, aspect });
+      let svg = this.picScene(k, side, aspect);
       const vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; if (!vb) return '';
       const [, , vw, vh] = vb.split(' ').map(Number), W = width, H = Math.round(width * vh / vw);
       const css = (document.getElementById('dk-css') || {}).textContent || '';
@@ -20448,6 +20478,7 @@ const DKStage = {
       <div class="dk-st-top">
         <div class="dk-st-title">${typeIconHtml(Reg.type(d.type), 30)}<div><b>${esc(d.label || 'Door kit')}</b><small id="dk-st-sub"></small></div></div>
         <span id="dk-st-vseg">${DKPanel.viewSeg(d.kit, 'stview', DKPanel.fixView(d.kit))}</span>
+        <span class="dk-st-undo" role="group" aria-label="Undo and redo"><button class="dk-big dk-ubtn" id="dk-st-undo" title="Undo the last change (Ctrl+Z)" aria-label="Undo">${ic('ArrowBackUp')}<span>Undo</span></button><button class="dk-big dk-ubtn" id="dk-st-redo" title="Redo (Ctrl+Y)" aria-label="Redo">${ic('ArrowForwardUp')}</button></span>
         <button class="dk-big dk-st-race" id="dk-st-race" aria-pressed="false" title="Draw the conduit or wire mold (Door side or Other side)">${ic('Line')}<span>Raceway</span></button>
         <button class="dk-big dk-st-items" id="dk-st-items" aria-expanded="false" title="Add things on the wall (exit sign, extinguisher…)">${ic('Plus')}<span>Wall items</span></button>
         <button class="dk-big dk-shrink" id="dk-st-done" title="Back to the panel (Esc)">${ic('ArrowsMinimize')}<span>Done</span></button>
@@ -20461,6 +20492,8 @@ const DKStage = {
     el.querySelector('.dk-st-back').onclick = () => this.close();
     el.querySelector('#dk-st-done').onclick = () => this.close();
     el.querySelector('#dk-st-items').onclick = () => this.itemTray();
+    el.querySelector('#dk-st-undo').onclick = () => this.undoStep(false);
+    el.querySelector('#dk-st-redo').onclick = () => this.undoStep(true);
     el.querySelector('#dk-st-race').onclick = () => this.draw ? this.drawEnd() : this.drawStart();
     el.querySelector('#dk-st-vseg').addEventListener('click', e => { const b = e.target.closest('[data-stview]'); if (b) this.setView(b.dataset.stview); });
     if (0) el.querySelectorAll('[data-stview]').forEach(b => b.onclick = () => { DKPanel.view = b.dataset.stview; this.closeBar(true); this.paint(); if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true); });
@@ -20533,6 +20566,7 @@ const DKStage = {
     }
     this.sizeHandles(host);
     if (this.bar) this.placeBar();
+    this.paintUndo();
   },
 
   /* ---------- zoom: pinch, wheel / trackpad, buttons, keys; drag an empty spot to slide around ---------- */
@@ -20613,6 +20647,7 @@ const DKStage = {
     const done = k.parts.filter(p => DoorKit.chosen(p)).length;
     this.el.querySelector('#dk-st-sub').textContent = `${DoorKit.doorInfo(k.door.type)[1]} · ${done} of ${k.parts.length} parts chosen${k.confirmed ? ' · confirmed' : ''}`;
     const foot = this.el.querySelector('#dk-st-foot'), T = Device.touch;
+    this.paintUndo();
     if (this.draw) { foot.innerHTML = `<p class="dk-hint">${esc(this.drawHint())}</p>`; return; }
     const rs = this.runSel && DKRuns.byId(k, this.runSel);
     if (rs) {
@@ -20795,6 +20830,7 @@ const DKStage = {
       if (pan && e && e.pointerId === pan.pid) {
         const pn = pan; pan = null; this.el.classList.remove('panning');
         if (!pn.moved && e.type === 'pointerup') {
+          if (!this.draw) this.deselect();
           const now = Date.now(), l = lastEmpty;
           if (l && now - l.t < 400 && Math.hypot(l.x - e.clientX, l.y - e.clientY) < 30) { lastEmpty = null; this.zoomTo(this.zoom < 3 ? this.zoom * 2 : 1, e.clientX, e.clientY); }
           else lastEmpty = { t: now, x: e.clientX, y: e.clientY };
@@ -20918,6 +20954,29 @@ const DKStage = {
     hold.querySelector('#dk-dr-lb').onclick = () => this.drawLB();
     hold.querySelector('#dk-dr-auto').onclick = () => this.autoLayout();
     hold.querySelector('#dk-dr-done').onclick = () => { if (this.draw && this.draw.pts.length >= 2) this.drawCommit(null); this.drawEnd(); };
+  },
+  /* the Undo / Redo buttons: while a raceway is being drawn Undo takes back the last point, otherwise it steps the whole editor history */
+  undoStep(redo) {
+    if (!this.d) return;
+    if (!redo && this.draw && this.draw.pts.length) { this.drawUndo(); return; }
+    if (this.draw) this.drawEnd();
+    if (this.bar) this.closeBar(true);
+    this.runSel = null; this.selItem = null; this.sel = null; DKPanel.sel = null; DKPanel.selItem = null;
+    if (redo) Editor.doRedo(); else Editor.doUndo();
+    this.paintUndo();
+  },
+  paintUndo() {
+    if (!this.el) return;
+    const u = this.el.querySelector('#dk-st-undo'), r = this.el.querySelector('#dk-st-redo');
+    if (u) u.disabled = !(Editor.undo.length || (this.draw && this.draw.pts.length));
+    if (r) r.disabled = !Editor.redo.length || !!this.draw;
+  },
+  /* a tap on empty space: nothing stays picked until something else is tapped */
+  deselect() {
+    const had = this.sel || this.selItem || this.runSel || this.bar || this.draft;
+    this.sel = null; this.selItem = null; this.runSel = null; this.draft = null; DKPanel.sel = null; DKPanel.selItem = null;
+    if (this.bar) this.closeBar(true);
+    if (had) { this.paint(); this.paintFoot(); }
   },
   drawUndo() { const dr = this.draw; if (!dr) return; dr.pts.pop(); if (!dr.pts.length) { dr.parent = null; dr.via = null; } this.paintDrawBar(); this.paintFoot(); this.paint(); },
   /* an LB at the last point: save what's drawn, then carry on from the same spot on the other side of the wall */
@@ -21298,11 +21357,16 @@ const DKHub = {
               const od = op.devices.find(x => x.id === d.id); if (!od) continue;
               DoorKit.ensure(d, p);
               od.notes = [od.notes, DKHub.fieldNotes(p, d)].filter(Boolean).join('\n\n');
-              const k = d.kit; od.model = `${k.parts.filter(x => DoorKit.chosen(x)).length} of ${k.parts.length} parts picked`;
+              const k = d.kit; od.model = ''; od.manufacturer = '';
               /* the door as the PM laid it out, for the crew's device tab and the install guide */
               od.doorPic = await DKArt.picture(k);
               if (DKArt.otherHas(k)) od.doorPic2 = await DKArt.picture(k, { side: 'other' });
-              od.doorKit = { items: DKItems.list(k).length, raceway: DKRoute.raceway(k).map(r => r.name) };
+              /* the crew's door checklist: every part in install order, with where it goes and its pin on each picture (no prices) */
+              const spec = DoorKit.installSpec(d), other = !!od.doorPic2;
+              od.doorKit = { items: DKItems.list(k).length, raceway: DKRoute.raceway(k).map(r => r.name), raceLines: spec.raceway || [],
+                parts: spec.items.map((q, i) => ({ uid: `${d.id}~${q.id}`, id: q.id, n: i + 1, name: q.name, kind: q.kind, model: q.model || '', line: q.line || '',
+                  cable: q.cable || '', ft: q.ft || 0, side: DoorKit.side(k.parts.find(x => x.id === q.id)) === 'in' ? 'other' : 'door' })),
+                pins: { door: DKArt.pins(k), ...(other ? { other: DKArt.pins(k, { side: 'other' }) } : {}) }, ratio: { door: DKArt.picRatio(k), ...(other ? { other: DKArt.picRatio(k, 'other') } : {}) } };
             }
           }
         } catch (e) { console.warn('door kit field map', e); }

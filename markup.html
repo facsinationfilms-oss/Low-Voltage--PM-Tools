@@ -19775,9 +19775,35 @@ const DKArt = {
      A stand-alone JPEG of the Door view with labels, raceway and wall items. No prices are in it. '' if it can't be made. */
   /* does the other side of the wall have anything on it (parts, raceway, wall items)? */
   otherHas(k) { return k.parts.some(p => DoorKit.side(p) === 'in') || DKRuns.list(k).some(r => r.face === 'other') || (k.items || []).some(it => it.face === 'other'); },
+  picScene(k, side, aspect) { return this.scene(k, { id: 'dkpic' + side, mode: side === 'other' ? 'other' : 'door', big: true, labels: true, mag: 1.6, aspect }); },
+  /* where each part sits on the picture (0–1 across and down), for the crew's numbered pins */
+  /* the picture's height ÷ width (so the crew's pins can keep apart) */
+  picRatio(k, side = 'door', aspect = 1.4) { const vb = (this.picScene(k, side, aspect).match(/viewBox="([^"]+)"/) || [])[1]; if (!vb) return 0.72; const v = vb.split(' ').map(Number); return +(v[3] / v[2]).toFixed(4); },
+  pins(k, { aspect = 1.4, side = 'door' } = {}) {
+    /* worked out from the drawing itself (no layout needed, so it also works while the map tool is hidden) */
+    const out = {};
+    try {
+      const svg = this.picScene(k, side, aspect), vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; if (!vb) return out;
+      const [vx, vy, vw, vh] = vb.split(' ').map(Number);
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml'), root = doc.documentElement;
+      const tf = el => { const t = el.getAttribute && el.getAttribute('transform') || ''; let a = 1, e = 0, f = 0;
+        for (const m of t.matchAll(/(translate|scale)\(([^)]*)\)/g)) { const v = m[2].split(/[\s,]+/).filter(Boolean).map(Number);
+          if (m[1] === 'translate') { e += a * (v[0] || 0); f += a * (v[1] || 0); } else a *= v[0] || 1; }
+        return [a, e, f]; };
+      for (const g of root.querySelectorAll('[data-part]')) {
+        if (!/(^|\s)dk-part(\s|$)/.test(g.getAttribute('class') || '') || /(^|\s)far(\s|$)/.test(g.getAttribute('class') || '')) continue;
+        const hit = g.querySelector('.dk-hit'); if (!hit) continue;
+        let x = +hit.getAttribute('x') + +hit.getAttribute('width') / 2, y = +hit.getAttribute('y') + +hit.getAttribute('height') / 2;
+        for (let el = g; el && el !== root; el = el.parentNode) { const [a, e, f] = tf(el); x = a * x + e; y = a * y + f; }
+        const fx = (x - vx) / vw, fy = (y - vy) / vh;
+        if (isFinite(fx) && isFinite(fy) && fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1) out[g.getAttribute('data-part')] = [+fx.toFixed(4), +fy.toFixed(4)];
+      }
+    } catch (e) { console.warn('door pins', e); }
+    return out;
+  },
   async picture(k, { width = 1500, aspect = 1.4, quality = 0.84, side = 'door' } = {}) {
     try {
-      let svg = this.scene(k, { id: 'dkpic' + side, mode: side === 'other' ? 'other' : 'door', big: true, labels: true, mag: 1.6, aspect });
+      let svg = this.picScene(k, side, aspect);
       const vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; if (!vb) return '';
       const [, , vw, vh] = vb.split(' ').map(Number), W = width, H = Math.round(width * vh / vw);
       const css = (document.getElementById('dk-css') || {}).textContent || '';
@@ -21331,11 +21357,16 @@ const DKHub = {
               const od = op.devices.find(x => x.id === d.id); if (!od) continue;
               DoorKit.ensure(d, p);
               od.notes = [od.notes, DKHub.fieldNotes(p, d)].filter(Boolean).join('\n\n');
-              const k = d.kit; od.model = `${k.parts.filter(x => DoorKit.chosen(x)).length} of ${k.parts.length} parts picked`;
+              const k = d.kit; od.model = ''; od.manufacturer = '';
               /* the door as the PM laid it out, for the crew's device tab and the install guide */
               od.doorPic = await DKArt.picture(k);
               if (DKArt.otherHas(k)) od.doorPic2 = await DKArt.picture(k, { side: 'other' });
-              od.doorKit = { items: DKItems.list(k).length, raceway: DKRoute.raceway(k).map(r => r.name) };
+              /* the crew's door checklist: every part in install order, with where it goes and its pin on each picture (no prices) */
+              const spec = DoorKit.installSpec(d), other = !!od.doorPic2;
+              od.doorKit = { items: DKItems.list(k).length, raceway: DKRoute.raceway(k).map(r => r.name), raceLines: spec.raceway || [],
+                parts: spec.items.map((q, i) => ({ uid: `${d.id}~${q.id}`, id: q.id, n: i + 1, name: q.name, kind: q.kind, model: q.model || '', line: q.line || '',
+                  cable: q.cable || '', ft: q.ft || 0, side: DoorKit.side(k.parts.find(x => x.id === q.id)) === 'in' ? 'other' : 'door' })),
+                pins: { door: DKArt.pins(k), ...(other ? { other: DKArt.pins(k, { side: 'other' }) } : {}) }, ratio: { door: DKArt.picRatio(k), ...(other ? { other: DKArt.picRatio(k, 'other') } : {}) } };
             }
           }
         } catch (e) { console.warn('door kit field map', e); }

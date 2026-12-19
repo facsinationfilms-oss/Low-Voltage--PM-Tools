@@ -8618,6 +8618,335 @@ IG.picHtml = function (z) {
 /* handles for checks from the console / tests */
 queueMicrotask(() => { window.__hub && Object.assign(window.__hub, { DKV, fieldDev: hs }) });
 /* end DKPIC */
+/* ===== Door checklist (Hub) =====
+   A door kit on a visit map opens a checklist instead of one status for the whole door. The door picture gets a numbered pin
+   on every part; each part is a row with its model, where it goes, its cable, a big Done check, step chips (rough-in, cable,
+   mounted), and a camera button that files the photo under that part. Raceway and the door test are rows too.
+   The checks ARE the install guide's steps (same visit-log rows, one per step, so two phones never overwrite each other):
+   ticking here ticks the guide and the other way round. When every step is done the guide marks the door Installed on the map.
+   Partly done doors show a progress ring on the visit map. No prices anywhere. */
+const DKC = {
+ /* the guide for a map plus this job's ticks, for one door */
+ ctx: null, data: null, side: "door", hl: null,
+ jobOf(visitId) { const v = h.sched[visitId], j = v && us(v); return j ? j.id : visitId },
+ load(c) {
+  const key = c.mapId + "/" + c.dev.id;
+  return IG.ensure().then(() => IG.load(c.mapId)).then(raw => ({ key, raw }))
+ },
+ /* the steps for this door, grouped: each part's own steps, then the door's (raceway, test) */
+ model(c, raw) {
+  const j = this.jobOf(c.visitId), v = IG.view(j, c.mapId, raw, !0), dk = c.dev.doorKit || {}, id = c.dev.id;
+  const all = v.g.phases.flatMap(ph => ph.steps.map(s => ({ s, ph: ph.id, st: v.st[s.id] }))).filter(z => z.s.kitId === id);
+  const parts = (dk.parts || []).map(q => {
+   const steps = all.filter(z => z.s.devId === q.uid);
+   return { ...q, steps, done: steps.length > 0 && steps.every(z => z.st.done), some: steps.some(z => z.st.done) }
+  });
+  const door = all.filter(z => z.s.devId === id);
+  const race = door.filter(z => z.s.kind === "conduit"), test = door.filter(z => z.s.kind === "test");
+  const n = all.length, d = all.filter(z => z.st.done).length;
+  return { j, v, raw, parts, race, test, n, d, pseudo: { ctx: { jobId: j, visitId: c.visitId }, data: { [c.mapId]: { raw, v } } } }
+ },
+ /* progress for a door on the visit map (null while the guide is loading or the door has no steps) */
+ progress(mapId, dev, visitId) {
+  if (!IG.api || !dev.doorKit) return null;
+  const raw = this.raws[mapId];
+  if (raw === undefined) {
+   this.raws[mapId] = null;
+   this.load({ mapId, dev, visitId }).then(r => { this.raws[mapId] = r.raw; an.el && an.draw() }, () => { this.raws[mapId] = !1 });
+   return null
+  }
+  if (!raw) return null;
+  try { const m = this.model({ mapId, dev, visitId }, raw); return m.n ? { d: m.d, n: m.n } : null } catch (e) { return null }
+ },
+ raws: {},
+ label(z) {
+  const k = z.s.kind;
+  return k === "box" ? "Rough-in" : k === "pull" ? "Cable" : k === "mount" ? "Mounted" : k === "conduit" ? "Raceway in" : k === "test" ? "Tested" : z.s.title
+ },
+ /* ---------- drawing ---------- */
+ picHtml(t) {
+  const dk = t.doorKit || {}, two = !!(t.doorPic2 && dk.pins && dk.pins.other), side = two ? this.side : "door";
+  const src = side === "other" ? t.doorPic2 : t.doorPic, pins = (dk.pins && dk.pins[side]) || {};
+  if (!src) return "";   /* no picture (older map, or it couldn't be drawn): the checklist still works */
+  const tabs = two ? `<div class="dkc-tabs" role="tablist">${[["door", "Door side"], ["other", "Other side"]].map(([k, l]) => `<button type="button" role="tab" data-dkc="side" data-side="${k}" aria-selected="${side === k}">${l}</button>`).join("")}</div>` : "";
+  const spot = this.spread(pins, (dk.ratio && dk.ratio[side]) || .72);
+  const lines = Object.keys(spot).filter(id => spot[id].moved).map(id => { const a = pins[id], b = spot[id]; return `<line x1="${(a[0] * 100).toFixed(2)}%" y1="${(a[1] * 100).toFixed(2)}%" x2="${(b.x * 100).toFixed(2)}%" y2="${(b.y * 100).toFixed(2)}%"/><circle cx="${(a[0] * 100).toFixed(2)}%" cy="${(a[1] * 100).toFixed(2)}%" r="3"/>` }).join("");
+  const pin = q => { const at0 = spot[q.id]; if (!at0) return ""; const at = [at0.x, at0.y]; return `<button type="button" class="dkc-pin ${q.done ? "done" : q.some ? "some" : ""} ${this.hl === q.uid ? "hl" : ""}" style="left:${(at[0] * 100).toFixed(2)}%;top:${(at[1] * 100).toFixed(2)}%" data-dkc="pin" data-u="${p(q.uid)}" aria-label="${q.n}. ${p(q.name)}${q.done ? ", done" : ""}">${q.done ? f("check") : q.n}</button>` };
+  return `${tabs}<div class="dkc-pic" data-dkc="full" data-src="${src}" data-title="${p((t.label || "Door") + (side === "other" ? " · Other side" : " · Door side"))}"><img src="${src}" alt="${p(t.label || "Door")} layout" draggable="false">${lines ? `<svg class="dkc-lead" aria-hidden="true">${lines}</svg>` : ""}${(this.cur ? this.cur.parts : (dk.parts || []).map(q => ({ ...q }))).map(pin).join("")}<span class="dkp-tag">${f("expand")}Full screen</span></div>`
+ },
+ /* pins that would sit on top of each other are nudged apart (a short line points back to the real spot) */
+ spread(pins, ratio) {
+  const ids = Object.keys(pins), P = ids.map(id => ({ id, x: pins[id][0], y: pins[id][1] * ratio, x0: pins[id][0], y0: pins[id][1] * ratio })), D = .085;
+  for (let it = 0; it < 60; it++) {
+   let moved = !1;
+   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+    const a = P[i], b = P[j]; let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy);
+    if (d >= D) continue;
+    if (d < 1e-4) { dx = 1; dy = 0 } else { dx /= d; dy /= d }
+    const push = (D - d) / 2 + 1e-4;
+    a.x -= dx * push; a.y -= dy * push; b.x += dx * push; b.y += dy * push; moved = !0
+   }
+   for (const q of P) { q.x = Math.min(.96, Math.max(.04, q.x)); q.y = Math.min(ratio * .96, Math.max(ratio * .04, q.y)) }
+   if (!moved) break
+  }
+  const o = {};
+  for (const q of P) o[q.id] = { x: q.x, y: q.y / ratio, moved: Math.hypot(q.x - q.x0, q.y - q.y0) > .012 };
+  return o
+ },
+ stepChips(zs) {
+  return zs.map(z => `<button type="button" class="dkc-chip ${z.st.done ? "on" : ""}" data-dkc="step" data-s="${p(z.s.id)}" aria-pressed="${z.st.done}">${z.st.done ? f("check") : ""}${p(this.label(z))}</button>`).join("")
+ },
+ rowHtml(q, row) {
+  const ph = ((row && row.photos) || []).filter(x => String(x.name || "").startsWith(q.name + " — "));
+  const sub = [q.line, q.cable ? `${q.cable}${q.ft ? " · " + q.ft + " ft" : ""}` : ""].filter(Boolean);
+  return `<div class="dkc-row ${q.done ? "done" : ""} ${this.hl === q.uid ? "hl" : ""}" data-u="${p(q.uid)}">
+   <button type="button" class="dkc-ck" data-dkc="part" data-u="${p(q.uid)}" role="checkbox" aria-checked="${q.done}" aria-label="${p(q.name)} done">${f("check")}</button>
+   <div class="dkc-tx"><button type="button" class="dkc-nm" data-dkc="locate" data-u="${p(q.uid)}"><span class="dkc-n">${q.n}</span><b>${p(q.name)}</b>${q.side === "other" ? '<em>other side</em>' : ""}</button>
+    ${q.model ? `<small class="dkc-model">${p(q.model)}</small>` : ""}${sub.map(s => `<small>${p(s)}</small>`).join("")}
+    <div class="dkc-chips">${this.stepChips(q.steps)}<label class="dkc-cam" aria-label="Photo of the ${p(q.name)}" title="Photo of the ${p(q.name)}">${f("camera")}<input type="file" accept="image/*" capture="environment" data-dkc-file="${p(q.uid)}" data-name="${p(q.name)}" hidden></label></div>
+    ${ph.length ? `<div class="dkc-ph">${ph.map(x => `<button type="button" data-dkc="photo" data-id="${p(x.id)}">${x.thumb ? `<img src="${x.thumb}" alt="">` : f("file")}</button>`).join("")}</div>` : ""}</div>
+</div>`
+ },
+ doorRow(key, title, sub, zs) {
+  if (!zs.length) return "";
+  const done = zs.every(z => z.st.done);
+  return `<div class="dkc-row door ${done ? "done" : ""}"><button type="button" class="dkc-ck" data-dkc="door" data-k="${key}" role="checkbox" aria-checked="${done}" aria-label="${p(title)} done">${f("check")}</button>
+   <div class="dkc-tx"><b class="dkc-t">${p(title)}</b>${sub.map(s => `<small>${p(s)}</small>`).join("")}</div></div>`
+ },
+ listHtml(t, m, row) {
+  const dk = t.doorKit || {}, pct = m.n ? Math.round(m.d / m.n * 100) : 0, inst = Mi(this.ctx.mapId, t) === "installed";
+  return `<div class="dkc-head"><div class="dp-l">Door checklist</div><span class="dkc-count">${m.d} of ${m.n} done</span></div>
+   <div class="dkc-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+   ${!inst && m.n && m.d === m.n ? `<div class="dkc-finish"><div>${f("done")}<span><b>Everything on this door is checked.</b> Mark it Installed and add a photo of the finished door.</span></div><button type="button" class="btn primary" data-dkc="finish">${f("done")}Mark door installed</button></div>` : ""}
+   ${inst ? `<div class="dkc-note">${f("done")}<span>This door is marked <b>Installed</b>. To change the checklist, set the status below to Not done.</span></div>` : ""}
+   <div class="dkc-list">${m.parts.map(q => this.rowHtml(q, row)).join("")}
+   ${this.doorRow("race", "Raceway", (dk.raceLines || []).slice(0, 3), m.race)}
+   ${this.doorRow("test", "Test the door", ["Badge in, push to exit, prop the door for the alarm, lock releases and relocks"], m.test)}</div>`
+ },
+ /* the device tab for a door kit */
+ decorate(sheet) {
+  const c = sheet.ctx, t = c && c.dev, body = sheet.el && sheet.el.querySelector(".dp-body");
+  if (!t || !body || !t.doorKit || !(t.doorKit.parts || []).length) { this.ctx = null; return }
+  const same = this.ctx && this.ctx.mapId === c.mapId && this.ctx.dev.id === t.id;
+  if (!same) { this.side = "door"; this.hl = null; this.cur = null }
+  this.ctx = c;
+  /* the plan's long install notes fold away (the checklist says the same thing, part by part) */
+  const note = body.querySelector(".dp-note");
+  note && !note.closest("details") && (note.outerHTML = `<details class="dkc-notes"><summary>All install notes from the plan</summary>${note.outerHTML}</details>`);
+  let sec = body.querySelector(".dp-door");
+  sec || (sec = document.createElement("div"), sec.className = "dp-sec dp-door", body.insertBefore(sec, body.firstChild));
+  sec.classList.add("dkc");
+  sec.innerHTML = `<div class="dkc-picw">${this.picHtml(t)}</div><div class="dkc-body">${this.cur ? this.listHtml(t, this.cur, sheet.row()) : '<div class="dkc-wait"><span class="spin"></span>Loading the checklist…</div>'}</div>`;
+  /* issue: name the part in one tap */
+  const iss = body.querySelector("[data-dpf=issue]");
+  iss && !body.querySelector(".dkc-iss") && iss.insertAdjacentHTML("afterend", `<div class="dkc-iss">${t.doorKit.parts.map(q => `<button type="button" class="dkc-chip" data-dkc="iss" data-name="${p(q.name)}">${p(q.name)}</button>`).join("")}</div>`);
+  /* a progress line above the status buttons */
+  if (this.cur && this.cur.d > 0 && this.cur.d < this.cur.n && Mi(c.mapId, t) !== "installed") {
+   const stl = body.querySelector(".dp-st"); stl && stl.previousElementSibling && (stl.previousElementSibling.innerHTML = `Status <em>— in progress, ${this.cur.d} of ${this.cur.n} done</em>`)
+  }
+  this.refresh(sheet)
+ },
+ refresh(sheet) {
+  const c = this.ctx; if (!c) return;
+  this.load(c).then(r => {
+   if (this.ctx !== c || !sheet.el || !sheet.el.classList.contains("open")) return;
+   this.raws[c.mapId] = r.raw;
+   const m = this.model(c, r.raw), was = this.cur && JSON.stringify([this.cur.d, this.cur.parts.map(q => q.done + "" + q.some)]);
+   this.cur = m;
+   if (was !== JSON.stringify([m.d, m.parts.map(q => q.done + "" + q.some)]) || sheet.el.querySelector(".dkc-wait")) this.paint(sheet)
+  }, e => {
+   const w = sheet.el && sheet.el.querySelector(".dkc-wait");
+   w && (w.innerHTML = `${f("warn")}<span>${p(e.message || "Couldn’t load the checklist")}</span>`)
+  })
+ },
+ paint(sheet) {
+  const c = this.ctx, t = c && c.dev, sec = sheet.el && sheet.el.querySelector(".dkc"); if (!sec || !this.cur) return;
+  sec.querySelector(".dkc-picw").innerHTML = this.picHtml(t);
+  sec.querySelector(".dkc-body").innerHTML = this.listHtml(t, this.cur, sheet.row());
+  const stl = sheet.el.querySelector(".dp-st");
+  if (stl && stl.previousElementSibling) {
+   const inP = this.cur.d > 0 && this.cur.d < this.cur.n && Mi(c.mapId, t) !== "installed";
+   stl.previousElementSibling.innerHTML = inP ? `Status <em>— in progress, ${this.cur.d} of ${this.cur.n} done</em>` : "Status"
+  }
+ },
+ /* ---------- ticking ---------- */
+ tick(sheet, ids, want) {
+  const c = this.ctx, m = this.cur; if (!c || !m) return;
+  if (Mi(c.mapId, c.dev) === "installed") { x("This door is marked Installed. Set it to Not done first to change the checklist."); return }
+  const flip = ids.filter(sid => { const st = m.v.st[sid]; return st && !!st.done !== want && !(st.der && !st.row) });
+  if (!flip.length) return;
+  const before = Mi(c.mapId, c.dev);
+  for (const sid of flip) IG.toggle(m.pseudo, c.mapId, sid);
+  this.cur = this.model(c, m.raw);
+  for (const v of IG.views) try { IG.paint(v) } catch (e) {}
+  try { an.el && an.draw() } catch (e) {}
+  if (before !== "installed" && Mi(c.mapId, c.dev) === "installed") { sheet.render(); const ph = sheet.el.querySelector("#dp-photos"); ph && ph.scrollIntoView({ block: "nearest", behavior: "smooth" }); return }
+  this.paint(sheet)
+ },
+ stepsOf(u) { const q = this.cur && this.cur.parts.find(z => z.uid === u); return q ? q : null },
+ locate(sheet, u, from) {
+  this.hl = u;
+  const q = this.stepsOf(u), dk = this.ctx.dev.doorKit || {};
+  if (q && from === "row" && this.ctx.dev.doorPic2 && dk.pins && dk.pins.other) {
+   const on = (dk.pins[this.side] || {})[q.id], other = this.side === "door" ? "other" : "door";
+   !on && (dk.pins[other] || {})[q.id] && (this.side = other)
+  }
+  this.paint(sheet);
+  const el = from === "pin" ? sheet.el.querySelector(`.dkc-row[data-u="${CSS.escape(u)}"]`) : sheet.el.querySelector(`.dkc-pin[data-u="${CSS.escape(u)}"]`);
+  el && el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  clearTimeout(this._hl); this._hl = setTimeout(() => { this.hl = null; sheet.el && sheet.el.querySelectorAll(".dkc .hl").forEach(e => e.classList.remove("hl")) }, 2400)
+ },
+ async photo(sheet, input) {
+  const c = this.ctx, files = [...input.files || []], u = input.dataset.dkcFile, nm = input.dataset.name;
+  input.value = ""; if (!files.length || !c) return;
+  const row = sheet.el.querySelector(`.dkc-row[data-u="${CSS.escape(u)}"] .dkc-tx`);
+  row && row.insertAdjacentHTML("beforeend", '<div class="dkc-ph up"><span class="dp-up"><span class="spin"></span></span></div>');
+  const got = await xd(files, "visits/" + c.visitId + "/devices");
+  if (!got.length) { const s = sheet.el && sheet.el.querySelector(".dkc-ph.up"); s && s.remove(); return }
+  /* the part goes in the photo's name ("Card reader — IMG_1234.jpg"): it travels with the photo to the map and the office */
+  const tagged = got.map(g => ({ ...g, name: (nm + " — " + (g.name || "photo")).slice(0, 200) }));
+  if (sheet.ctx !== c) { const r = h.visitlog[Ls(c.mapId, c.dev.id)]; Ha({ id: Ls(c.mapId, c.dev.id), photos: [...(r && r.photos) || [], ...tagged], at: Date.now() }), sn.queue(c.mapId); return }
+  sheet.flush();
+  const r = sheet.row();
+  sheet.save({ photos: [...(r && r.photos) || [], ...tagged] });
+  x(`Photo added to the ${nm}`);
+  sheet.render()
+ },
+ click(sheet, e) {
+  const b = e.target.closest("[data-dkc]"); if (!b || !this.ctx) return !1;
+  const k = b.dataset.dkc, m = this.cur;
+  e.stopPropagation();
+  if (k === "side") { this.side = b.dataset.side; this.paint(sheet); return !0 }
+  if (k === "full") { DKV.open(b.dataset.src, b.dataset.title); return !0 }
+  if (k === "pin") { this.locate(sheet, b.dataset.u, "pin"); return !0 }
+  if (k === "locate") { this.locate(sheet, b.dataset.u, "row"); return !0 }
+  if (k === "iss") { const ta = sheet.el.querySelector("[data-dpf=issue]"); if (ta) { const pre = b.dataset.name + ": "; ta.value.startsWith(pre) || (ta.value = pre + ta.value.replace(/^[^:\n]{1,40}:\s*/, "")); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); sheet.later("issue", ta.value) } return !0 }
+  if (k === "finish") { const ib = sheet.el.querySelector("[data-dp=st][data-st=installed]"); ib && ib.click(); return !0 }
+  if (k === "photo") { const r = sheet.row(), ph = r && r.photos.find(z => z.id === b.dataset.id); ph && hs.viewFile(ph); return !0 }
+  if (!m) { x("Still loading the checklist…"); return !0 }
+  if (k === "step") { const st = m.v.st[b.dataset.s]; st && this.tick(sheet, [b.dataset.s], !st.done); return !0 }
+  if (k === "part") { const q = this.stepsOf(b.dataset.u); q && this.tick(sheet, q.steps.map(z => z.s.id), !q.done); return !0 }
+  if (k === "door") { const zs = b.dataset.k === "race" ? m.race : m.test; this.tick(sheet, zs.map(z => z.s.id), !zs.every(z => z.st.done)); return !0 }
+  return !1
+ }
+};
+/* hook the device tab (after the door picture block) */
+{
+ const r = hs.render;
+ hs.render = function () {
+  r.apply(this, arguments);
+  try { DKC.decorate(this) } catch (e) { console.warn("door checklist", e) }
+ };
+ const st = hs.refreshState;
+ hs.refreshState = function () {
+  st.apply(this, arguments);
+  try { DKC.ctx && this.ctx && this.ctx.dev && this.ctx.dev.id === DKC.ctx.dev.id && DKC.refresh(this) } catch (e) {}
+ };
+ let bound = !1;
+ const o = hs.open;
+ hs.open = function () {
+  o.apply(this, arguments);
+  if (!bound && this.el) {
+   bound = !0;
+   this.el.addEventListener("click", e => { DKC.click(hs, e) }, !0);
+   this.el.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".dkc-pic")) { e.preventDefault(); DKC.click(hs, e) } }, !0);
+   this.el.addEventListener("change", e => { const i = e.target; i.matches && i.matches("[data-dkc-file]") && (e.stopPropagation(), DKC.photo(hs, i)) }, !0)
+  }
+ }
+}
+/* the visit map: a door that's partly done gets a progress ring and counts as in progress */
+{
+ const d = an.draw;
+ an.draw = function () {
+  d.apply(this, arguments);
+  try {
+   const sl = this.slides()[this.i]; if (!sl || !sl.plan || !this.el) return;
+   let part = 0;
+   for (const dv of sl.plan.devices) {
+    if (!dv.doorKit) continue;
+    const s = Mi(sl.mapId, dv); if (s === "installed" || s === "issue" || s === "other") continue;
+    const g = DKC.progress(sl.mapId, dv, this.visitId); if (!g || !g.d || g.d >= g.n) continue;
+    const b = this.el.querySelector(`.fv-dev[data-dev="${CSS.escape(dv.id)}"]`); if (!b) continue;
+    part++;
+    b.classList.add("st-part"); b.style.setProperty("--pp", (g.d / g.n).toFixed(3));
+    b.title = `${dv.label} · ${dv.typeName} · in progress, ${g.d} of ${g.n} done`;
+    b.setAttribute("aria-label", `${dv.label}, ${dv.typeName}, in progress, ${g.d} of ${g.n} done`);
+   }
+   const lg = this.el.querySelector(".fv-legend");
+   if (part && lg && !lg.querySelector(".st-part")) {
+    const a = lg.querySelector(".st-installed"); a && a.insertAdjacentHTML("beforebegin", `<span class="fl-i st-part"><i></i>${part} in progress</span>`);
+    /* those doors aren't "to do" any more */
+    const td = lg.querySelector(".st-planned"); td && (td.innerHTML = td.innerHTML.replace(/(\d+)( to do)/, (m0, n, t) => Math.max(0, +n - part) + t))
+   }
+  } catch (e) { console.warn("door progress", e) }
+ }
+}
+{
+ const st = document.createElement("style");
+ st.id = "dkc-css";
+ st.textContent = `.dkc{gap:10px}
+.dkc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--surface-2)}
+.dkc-tabs button{min-height:40px;border-radius:9px;font-weight:600;font-size:13.5px;color:var(--muted);transition:background .18s,color .18s}
+.dkc-tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.dkc-pic{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line,#2a3342);background:#0d1320;cursor:zoom-in;margin-top:8px}
+.dkc-pic img{display:block;width:100%;height:auto;user-select:none}
+.dkc-pic .dkp-tag{pointer-events:none}
+.dkc-lead{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.dkc-lead line{stroke:#fff;stroke-width:1.6;stroke-dasharray:3 2;filter:drop-shadow(0 0 1px rgba(0,0,0,.8))}
+.dkc-lead circle{fill:#F39A1E;stroke:#0f172a;stroke-width:1.2}
+.dkc-pin{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#111827;font:800 13px/1 var(--f-body,system-ui);border:2px solid #0f172a;box-shadow:0 2px 8px rgba(0,0,0,.45);transition:transform .18s,background .18s;z-index:2}
+.dkc-pin::after{content:"";position:absolute;inset:-9px;border-radius:50%}
+.dkc-pin svg{width:16px;height:16px}
+.dkc-pin.some{background:#fde68a}
+.dkc-pin.done{background:#16a34a;color:#fff;border-color:#0b5d2c}
+.dkc-pin.hl{animation:dkcPulse 1.1s ease 2}
+@keyframes dkcPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}40%{transform:translate(-50%,-50%) scale(1.45);box-shadow:0 0 0 8px rgba(243,154,30,.45)}}
+.dkc-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:4px}
+.dkc-count{font-size:13px;font-weight:700;color:var(--ink-2)}
+.dkc-bar{height:7px;border-radius:4px;background:var(--sunken);overflow:hidden}.dkc-bar i{display:block;height:100%;background:#16a34a;transition:width .35s ease}
+.dkc-note{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;border-radius:10px;background:var(--ok-soft);font-size:13px}.dkc-note svg{width:16px;height:16px;flex:none;color:var(--ok);margin-top:1px}
+.dkc-list{display:flex;flex-direction:column;gap:6px}
+.dkc-row{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);transition:background .2s,border-color .2s}
+.dkc-row.done{background:var(--ok-soft);border-color:transparent}
+.dkc-row.hl{border-color:#F39A1E;box-shadow:0 0 0 2px rgba(243,154,30,.35)}
+.dkc-ck{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line-2);color:var(--line-2);background:var(--surface);transition:background .18s,border-color .18s,transform .12s}
+.dkc-ck svg{width:22px;height:22px}
+.dkc-ck:active{transform:scale(.92)}
+.dkc-row.done .dkc-ck{background:#16a34a;border-color:#16a34a;color:#fff}
+.dkc-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dkc-nm{display:flex;align-items:center;gap:7px;text-align:left;padding:0;min-height:28px;color:var(--ink)}
+.dkc-nm b,.dkc-t{font-size:15px;font-weight:700}
+.dkc-nm em{font-style:normal;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.dkc-n{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#111827;border:1.5px solid #0f172a;font:800 11.5px/1 var(--f-body,system-ui);flex:none}
+.dkc-row.done .dkc-n{background:#16a34a;color:#fff;border-color:#0b5d2c}
+.dkc-tx small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.dkc-tx small.dkc-model{color:var(--ink-2);font-weight:600}
+.dkc-chips,.dkc-iss{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.dkc-chip{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:6px 11px;border-radius:999px;border:1.5px solid var(--line-2);background:var(--surface);font-size:12.5px;font-weight:600;color:var(--ink-2);transition:background .15s,border-color .15s}
+.dkc-chip svg{width:14px;height:14px}
+.dkc-chip.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.dkc-cam{width:44px;height:36px;border-radius:999px;margin-left:auto;display:grid;place-items:center;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);cursor:pointer}
+.dkc-cam svg{width:19px;height:19px}
+.dkc-chips .dkc-cam{flex:none}
+.dkc-ph{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px}
+.dkc-ph button,.dkc-ph .dp-up{aspect-ratio:1;border-radius:7px;overflow:hidden;background:var(--sunken);display:grid;place-items:center;border:1px solid var(--line)}
+.dkc-ph img{width:100%;height:100%;object-fit:cover}
+.dkc-row.door .dkc-tx{padding-top:10px}
+.dkc-finish{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:12px;background:var(--ok-soft);border:1px solid rgba(22,163,74,.35);animation:dkcIn .3s ease}
+.dkc-finish>div{display:flex;gap:8px;align-items:flex-start;font-size:13.5px}.dkc-finish>div svg{width:18px;height:18px;flex:none;color:var(--ok);margin-top:1px}
+.dkc-finish .btn{min-height:46px;justify-content:center}
+@keyframes dkcIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.dkc-wait{display:flex;align-items:center;gap:8px;padding:14px;color:var(--muted);font-size:13.5px}
+.dkc-wait svg{width:16px;height:16px}
+.dkc-notes summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-2);padding:8px 2px;min-height:36px}
+.dkc-notes[open] summary{margin-bottom:6px}
+@media(hover:hover){.dkc-ck:hover{border-color:#16a34a}.dkc-chip:hover{border-color:var(--ink-2)}.dkc-cam:hover{border-color:var(--ink-2)}.dkc-pin:hover{transform:translate(-50%,-50%) scale(1.12)}}
+.fv-dev.st-part .fv-ic{background:conic-gradient(#16a34a calc(var(--pp,0)*1turn),#7b8291 0)}
+.fl-i.st-part i{background:conic-gradient(#16a34a 50%,#8a8f98 0)}`;
+ document.head.appendChild(st);
+}
+queueMicrotask(() => { window.__hub && Object.assign(window.__hub, { DKC }) });
+/* end DKC */
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
 
 </script>
