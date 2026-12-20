@@ -838,6 +838,26 @@ html.phone .run-fly.in { transform: none; }
 .lb-wt .seg { display: flex; }
 .lb-wt .seg button { flex: 1; justify-content: center; padding: 0 6px; text-transform: none; letter-spacing: 0; }
 .wt-sw { display: inline-block; width: 12px; height: 6px; border-radius: 2px; }
+/* wall kinds: solid far out, layers when closer, studs and block cores up close */
+#l-layout .lw { fill: var(--pc); transition: fill .25s ease; }
+svg[data-wz="1"] #l-layout .lw, svg[data-wz="2"] #l-layout .lw { fill: var(--bc); }
+#l-layout .lw-d { pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
+svg[data-wz="1"] #l-layout .lw-d1, svg[data-wz="2"] #l-layout .lw-d1, svg[data-wz="2"] #l-layout .lw-d2 { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+#l-layout .lw-ins { opacity: 0; transition: opacity .25s ease; }
+svg[data-wz="2"] #l-layout .lw-ins { opacity: 1; }
+#l-layout .lw-ol { pointer-events: none; }
+.wk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.wk { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 4px 6px; align-items: center; min-height: 58px; padding: 7px 8px; border-radius: 11px; border: 1.5px solid var(--line); background: var(--surface-2, var(--panel-2, rgba(255,255,255,.03))); color: var(--ink, inherit); text-align: left; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .2s; text-transform: none; letter-spacing: 0; }
+.wk-pv { grid-column: 1 / -1; display: block; height: 18px; border-radius: 4px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.wk-pv svg { display: block; width: 100%; height: 100%; }
+.wk-n { font-size: 12px; font-weight: 700; line-height: 1.2; min-width: 0; }
+.wk-t { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.wk.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+@media (hover: hover) { .wk:not(.on):hover { border-color: var(--line-2, var(--muted)); } }
+html.phone .wk { min-height: 62px; }
+.pb-gi.wallt.wk-pv { width: 44px; height: 22px; padding: 0; border-radius: 5px; }
+.ly-flip { margin-top: 6px; width: 100%; justify-content: center; }
+
 .lay-tile { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px rgba(15,23,42,.12); flex: none; overflow: hidden; }
 .lay-tile svg { display: block; }
 .lay-tile.big { width: 44px; height: 44px; border-radius: 11px; }
@@ -7216,6 +7236,9 @@ const MapView = {
   setView(k, tx, ty) { this.k = k; this.tx = tx; this.ty = ty; this.applyView(); },
   applyView() {
     this.vp.setAttribute('transform', `matrix(${this.k} 0 0 ${this.k} ${this.tx} ${this.ty})`);
+    /* walls: solid when far out, layers when closer, studs and block cores up close */
+    const wz = this.k >= 3.6 ? '2' : this.k >= 2.3 ? '1' : '0';
+    if (this.svg.dataset.wz !== wz) this.svg.dataset.wz = wz;
     $('#zoom-pct').textContent = Math.round(this.k * 100 / (this.fitK() || 1)) + '%';
     this.renderSel();
     this.renderTemp();
@@ -13216,11 +13239,21 @@ const FamPick = {
   },
 };
 
+/* wall kinds: drawn like construction drawings */
+/* layers go from one face to the other: [material, inches]. "side" kinds have a weather face (siding / plywood) that goes outside.
+   fill = the solid colour when zoomed out (and on printouts); base = the colour behind the detail when zoomed in. */
 const WALL_TYPES = [
-  { id: 'exterior', name: 'Exterior', t: 6, fill: '#2b313b' },
-  { id: 'interior', name: 'Interior', t: 4.5, fill: '#4a5361' },
-  { id: 'half', name: 'Half', t: 4, fill: '#9aa3b0' },
+  { id: 'interior', name: 'Wood studs + sheetrock', short: 'Wood studs', t: 4.5, fill: '#4a5361', base: '#fbf6ec', layers: [['gyp', .5], ['wood', 3.5], ['gyp', .5]] },
+  { id: 'metal', name: 'Metal studs + sheetrock', short: 'Metal studs', t: 4.875, fill: '#3d4f66', base: '#f6f8fb', layers: [['gyp', .625], ['metal', 3.625], ['gyp', .625]] },
+  { id: 'exterior', name: 'Exterior · siding', short: 'Exterior siding', t: 6, fill: '#2b313b', base: '#fbf6ec', side: true, layers: [['siding', .75], ['ply', .5], ['wood', 4.25, 'insul'], ['gyp', .5]] },
+  { id: 'plywood', name: 'Plywood on studs', short: 'Plywood', t: 4.25, fill: '#7a5a3a', base: '#fbf6ec', side: true, layers: [['ply', .75], ['wood', 3.5]] },
+  { id: 'cmu', name: 'Concrete block', short: 'Concrete block', t: 8, fill: '#59616c', base: '#d6dae0', layers: [['cmu', 8]] },
+  { id: 'concrete', name: 'Poured concrete', short: 'Poured concrete', t: 8, fill: '#6b7179', base: '#dcdfe3', layers: [['conc', 8]] },
+  { id: 'brick', name: 'Brick', short: 'Brick', t: 4, fill: '#86392d', base: '#dba08b', layers: [['brick', 4]] },
+  { id: 'half', name: 'Half wall', short: 'Half wall', t: 4, fill: '#9aa3b0', base: '#fbfaf7', layers: [['gyp', .5], ['wood', 3], ['gyp', .5]] },
 ];
+/* 4.875 → 4⅞″ */
+const wallIn = v => { const w = Math.floor(v + 1e-6), f = Math.round((v - w) * 8); return (f === 8 ? w + 1 : w || (f ? '' : 0)) + (f && f < 8 ? ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'][f] : '') + '″'; };
 const WALL_BY_ID = Object.fromEntries(WALL_TYPES.map(w => [w.id, w]));
 
 const ROOM_PRESETS = [
@@ -13403,6 +13436,115 @@ const Layout = {
     return false;
   },
 
+  /* which face of a wall is outside (for siding / plywood): away from the rooms; "flip" turns it round */
+  wallOut(plan, w, f) {
+    const m = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], d = f.t / 2 + 6;
+    const pA = [m[0] + f.nx * d, m[1] + f.ny * d], pB = [m[0] - f.nx * d, m[1] - f.ny * d];
+    const inR = p => (plan.layout.rooms || []).some(r => r.pts.length > 2 && this.inPoly(p, r.pts));
+    const a = inR(pA), b = inR(pB);
+    let s;
+    if (a !== b) s = a ? -1 : 1;
+    else { const bb = this.contentBBox(plan), c = bb ? [bb.x + bb.w / 2, bb.y + bb.h / 2] : m; s = dist(pA, c) >= dist(pB, c) ? 1 : -1; }
+    return w.flip ? -s : s;
+  },
+  /* the inside of one wall, drawn in its own frame: [layers + hatching, studs / block cores] */
+  wallDetail(plan, w, count, sfx = '') {
+    const ty = this.wallType(w), f = this.wallFrame(w), L = f.L, t = f.t, h = t / 2;
+    if (!ty.layers || L < 1) return ['', ''];
+    const sg = ty.side ? -this.wallOut(plan, w, f) : 1;
+    /* each end: free (stop at the end), an L corner (mitre so the layers wrap round), or a T / crossing (stop at the other wall's face) */
+    const ends = [[w.a, 1], [w.b, -1]].map(([p, dir]) => {
+      if (!this.endJoined(plan, w, p, count)) return { x: 0 };
+      const key = this.key(p), others = plan.layout.walls.filter(o => o !== w && (this.key(o.a) === key || this.key(o.b) === key));
+      if (others.length !== 1 || (count.get(key) || 0) !== 2) return { x: h };
+      const o = others[0], q = this.key(o.a) === key ? o.b : o.a, ol = dist(p, q) || 1;
+      const dA = [f.ux * dir, f.uy * dir], dB = [(q[0] - p[0]) / ol, (q[1] - p[1]) / ol];
+      if (Math.abs(dA[0] * dB[1] - dA[1] * dB[0]) < .05) return { x: 0 };   /* straight on: no corner */
+      /* mitre line along the bisector, in this wall's frame (y flipped like the drawing) */
+      const m = [dA[0] + dB[0], dA[1] + dB[1]], ml = Math.hypot(m[0], m[1]) || 1;
+      return { x: -h * 1.5, m: [(m[0] * f.ux + m[1] * f.uy) / ml, (m[0] * f.nx + m[1] * f.ny) * sg / ml], d: [dir, 0] };
+    });
+    const x0 = ends[0].x, x1 = L - ends[1].x; if (x1 - x0 < .5) return ['', ''];
+    /* the clip shape: the wall strip, cut by any mitre lines */
+    let clip = '';
+    if (ends[0].m || ends[1].m) {
+      let poly = [[x0, -h], [x1, -h], [x1, h], [x0, h]];
+      ends.forEach((e, i) => {
+        if (!e.m) return;
+        const c = i ? [L, 0] : [0, 0], side = p => (e.m[0] * (p[1] - c[1]) - e.m[1] * (p[0] - c[0]));
+        const keep = side([c[0] + e.d[0], c[1]]) >= 0 ? 1 : -1, out = [];
+        for (let j = 0; j < poly.length; j++) {
+          const A = poly[j], B = poly[(j + 1) % poly.length], sa = side(A) * keep, sb = side(B) * keep;
+          if (sa >= 0) out.push(A);
+          if ((sa >= 0) !== (sb >= 0)) { const tt = sa / (sa - sb); out.push([A[0] + (B[0] - A[0]) * tt, A[1] + (B[1] - A[1]) * tt]); }
+        }
+        poly = out;
+      });
+      const id = 'lwc-' + w.id + sfx;
+      clip = `<clipPath id="${id}"><path d="M${poly.map(p => p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join('L')}Z"/></clipPath>`;
+      clip = [clip, ` clip-path="url(#${id})"`];
+    }
+    const tr = `matrix(${f.ux} ${f.uy} ${f.nx * sg} ${f.ny * sg} ${w.a[0] + f.nx * sg * 0} ${w.a[1]})`;
+    /* layers scaled to this wall's real thickness */
+    const tot = ty.layers.reduce((a, l) => a + l[1], 0), k = t / tot;
+    let y = -h, a1 = '', a2 = '';
+    const ns = ' vector-effect="non-scaling-stroke"', ln = (yy, c = '#8a94a2', wd = .8) => `<path d="M${x0} ${yy}H${x1}" stroke="${c}" stroke-width="${wd}"${ns}/>`;
+    const rect = (ya, yb, fill) => `<rect x="${x0}" y="${ya}" width="${x1 - x0}" height="${yb - ya}" fill="${fill}"/>`;
+    const studXs = sp => { const xs = [x0 + .75]; for (let x = Math.ceil((x0 + 1.5) / sp) * sp; x < x1 - 2.25; x += sp) xs.push(x); xs.push(x1 - .75); return xs; };
+    ty.layers.forEach(([m, th, extra], i) => {
+      const ya = y, yb = y + th * k; y = yb;
+      const last = i === ty.layers.length - 1;
+      if (m === 'gyp') a1 += rect(ya, yb, '#f1f2f4');
+      else if (m === 'ply') a1 += rect(ya, yb, '#e7c995') + ln(ya + (yb - ya) / 3, '#b88f57', .5) + ln(ya + (yb - ya) * 2 / 3, '#b88f57', .5);
+      else if (m === 'siding') {
+        let d = `M${x0} ${ya}`; for (let x = x0; x < x1; x += 6) { const e = Math.min(x + 6, x1); d += `L${e} ${yb - (yb - ya) * .15}L${e} ${ya}`; }
+        a1 += rect(ya, yb, '#e3e7ec') + `<path d="${d}" fill="none" stroke="#7d8896" stroke-width=".7"${ns}/>`;
+      } else if (m === 'cmu') {
+        a1 += rect(ya, yb, `url(#lw-hatch${sfx})`);
+        let joints = '', cores = '';
+        const fs = Math.min(1.25, (yb - ya) * .17);
+        for (let x = x0; x < x1 - .5; x += 16) {
+          const e = Math.min(x + 16, x1);
+          if (x > x0) joints += `M${x} ${ya}V${yb}`;
+          const len = e - x, web = 1, cl = (len - 3 * web) / 2;
+          if (cl > 1.5) for (let c = 0; c < 2; c++) cores += `<rect x="${x + web + c * (cl + web)}" y="${ya + fs}" width="${cl}" height="${yb - ya - 2 * fs}" rx="1" fill="#fff" stroke="#8e96a1" stroke-width=".6"${ns}/>`;
+        }
+        a1 += (joints ? `<path d="${joints}" stroke="#7f8893" stroke-width=".9"${ns}/>` : '') + cores;
+      } else if (m === 'conc') a1 += rect(ya, yb, `url(#lw-conc${sfx})`);
+      else if (m === 'brick') a1 += rect(ya, yb, `url(#lw-brick${sfx})`);
+      else if (m === 'wood' || m === 'metal') {
+        const H = yb - ya, mid = (ya + yb) / 2;
+        if (extra === 'insul') {
+          let d = '', up = true, p = Math.max(2, H * .7);
+          for (let x = x0; x < x1; x += p / 2) { const e = Math.min(x + p / 2, x1); d += `${x === x0 ? `M${x} ${mid}` : ''}Q${x + p / 4} ${up ? ya + H * .12 : yb - H * .12} ${e} ${mid}`; up = !up; }
+          a1 += `<path class="lw-ins" d="${d}" fill="none" stroke="#e58fa3" stroke-width="1.1"${ns}/>`;
+        }
+        let st = '', xs = '';
+        for (const x of studXs(16)) {
+          if (m === 'wood') { st += `M${x - .75} ${ya}h1.5V${yb}h-1.5Z`; xs += `M${x - .75} ${ya}L${x + .75} ${yb}M${x + .75} ${ya}L${x - .75} ${yb}`; }
+          else { const lip = Math.min(.55, H * .15), q = x - .8125; st += `M${q + 1.625} ${ya + lip}V${ya}H${q}V${yb}H${q + 1.625}V${yb - lip}`; }
+        }
+        if (m === 'wood') { a1 += `<path d="${st}" fill="#e6cb98" stroke="#a37c45" stroke-width=".7"${ns}/>`; a2 += `<path d="${xs}" stroke="#b8925c" stroke-width=".45"${ns}/>`; }
+        else a1 += `<path d="${st}" fill="none" stroke="#3f5168" stroke-width="1.5" stroke-linejoin="miter"${ns}/>`;
+      }
+      if (!last) a1 += ln(yb);
+    });
+    if (ty.id === 'half') a1 += `<path d="M${x0} 0H${x1}" stroke="#9aa3b0" stroke-width=".8" stroke-dasharray="4 3"${ns}/>`;
+    const g = c => c ? `<g transform="${tr}">${clip ? clip[0] + `<g${clip[1]}>${c}</g>` : c}</g>` : '';
+    return [g(a1), g(a2)];
+  },
+  /* hatching for block, poured concrete and brick (drawn along each wall) */
+  wallDefs(sfx = '') {
+    return `<pattern id="lw-hatch${sfx}" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" fill="#d6dae0"/><path d="M0 0V3" stroke="#aab2bc" stroke-width=".3"/></pattern>`
+      + `<pattern id="lw-brick${sfx}" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="2" fill="#dba08b"/><path d="M0 0V2" stroke="#a24f3b" stroke-width=".32"/></pattern>`
+      + `<pattern id="lw-conc${sfx}" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#dcdfe3"/><g fill="#848b94"><circle cx="1.2" cy="1.6" r=".32"/><circle cx="5.6" cy="2.2" r=".22"/><circle cx="3.4" cy="6.1" r=".3"/><circle cx="7.6" cy="7.2" r=".26"/><circle cx="8.2" cy="4.4" r=".18"/><circle cx="2.2" cy="8.3" r=".2"/></g><g fill="none" stroke="#848b94" stroke-width=".22"><path d="M3.2 2.8l1.1-.5.2 1.1z"/><path d="M6.1 5.1l1.2.3-.8.8z"/><path d="M.8 4.7l.9.6-1 .4z"/></g></pattern>`;
+  },
+  /* a little cross-section of a wall kind, for the picker */
+  wallPreview(ty) {
+    const plan = { layout: { walls: [], rooms: [], openings: [], items: [] }, devices: [], markups: [] }, t = ty.t, w = { id: 'pv', a: [0, 0], b: [30, 0], type: ty.id };
+    const sfx = '-pv-' + ty.id + '-' + (++this._pvN || (this._pvN = 1)), d = this.wallDetail(plan, w, new Map(), sfx);
+    return `<svg viewBox="-1 ${-t / 2 - 1} 32 ${t + 2}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${this.wallDefs(sfx)}</defs><rect x="0" y="${-t / 2}" width="30" height="${t}" fill="${ty.base}"/>${d[0]}${d[1]}<rect x="0" y="${-t / 2}" width="30" height="${t}" fill="none" stroke="#1b2129" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+  },
   wallPoly(plan, w, count) {
     const f = this.wallFrame(w);
     const h = f.t / 2;
@@ -13440,13 +13582,18 @@ const Layout = {
       if (r.pts.length < 3) continue;
       rooms += `<path d="M${r.pts.map(p => p.join(' ')).join('L')}Z" fill="${r.color || '#eef2f7'}" stroke="none"/>`;
     }
-    // walls
+    // walls: one outline around every wall (corners and T's join), then the walls, then (on screen, zoomed in) what they're made of
     const bySide = [];
+    let wallOl = '', wd1 = '', wd2 = '';
     for (const w of L.walls) {
       const poly = this.wallPoly(plan, w, count);
-      const ty = this.wallType(w);
-      walls += `<polygon class="lw" points="${poly.map(p => p.join(',')).join(' ')}" fill="${ty.fill}"${hit('data-lw', w.id)}/>`;
+      const ty = this.wallType(w), pts = poly.map(p => p.join(',')).join(' ');
+      wallOl += `<polygon points="${pts}"/>`;
+      walls += `<polygon class="lw" points="${pts}" fill="${ty.fill}" style="--pc:${ty.fill};--bc:${ty.base || ty.fill}"${hit('data-lw', w.id)}/>`;
+      if (interactive) { const d = this.wallDetail(plan, w, count); wd1 += d[0]; wd2 += d[1]; }
     }
+    if (wallOl) walls = `<g class="lw-ol" fill="none" stroke="#1b2129" stroke-width="2.8" stroke-linejoin="miter" vector-effect="non-scaling-stroke">${wallOl.replace(/\/>/g, ' vector-effect="non-scaling-stroke"/>')}</g>${walls}`
+      + (interactive && (wd1 || wd2) ? `<defs>${this.wallDefs()}</defs><g class="lw-d lw-d1">${wd1}</g><g class="lw-d lw-d2">${wd2}</g>` : '');
     // openings
     for (const o of L.openings) {
       const c = LAYOUT_BY_ID[o.type] || LAYOUT_BY_ID['door-single'];
@@ -13456,7 +13603,7 @@ const Layout = {
       const jamb = o.kind === 'window'
         ? `<line x1="${-o.w / 2}" y1="${-t / 2}" x2="${-o.w / 2}" y2="${t / 2}" stroke="${LC}" stroke-width="0.9"/><line x1="${o.w / 2}" y1="${-t / 2}" x2="${o.w / 2}" y2="${t / 2}" stroke="${LC}" stroke-width="0.9"/>`
         : `<line x1="${-o.w / 2}" y1="${-t / 2}" x2="${-o.w / 2}" y2="${t / 2}" stroke="${LC}" stroke-width="1.2"/><line x1="${o.w / 2}" y1="${-t / 2}" x2="${o.w / 2}" y2="${t / 2}" stroke="${LC}" stroke-width="1.2"/>`;
-      const mask = f.wall ? `<rect x="${-o.w / 2}" y="${-t / 2 - 0.4}" width="${o.w}" height="${t + 0.8}" fill="#fff"/>` : '';
+      const mask = f.wall ? `<rect x="${-o.w / 2}" y="${-t / 2 - 0.4}" width="${o.w}" height="${t + 0.8}" fill="#fff" stroke="#fff" stroke-width="3.2" vector-effect="non-scaling-stroke"/>` : '';
       const hitR = interactive ? `<rect class="lo-hit" x="${-o.w / 2}" y="${-t / 2 - 5}" width="${o.w}" height="${t + 10}"/>` : '';
       opens += `<g class="lo" transform="matrix(${f.ux} ${f.uy} ${f.nx} ${f.ny} ${f.cx} ${f.cy})"${hit('data-lo', o.id)}>${mask}${jamb}${sym}${hitR}</g>`;
       if (o.label) {
@@ -14064,11 +14211,11 @@ const LayoutUI = {
     let html = !lay ? `<div class="lb-note">${ic('InfoCircle')}<span>Doors, windows, stairs, fixtures and furniture for your drawing. Tap one, then tap the map. Select it afterwards to turn or resize it.</span></div>` : `
       <div class="lb-build">
         <div class="lb-row">
-          <button class="lb-tool ${Editor.tool === 'wall' ? 'on' : ''}" data-lt="wall">${ic('Line')}<span>Draw walls</span><kbd>W</kbd></button>
+          <button class="lb-tool ${Editor.tool === 'wall' ? 'on' : ''}" data-lt="wall">${ic('Wall')}<span>Draw walls</span><kbd>W</kbd></button>
           <button class="lb-tool ${Editor.tool === 'room' ? 'on' : ''}" data-lt="room">${ic('Square')}<span>Draw room</span><kbd>B</kbd></button>
         </div>
         <button class="btn sm lb-size" id="lb-roomsize">${ic('RulerMeasure')}<span>Add room by size…</span></button>
-        <div class="lb-wt"><span>New walls</span><div class="seg sm" id="lb-wt">${WALL_TYPES.map(t => `<button data-v="${t.id}" class="${wt === t.id ? 'on' : ''}" title="${t.t}&quot; thick"><i class="wt-sw" style="background:${t.fill}"></i>${esc(t.name)}</button>`).join('')}</div></div>
+        <div class="lb-wt"><span>New walls</span><div class="wk-grid" id="lb-wt" role="radiogroup" aria-label="Wall kind">${WALL_TYPES.map(t => `<button type="button" data-v="${t.id}" class="wk ${wt === t.id ? 'on' : ''}" role="radio" aria-checked="${wt === t.id}" title="${esc(t.name)} · ${wallIn(t.t)} thick"><span class="wk-pv">${Layout.wallPreview(t)}</span><span class="wk-n">${esc(t.short)}</span><span class="wk-t">${wallIn(t.t)}</span></button>`).join('')}</div></div>
       </div>`;
     for (const cat of LAYOUT_CATS) {
       const items = FamPick.collapse(LAYOUT_ITEMS.filter(c => c.cat === cat.id && match(c)));
@@ -14100,7 +14247,7 @@ const LayoutUI = {
     const rsz = $('#lb-roomsize', list); if (rsz) rsz.onclick = () => this.roomBySize();
     $$('#lb-wt button', list).forEach(b => b.onclick = () => {
       Settings.set('layoutWallType', b.dataset.v);
-      $$('#lb-wt button', list).forEach(x => x.classList.toggle('on', x === b));
+      $$('#lb-wt button', list).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
       MapView.renderTemp();
     });
     $$('.lay-item', list).forEach(el => {
@@ -14724,7 +14871,7 @@ const LayoutUI = {
       html = head(ic('Line'), `<div class="sd-label static">Wall</div>`, `${esc(T.name)} · ${esc(Layout.fmt(Layout.wallT(e)))} thick`) + `
         <div class="side-body">
           <label class="fld"><span>Length</span>${lenInput('ly-len', Layout.wallLen(e))}</label>
-          <div class="fld"><span>Wall type</span><div class="seg sm" id="ly-wt">${WALL_TYPES.map(t => `<button data-v="${t.id}" class="${T.id === t.id ? 'on' : ''}"><i class="wt-sw" style="background:${t.fill}"></i>${esc(t.name)}</button>`).join('')}</div></div>
+          <div class="fld"><span>Wall kind</span><div class="wk-grid" id="ly-wt" role="radiogroup" aria-label="Wall kind">${WALL_TYPES.map(t => `<button type="button" data-v="${t.id}" class="wk ${T.id === t.id ? 'on' : ''}" role="radio" aria-checked="${T.id === t.id}" title="${esc(t.name)} · ${wallIn(t.t)} thick"><span class="wk-pv">${Layout.wallPreview(t)}</span><span class="wk-n">${esc(t.short)}</span><span class="wk-t">${wallIn(t.t)}</span></button>`).join('')}</div></div>${T.side ? `<button class="btn sm ly-flip" id="ly-flip">${ic('ArrowsVertical')}<span>Flip the outside face (${T.id === 'plywood' ? 'plywood' : 'siding'})</span></button>` : ''}
           <label class="fld"><span>Thickness</span><input class="inp" id="ly-thick" value="${esc(Layout.fmt(Layout.wallT(e)))}"></label>
           <div class="mk-actions">
             <button class="btn sm" id="ly-split">${ic('Hash')}<span>Split in half</span></button>
@@ -14809,6 +14956,7 @@ const LayoutUI = {
       lenChange('#ly-len', v => Layout.setWallLength(plan, e, v));
       lenChange('#ly-thick', v => { e.t = clamp(v, 1, 24); });
       $$('#ly-wt button', el).forEach(b => b.onclick = () => { e.type = b.dataset.v; delete e.t; touch('now', true); });
+      on('#ly-flip', 'click', () => { if (e.flip) delete e.flip; else e.flip = true; touch('now', true); toast('Outside face flipped'); });
       on('#ly-split', 'click', () => {
         const w2 = Layout.splitWall(plan, e, [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]);
         if (w2) { MapView.sel = new Set([e.id]); touch('now', true); toast('Wall split in two — drag the middle corner to make a jog'); }
@@ -14858,7 +15006,7 @@ const LayoutUI = {
       const T = common(w => Layout.wallType(w).id), th = common(w => r2(Layout.wallT(w)));
       sub = `Total length ${Layout.fmt(es.reduce((a, w) => a + Layout.wallLen(w), 0))}`;
       html = `
-        <div class="fld"><span>Wall type</span><div class="seg sm" id="lm-wt">${WALL_TYPES.map(t => `<button data-v="${t.id}" class="${T === t.id ? 'on' : ''}"><i class="wt-sw" style="background:${t.fill}"></i>${esc(t.name)}</button>`).join('')}</div>${mixNote(T)}</div>
+        <div class="fld"><span>Wall kind</span><div class="wk-grid" id="lm-wt" role="radiogroup" aria-label="Wall kind">${WALL_TYPES.map(t => `<button type="button" data-v="${t.id}" class="wk ${T === t.id ? 'on' : ''}" role="radio" aria-checked="${T === t.id}" title="${esc(t.name)} · ${wallIn(t.t)} thick"><span class="wk-pv">${Layout.wallPreview(t)}</span><span class="wk-n">${esc(t.short)}</span><span class="wk-t">${wallIn(t.t)}</span></button>`).join('')}</div>${mixNote(T)}</div>
         <label class="fld"><span>Thickness</span><input class="inp" id="lm-thick" value="${lenVal(th)}"${ph(th)}></label>`;
     } else if (kind === 'room') {
       const col = common(r => r.color || '#eef2f7'), area = common(r => r.showArea !== false), ceil = common(r => r.ceiling || '');
@@ -15320,7 +15468,7 @@ const PBar = {
         return [
           { k: 'tool', id: 'room', name: 'Draw a room', tile: `<span class="pb-gi" style="--c:var(--accent)">${ic('Square')}</span>`, on: Editor.tool === 'room' },
           { k: 'tool', id: 'roomsize', name: 'Room by size', tile: `<span class="pb-gi" style="--c:var(--accent)">${ic('RulerMeasure')}</span>` },
-          ...WALL_TYPES.map(t => ({ k: 'wall', id: t.id, name: `${t.name} wall`, tile: `<span class="pb-gi wallt"><i style="background:${t.fill}"></i></span>`, on: Editor.tool === 'wall' && wt === t.id })),
+          ...WALL_TYPES.map(t => ({ k: 'wall', id: t.id, name: /wall/i.test(t.short) ? t.short : `${t.short} wall`, tile: `<span class="pb-gi wallt wk-pv">${Layout.wallPreview(t)}</span>`, on: Editor.tool === 'wall' && wt === t.id })),
         ];
       }
       return FamPick.collapse(LAYOUT_ITEMS.filter(c => c.cat === gid)).map(c0 => {
