@@ -4157,7 +4157,7 @@ ce.work=()=>{const e=Ka("job"),t=P(),a=e.filter(k=>k.status==="active"),s=vt(t,G
 <button class="jsum-c" data-act="nav" data-view="schedule"><span class="jsum-l">${f("sched")}Visits next 7 days</span><b>${s}</b><small>${s?"":"nothing scheduled"}&nbsp;</small></button>
 <button class="jsum-c" data-act="nav" data-view="prjlist"><span class="jsum-l">${f("project")}Open projects</span><b>${o.length}</b><small>${n.length-o.length||""}${n.length-o.length?" finished":"&nbsp;"}</small></button>
 <button class="jsum-c" data-act="nav" data-view="quotes"><span class="jsum-l">${f("quote")}Quotes awaiting answer</span><b>${i}</b><small>&nbsp;</small></button></div>`,c=(()=>{const k=Ln.map(([C,q,D])=>[q,e.filter(L=>L.status===C).length,D]).filter(C=>C[1]),w=Math.max(1,...k.map(C=>C[1]));return`<section class="ip-card wk-card"><h3 class="wk-h">${f("job")}Jobs by status</h3>${k.length?k.map(([C,q,D])=>`<div class="wk-r"><span class="wk-l">${p(C)}</span><span class="wk-track"><span class="wk-fill" style="width:${Math.round(q/w*100)}%;background:${D}"></span></span><b class="wk-n">${q}</b></div>`).join(""):'<div class="ip-empty">No jobs yet.</div>'}</section>`})(),r=(()=>{const k=[...Array(14)].map((C,q)=>G(t,q)),w=Object.create(null);for(const C of vt(t,G(t,13)))w[C.date]=(w[C.date]||0)+1;const m=Math.max(1,...k.map(C=>w[C]||0));return`<section class="ip-card wk-card"><h3 class="wk-h">${f("sched")}Visits — next 2 weeks</h3><div class="wk-cols">${k.map((C,q)=>`<div class="wk-col ${q===0?"today":""}" title="${p(se(C))}: ${w[C]||0}"><span class="wk-cwrap"><span class="wk-cbar" style="height:${Math.round((w[C]||0)/m*100)}%"></span></span><label>${+C.slice(8,10)}</label></div>`).join("")}</div></section>`})(),d=o.length?`<section class="ip-sec"><h2 class="ip-sec-h">${f("project")}Open projects <span class="count">${o.length}</span><span class="spacer"></span><button class="btn sm ghost" data-act="nav" data-view="prjlist">All${f("right")}</button></h2>${o.slice(0,6).map(k=>`<button type="button" class="ip-card wk-prj" data-act="prj-open" data-id="${k.pf.id}"><span class="wk-prj-t"><b>${p(k.pr.name)}</b><small>${p(k.pf.name)}</small></span><span class="wk-track sm"><span class="wk-fill" style="width:${k.ph.length?Math.round(k.done/k.ph.length*100):0}%"></span></span><small class="wk-ph">${k.ph.length?`${k.done} of ${k.ph.length} phase${k.ph.length===1?"":"s"} done`:"no phases yet"}</small></button>`).join("")}</section>`:"",m2=a.length?`<section class="ip-sec"><h2 class="ip-sec-h">${f("job")}In progress now <span class="count">${a.length}</span><span class="spacer"></span><button class="btn sm ghost" data-act="nav-jobs" data-type="job">All jobs${f("right")}</button></h2><div class="jgrid compact">${Vt(a).slice(0,6).map(k=>Il(k,{compact:!0})).join("")}</div></section>`:"";return`<div class="content-inner wide">${ke("Work",{tools:`<span class="spacer"></span><button class="btn" data-act="new-job" data-type="job">${f("plus")}New job</button>`})}${Zg()}${l}<div class="wk-grid">${c}${r}</div>${d}${m2}${!e.length&&!n.length?ot("Nothing here yet","Jobs and projects you create inside your customer profiles show up here."):""}</div>`};
-ce.prjlist=()=>{const e=Qg(),t=`<span class="spacer"></span><button class="btn primary" data-act="prj-list-new">${f("plus")}New project</button>`,a=e.length?e.map(s=>{const n=s.ph;return`<div class="ip-card prj"><div class="prj-h"><b>${p(s.pr.name)}</b><span class="count">${n.length} phase${n.length===1?"":"s"}</span><button type="button" class="ip-a wk-cust" data-act="prj-open" data-id="${s.pf.id}">${f("project")}${p(s.pf.name)}</button><span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="prj-note" data-id="${s.pf.id}" data-pid="${s.pr.id}">${f("plus")}Note</button><button class="btn sm primary" data-act="prj-phase" data-id="${s.pf.id}" data-pid="${s.pr.id}">${f("plus")}Add phase</button><button class="btn sm ghost" data-act="prj-menu" data-id="${s.pf.id}" data-pid="${s.pr.id}" aria-label="More">⋯</button></div>${s.pr.notes?`<div class="prj-n">${p(s.pr.notes)}</div>`:""}${n.length?`<div class="prj-ph">${n.map((o,i)=>`<div class="prj-row"><span class="prj-no">${i+1}</span>${Il(o,{compact:!0})}</div>`).join("")}</div>`:'<div class="ip-empty">No phases yet — tap Add phase.</div>'}</div>`}).join(""):ot("No projects yet","A project is bigger work done in phases — e.g. cameras & access now, intercom & alarm later. Open a customer profile and tap New project, or use the button above.");return`<div class="content-inner wide">${ke("Projects",{tools:t})}${Zg()}${a}</div>`};
+ce.prjlist=()=>{const e=Qg(),t=`<span class="spacer"></span><button class="btn primary" data-act="prj-list-new">${f("plus")}New project</button>`,a=e.length?e.map(s=>{const n=s.ph;return`<div class="ip-card prj"><div class="prj-h"><b>${p(s.pr.name)}</b><span class="count">${n.length} phase${n.length===1?"":"s"}</span><button type="button" class="ip-a wk-cust" data-act="prj-open" data-id="${s.pf.id}">${f("project")}${p(s.pf.name)}</button><span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="prj-note" data-id="${s.pf.id}" data-pid="${s.pr.id}">${f("plus")}Note</button><button class="btn sm primary" data-act="prj-phase" data-id="${s.pf.id}" data-pid="${s.pr.id}">${f("plus")}Add phase</button><button class="btn sm ghost" data-act="prj-menu" data-id="${s.pf.id}" data-pid="${s.pr.id}" aria-label="More">⋯</button></div>${(_n=>_n?`<div class="prj-np">${_n}</div>`:"")((window.__qn?window.__qn.panel({k:"prj",kind:"jobs",id:s.pf.id,pid:s.pr.id},{compact:1}):""))}${n.length?`<div class="prj-ph">${n.map((o,i)=>`<div class="prj-row"><span class="prj-no">${i+1}</span>${Il(o,{compact:!0})}</div>`).join("")}</div>`:'<div class="ip-empty">No phases yet — tap Add phase.</div>'}</div>`}).join(""):ot("No projects yet","A project is bigger work done in phases — e.g. cameras & access now, intercom & alarm later. Open a customer profile and tap New project, or use the button above.");return`<div class="content-inner wide">${ke("Projects",{tools:t})}${Zg()}${a}</div>`};
 ce.jobs=()=>{const e=y.jobsType==="project"?"project":"job",t=y.jobsStatus||"open",a=Ka(e),s=(y.jobsQ||"").trim().toLowerCase();let n=a.filter(d=>t==="all"?!0:t==="open"?d.status!=="done":d.status===t);s&&(n=n.filter(d=>[d.name,d.client,d.address,d.contact,d.po].join(" ").toLowerCase().includes(s))),n=Vt(n);const o=`<div class="seg" role="group" aria-label="Show">${[["job","Jobs"],["project","Customer Profiles"]].map(([d,m])=>`<button data-act="nav-jobs" data-type="${d}" aria-pressed="${e===d}">${m} <span class="count">${Ka(d).length}</span></button>`).join("")}</div>`,i=[["open","Open"],...Ln.map(d=>[d[0],d[1]]),["all","All"]].map(([d,m])=>{const u=d==="all"?a.length:d==="open"?a.filter(b=>b.status!=="done").length:a.filter(b=>b.status===d).length;return`<button class="fchip ${t===d?"on":""}" data-act="jobs-status" data-val="${d}">${p(m)}${u?` <span>${u}</span>`:""}</button>`}).join(""),l=`${o}<label class="search sm jobs-q">${f("search")}<input id="jobs-q" placeholder="Find a ${e}\u2026" value="${p(y.jobsQ||"")}" autocomplete="off"></label><span class="spacer"></span>${am()}<button class="btn primary" data-act="new-job" data-type="${e}">${f("plus")}New ${e==="project"?"customer profile":e}</button>`,c=y.jobsLayout||"list",r=n.length?c==="cards"?`<div class="jgrid">${n.map(d=>Il(d)).join("")}</div>`:`<div class="jbars ${c}">${n.map(d=>Xu(d,c==="wide")).join("")}</div>`:ot(a.length?"Nothing matches":`No ${e==="project"?"customer profiles":"jobs"} yet`,a.length?"Try another filter.":e==="project"?"A customer profile keeps the contacts, address, jobs and multi-phase projects for one customer in one place.":`A ${e} page keeps the client, address, schedule, tasks, notes and maps for the ${e} in one place.`);return`<div class="content-inner wide jobs-view">${ke(e==="project"?"Customer Profiles":"Jobs",{tools:l,after:`<div class="fchips">${i}</div>`})}${r}</div>`};function _c(e,t){const a=h.jobs[t];a&&ft(e,[{label:"Edit",icon:"edit",act:()=>Fs("jobs",t)},{label:a.pinned?"Unpin from the Pinned list":"Pin to the Pinned list",icon:"pin",act:()=>{Pins.toggle("jobs",t),x(a.pinned?"Pinned":"Unpinned")}},{label:a.type==="project"?"Make it a job":"Make it a customer profile",icon:a.type==="project"?"job":"project",act:()=>{N("jobs",t,{type:a.type==="project"?"job":"project"}),x(a.type==="project"?"Moved to Jobs":"Moved to Customer Profiles")}},{label:a.status==="done"?"Reopen":"Mark as done",icon:"done",act:()=>{N("jobs",t,{status:a.status==="done"?"active":"done"})}},{label:"Show everything mentioning it",icon:"search",act:()=>{M("#search").value=a.name,Us(a.name)}},{sep:!0},{label:"Delete\u2026",icon:"trash",danger:!0,act:()=>Zu(t)}])}function Zu(e){const t=h.jobs[e];if(!t)return;const a=Dl(t),s=Mn(t).length+Mn(t,{done:!0}).length,n=Gu(t).length;re({title:`Delete ${p(t.name)}?`,body:`<p>This deletes the ${t.type} page and its notes.${s||n?` Its ${s?`${s} task${s===1?"":"s"}`:""}${s&&n?" and ":""}${n?`${n} schedule entr${n===1?"y":"ies"}`:""} stay where they are.`:""}${a.length?` Its ${a.length} map${a.length===1?"":"s"} stay in the Markup / Layout tabs on the devices that have them, and are removed from the cloud.`:""}</p>`,actions:[{label:"Cancel"},{label:"Delete",kind:"danger",act:()=>{_&&_.id===e&&tt(!0);for(const o of a)Se.remove(o.id,{quiet:!0});Cpf.release(e),E.del("jobs",e),y.item&&y.item.id===e&&Cl(),I(),x(`Deleted ${t.name}`,{action:()=>{E.put("jobs",t),I()}})}}]})}function gi(e="job",t={}){const a=e==="project"?"project":"job";re({title:`New ${a==="project"?"customer profile":"job"}`,body:`<div class="field"><label for="nj-name">Name</label><input id="nj-name" maxlength="200" placeholder="${e==="project"?"e.g. Lincoln Elementary School":"e.g. Lincoln Elementary \u2013 cameras"}" value="${p(t.name||"")}"></div>
       <div class="field"><label for="nj-client">Client / company</label><input id="nj-client" maxlength="200" placeholder="Optional"></div>
       <div class="field"><label for="nj-addr">Address</label><input id="nj-addr" maxlength="300" placeholder="Optional"></div>
@@ -4537,7 +4537,7 @@ paintSrc()}function Bn(e,{invoiceId:t="",jobId:a=""}={}){const s=!e,n=h.invoices
     ${uh(e,l,o)}
     ${fh(e,i)}
     ${vh(e)}
-    <section class="ip-sec"><h2 class="ip-sec-h">${f("text")}Notes for the crew<span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="sched-note" data-id="${e.id}">${f("plus")}Add note</button></h2><div class="ip-card">${e.notes.trim()?`<div class="ip-plain">${p(e.notes)}</div>`:'<div class="ip-empty">No notes yet. Tap <b>Add note</b> for gate codes, who to ask for, materials\u2026</div>'}</div></section>
+    <section class="ip-sec"><h2 class="ip-sec-h">${f("text")}Notes for the crew<span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="sched-note" data-id="${e.id}">${f("plus")}Add note</button></h2><div class="ip-card np-card">${(window.__qn?window.__qn.panel({k:"text",kind:"sched",id:e.id,cap:8e3}):"")}</div></section>
     ${$h(e,t)}
     <div class="ip-foot"><span>Added ${p(we(e.createdAt))}</span><span>Updated ${p(we(e.updatedAt))}</span>${Hist.foot("sched",e.id)}</div>`}function uh(e,t,a){const s=ih(e),n=[...new Set(t.ss.map(d=>d.pid))].filter(d=>!e.people.includes(d)&&h.people[d]).map(d=>h.people[d]),o=[...a,...n],i=o.map(d=>{const m=t.open.get(d.id),u=t.ss.filter(w=>w.pid===d.id),b=u.filter(w=>ms(w.in)===P()).reduce((w,A)=>w+t.mins(A),0),v=u.reduce((w,A)=>w+t.mins(A),0);return`<div class="vc-row ${m?"on":""}">${at(d)}<div class="vc-who"><b>${p(d.name)}</b><small>${m?`<span class="vc-dot"></span>On the clock since ${p(Do(m.in))} \xB7 <span data-since="${m.in}">${zt((Date.now()-m.in)/6e4)}</span>`:b?`Clocked out \xB7 ${zt(b)} today`:u.length?`${zt(v)} on this visit`:"Not clocked in"}</small></div>
       <button type="button" class="btn ${m?"":"primary"} vc-btn" data-act="v-clock" data-id="${e.id}" data-pid="${d.id}">${f(m?"clockOut":"clockIn")}${m?"Clock out":"Clock in"}</button></div>`}).join(""),l=o.filter(d=>!t.open.get(d.id)),c=t.ss.slice().reverse().slice(0,60),r=c.length?`<details class="vc-log"><summary>Time sheet \xB7 ${zt(t.total)} total</summary><div class="vc-sess">${c.map(d=>`<button type="button" class="vc-s" data-act="v-sess" data-id="${d.id}"><span>${p(Nt(d.pid)||"Someone")}</span><span>${p(se(ms(d.in)))}</span><span>${p(Do(d.in))} \u2013 ${d.out?p(Do(d.out)):"<b>now</b>"}</span><b>${zt(t.mins(d))}</b>${f("edit")}</button>`).join("")}</div></details>`:"";return`<section class="ip-sec vclock"><h2 class="ip-sec-h">${f("clock")}Time clock${t.total>=1?` <span class="count">${zt(t.total)}</span>`:""}<span class="spacer"></span>${l.length>1?`<button type="button" class="btn sm" data-act="v-clock-all" data-id="${e.id}">${f("clockIn")}Clock everyone in</button>`:""}${t.open.size>1?`<button type="button" class="btn sm" data-act="v-clock-out-all" data-id="${e.id}">${f("clockOut")}Clock everyone out</button>`:""}</h2>
@@ -4591,7 +4591,7 @@ Get sign-off from the contact`]];function fh(e,t){const a=e.checklists,s=(n,o)=>
       <button class="jsum-c money" data-act="job-tab" data-val="invoices"><span class="jsum-l">${f("money")}Profit so far</span><b class="${m.profit<0?"neg":""}">${T(m.profit,{cents:!1})}</b><small>${T(m.collected,{cents:!1})} collected \u2212 ${T(m.expenses,{cents:!1})} spent${m.outstanding>0?` \xB7 ${T(m.outstanding,{cents:!1})} owed`:""}</small></button>
       <button class="jsum-c" data-act="job-tab" data-val="quotes"><span class="jsum-l">${f("quote")}Quotes</span>${k?`<b>${T(k.totals.total,{cents:!1})}</b><small>${p(k.number)} \xB7 ${p(El(k.status)[1])}${r.length>1?` \xB7 ${r.length} quotes`:""}</small>`:"<b>\u2014</b><small>No quote yet</small>"}</button>
       <button class="jsum-c" data-act="job-tab" data-val="schedule"><span class="jsum-l">${f("sched")}Next visit</span>${S?`<b>${p(se(S.date))}</b><small>${p($t(S.e))}${S.e.people.length?" \xB7 "+p(S.e.people.map(Nt).filter(Boolean).join(", ")):""}</small>`:"<b>\u2014</b><small>Nothing scheduled</small>"}</button>
-      <button class="jsum-c" data-act="job-tab" data-val="tasks"><span class="jsum-l">${f("check")}Open tasks</span><b>${a.length}</b><small>${s.length} done</small></button></div>`,q=`<section class="ip-sec"><h2 class="ip-sec-h">${f("text")}Notes<span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="prof-note" data-id="${e.id}">${f("plus")}Add note</button></h2><div class="ip-card">${aa(e.notes)?`<div class="rt ip-body" data-job-notes="${e.id}">${Ot(e.notes)}</div>`:'<div class="ip-empty">No notes yet. Tap <b>Add note</b> to jot one down, or <b>Edit</b> for scope, access info, gate codes, measurements\u2026</div>'}</div></section>`,D=c.length?`<section class="ip-sec"><h2 class="ip-sec-h">${f("map")}Maps & drawings <span class="count">${c.length}</span><span class="spacer"></span><button class="btn sm ghost" data-act="job-tab" data-val="maps">All${f("right")}</button></h2><div class="mgrid">${c.slice(0,3).map(g=>DdL(g,e)).join("")}</div></section>`:"",L=e.type==="project"?jh(e.id):[],z=e.type==="project"?Cpf.contactsSec(e):e.prjId?Cpf.siblings(e):"",H=Un(e,{make:!1});if(H){const Y=g.findIndex(he=>he.includes(">Contact<")),U=p((H.phone||"").replace(/[^\d+]/g,"")),$e=Ne("user","Contact",`<button type="button" class="ip-link" data-act="con-open" data-id="${H.id}">${p(H.name)}</button>`,{sub:[H.role,H.company].filter(Boolean).map(p).join(" \xB7 ")+(H.phone||H.email?`<div class="ip-cx">${H.phone?`<span>${p(H.phone)}</span><a class="ip-a" href="tel:${U}">Call</a><a class="ip-a" href="sms:${U}">Text</a>`:""}${H.email?`<a class="ip-a" href="mailto:${p(H.email)}">Email</a>`:""}</div>`:"")});Y>=0?g[Y]=$e:g.push($e)}j=e.type==="project"?`<div class="ip-grid">${g.join("")}</div>`+vi($)+z+Vz.work(e)+C+Vz.moneyChart(e)+q+Fx.sec(e,{limit:4})+D:C+Vz.hoursChart(e)+`<div class="ip-grid">${g.join("")}</div>`+vi($)+z+q+Fx.sec(e,{limit:4})+D}else if(u==="jobs")j=e.type==="project"?Vz.work(e,{all:!0,only:"jobs"}):"";else if(u==="projects")j=e.type==="project"?Vz.work(e,{all:!0,only:"projects"}):"";else if(u==="po")j=JT.poTab(e);else if(u==="visits")j=Vz.tab(e);else if(u==="quotes"){const g=r.filter($=>$.status==="accepted").reduce(($,S)=>$+S.totals.total,0);j=`<section class="ip-sec"><h2 class="ip-sec-h">${f("quote")}Quotes <span class="count">${r.length||""}</span><span class="spacer"></span>${g?`<span class="jq-acc">${T(g,{cents:!1})} accepted</span>`:""}<button class="btn sm primary" data-act="quote-new" data-job="${e.id}">${f("plus")}New quote</button></h2>
+      <button class="jsum-c" data-act="job-tab" data-val="tasks"><span class="jsum-l">${f("check")}Open tasks</span><b>${a.length}</b><small>${s.length} done</small></button></div>`,q=`<section class="ip-sec"><h2 class="ip-sec-h">${f("text")}Notes<span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="prof-note" data-id="${e.id}">${f("plus")}Add note</button></h2><div class="ip-card np-card">${(window.__qn?window.__qn.panel({k:"html",kind:"jobs",id:e.id}):"")}</div></section>`,D=c.length?`<section class="ip-sec"><h2 class="ip-sec-h">${f("map")}Maps & drawings <span class="count">${c.length}</span><span class="spacer"></span><button class="btn sm ghost" data-act="job-tab" data-val="maps">All${f("right")}</button></h2><div class="mgrid">${c.slice(0,3).map(g=>DdL(g,e)).join("")}</div></section>`:"",L=e.type==="project"?jh(e.id):[],z=e.type==="project"?Cpf.contactsSec(e):e.prjId?Cpf.siblings(e):"",H=Un(e,{make:!1});if(H){const Y=g.findIndex(he=>he.includes(">Contact<")),U=p((H.phone||"").replace(/[^\d+]/g,"")),$e=Ne("user","Contact",`<button type="button" class="ip-link" data-act="con-open" data-id="${H.id}">${p(H.name)}</button>`,{sub:[H.role,H.company].filter(Boolean).map(p).join(" \xB7 ")+(H.phone||H.email?`<div class="ip-cx">${H.phone?`<span>${p(H.phone)}</span><a class="ip-a" href="tel:${U}">Call</a><a class="ip-a" href="sms:${U}">Text</a>`:""}${H.email?`<a class="ip-a" href="mailto:${p(H.email)}">Email</a>`:""}</div>`:"")});Y>=0?g[Y]=$e:g.push($e)}j=e.type==="project"?`<div class="ip-grid">${g.join("")}</div>`+vi($)+z+Vz.work(e)+C+Vz.moneyChart(e)+q+Fx.sec(e,{limit:4})+D:C+Vz.hoursChart(e)+`<div class="ip-grid">${g.join("")}</div>`+vi($)+z+q+Fx.sec(e,{limit:4})+D}else if(u==="jobs")j=e.type==="project"?Vz.work(e,{all:!0,only:"jobs"}):"";else if(u==="projects")j=e.type==="project"?Vz.work(e,{all:!0,only:"projects"}):"";else if(u==="po")j=JT.poTab(e);else if(u==="visits")j=Vz.tab(e);else if(u==="quotes"){const g=r.filter($=>$.status==="accepted").reduce(($,S)=>$+S.totals.total,0);j=`<section class="ip-sec"><h2 class="ip-sec-h">${f("quote")}Quotes <span class="count">${r.length||""}</span><span class="spacer"></span>${g?`<span class="jq-acc">${T(g,{cents:!1})} accepted</span>`:""}<button class="btn sm primary" data-act="quote-new" data-job="${e.id}">${f("plus")}New quote</button></h2>
       ${r.length?`<div class="qlist">${r.map($=>Ul($,{showJob:QRl(e).size>1})).join("")}</div>`:`<div class="ip-card"><div class="ip-empty">No quotes for this ${e.type} yet. <b>New quote</b> starts one with the customer and site filled in from here.</div></div>`}</section>`}else if(u==="schedule")j=ch(e)+dh(e);else if(u==="tasks")j=`<section class="ip-sec"><h2 class="ip-sec-h">${f("check")}Tasks <span class="count">${a.length||""}</span></h2>
     <div class="ip-card flush job-tasks">${sa({id:"qa-job",ph:`Add a task for ${e.name}`,job:e.name,location:e.address})}${Ze(a,{empty:"No open tasks for this job."})}
     ${s.length?`<details class="job-past"><summary>Completed (${s.length})</summary>${Ze(s.slice(0,30))}</details>`:""}</div></section>`;else if(u==="maps")j=`<section class="ip-sec job-maps"><h2 class="ip-sec-h">${f("map")}Maps & drawings <span class="count">${c.length||""}</span></h2>
@@ -4613,7 +4613,7 @@ conRows(e){const prim=Un(e,{make:!1}),out=[];prim&&out.push({c:prim,primary:!0})
 secs(e){const cons=Cpf.conRows(e),rows=cons.map(({c:a,primary:s})=>{const n=p((a.phone||"").replace(/[^\d+]/g,""));return`<div class="pf-con"><button type="button" class="pf-con-main" data-act="con-open" data-id="${a.id}"><b>${p(a.name)}</b>${s?'<span class="jc-kind">Primary</span>':""}<small>${[a.role,a.company].filter(Boolean).map(p).join(" \xB7 ")}</small></button><span class="pf-con-act">${a.phone?`<a class="ip-a" href="tel:${n}">Call</a><a class="ip-a" href="sms:${n}">Text</a>`:""}${a.email?`<a class="ip-a" href="mailto:${p(a.email)}">Email</a>`:""}${s?"":`<button type="button" class="ip-a" data-act="prof-con-rm" data-id="${e.id}" data-cid="${a.id}">Remove</button>`}</span></div>`}).join(""),
 secC=`<section class="ip-sec"><h2 class="ip-sec-h">${f("user")}Contacts <span class="count">${cons.length||""}</span><span class="spacer"></span><button class="btn sm ghost" data-act="prof-con-link" data-id="${e.id}">Link existing</button><button class="btn sm" data-act="prof-con-add" data-id="${e.id}">${f("plus")}Add contact</button></h2>${rows?`<div class="ip-card pf-cons">${rows}</div>`:'<div class="ip-card"><div class="ip-empty">No contacts yet. Add the people you deal with at this company — office manager, facilities, accounting…</div></div>'}</section>`,
 jobs=jh(e.id).filter(t=>!t.prjId),secJ=`<section class="ip-sec"><h2 class="ip-sec-h">${f("job")}Jobs <span class="count">${jobs.length||""}</span><span class="spacer"></span><button class="btn sm" data-act="proj-add-job" data-id="${e.id}">${f("plus")}Add a job</button></h2>${jobs.length?`<div class="jgrid compact">${jobs.map(t=>Il(t,{compact:!0})).join("")}</div>`:'<div class="ip-card"><div class="ip-empty">No jobs yet. A job is one piece of work — a service call, a repair, a single install.</div></div>'}</section>`,
-prs=e.projects||[],secP=`<section class="ip-sec"><h2 class="ip-sec-h">${f("project")}Projects <span class="count">${prs.length||""}</span><span class="spacer"></span><button class="btn sm" data-act="prj-new" data-id="${e.id}">${f("plus")}New project</button></h2>${prs.length?prs.map(t=>{const ph=Cpf.phases(e,t.id);return`<div class="ip-card prj"><div class="prj-h"><b>${p(t.name)}</b><span class="count">${ph.length} phase${ph.length===1?"":"s"}</span><span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="prj-note" data-id="${e.id}" data-pid="${t.id}">${f("plus")}Note</button><button class="btn sm primary" data-act="prj-phase" data-id="${e.id}" data-pid="${t.id}">${f("plus")}Add phase</button><button class="btn sm ghost" data-act="prj-menu" data-id="${e.id}" data-pid="${t.id}" aria-label="More">⋯</button></div>${t.notes?`<div class="prj-n">${p(t.notes)}</div>`:""}${ph.length?`<div class="prj-ph">${ph.map((j,k)=>`<div class="prj-row"><span class="prj-no">${k+1}</span>${Il(j,{compact:!0})}</div>`).join("")}</div>`:'<div class="ip-empty">No phases yet. Add the first phase, e.g. “Camera & access install”.</div>'}</div>`}).join(""):'<div class="ip-card"><div class="ip-empty">A project is bigger work done in phases — e.g. cameras & access now, intercom & alarm six months later. Each phase holds the jobs for that stage (cabling & cameras, then intercom…), with their own quotes, schedule, tasks and files.</div></div>'}</section>`;return{secC,secP,secJ}},contactsSec(e){return Cpf.secs(e).secC},workSecs(e){const s=Cpf.secs(e);return s.secP+s.secJ},
+prs=e.projects||[],secP=`<section class="ip-sec"><h2 class="ip-sec-h">${f("project")}Projects <span class="count">${prs.length||""}</span><span class="spacer"></span><button class="btn sm" data-act="prj-new" data-id="${e.id}">${f("plus")}New project</button></h2>${prs.length?prs.map(t=>{const ph=Cpf.phases(e,t.id);return`<div class="ip-card prj"><div class="prj-h"><b>${p(t.name)}</b><span class="count">${ph.length} phase${ph.length===1?"":"s"}</span><span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="prj-note" data-id="${e.id}" data-pid="${t.id}">${f("plus")}Note</button><button class="btn sm primary" data-act="prj-phase" data-id="${e.id}" data-pid="${t.id}">${f("plus")}Add phase</button><button class="btn sm ghost" data-act="prj-menu" data-id="${e.id}" data-pid="${t.id}" aria-label="More">⋯</button></div>${(_n=>_n?`<div class="prj-np">${_n}</div>`:"")((window.__qn?window.__qn.panel({k:"prj",kind:"jobs",id:e.id,pid:t.id},{compact:1}):""))}${ph.length?`<div class="prj-ph">${ph.map((j,k)=>`<div class="prj-row"><span class="prj-no">${k+1}</span>${Il(j,{compact:!0})}</div>`).join("")}</div>`:'<div class="ip-empty">No phases yet. Add the first phase, e.g. “Camera & access install”.</div>'}</div>`}).join(""):'<div class="ip-card"><div class="ip-empty">A project is bigger work done in phases — e.g. cameras & access now, intercom & alarm six months later. Each phase holds the jobs for that stage (cabling & cameras, then intercom…), with their own quotes, schedule, tasks and files.</div></div>'}</section>`;return{secC,secP,secJ}},contactsSec(e){return Cpf.secs(e).secC},workSecs(e){const s=Cpf.secs(e);return s.secP+s.secJ},
 siblings(e){return Cpf.phaseSec?Cpf.phaseSec(e):""},
 setPrj(j,fn){const a=(h.jobs[j.id].projects||[]).map(t=>({...t}));fn(a);N("jobs",j.id,{projects:a})},
 phaseDlg(j,pid){const pr=(j.projects||[]).find(t=>t.id===pid);if(!pr)return;const n=Cpf.phases(j,pid).length;re({title:`Add a phase to ${p(pr.name)}`,body:`<div class="field"><label for="ph-name">Phase name</label><input id="ph-name" maxlength="160" placeholder="${n?"e.g. Intercom & alarm":"e.g. Camera & access install"}"></div><div class="field"><label for="ph-st">Status</label><select id="ph-st">${Ah(n?"lead":"active")}</select></div><div class="field"><label for="ph-start">Planned start (optional)</label><input id="ph-start" type="date"></div>`,onOpen:s=>{s.querySelector("#ph-name").addEventListener("keydown",a=>{a.key==="Enter"&&(a.preventDefault(),s.querySelector(".btn.primary").click())})},actions:[{label:"Cancel"},{label:"Add phase",kind:"primary",act:s=>{const a=s.querySelector("#ph-name").value.trim();if(!a)return s.querySelector("#ph-name").focus(),x("Give the phase a name"),!1;let o=`${j.name} – ${a}`,c=2;for(;Ht(o);)o=`${j.name} – ${a} (${c++})`;const d=s.querySelector("#ph-start").value,m=h.jobs[j.id]||j,u=Cpf.phases(m,pid);yo({name:o,type:"job",projectId:j.id,prjId:pid,phase:(u.length?Math.max(...u.map(v=>v.phase||0)):0)+1,phaseName:a,client:m.client||m.name,address:m.address,contact:m.contact,phone:m.phone,email:m.email,contactId:m.contactId,status:s.querySelector("#ph-st").value||"active",start:ve(d)?d:""}),x(`Phase “${a}” added`),I()}}]})},
@@ -4972,7 +4972,7 @@ const Vz = {
       const { t, ph, done } = x, pct = ph.length ? Math.round(done / ph.length * 100) : 0;
       return `<div class="ip-card prj"><div class="prj-h"><b>${p(t.name)}</b><span class="count">${ph.length ? `${done} of ${ph.length} phase${ph.length === 1 ? '' : 's'} done` : 'no phases yet'}</span><span class="spacer"></span><button type="button" class="btn sm pn-add" data-act="prj-note" data-id="${e.id}" data-pid="${t.id}">${f('plus')}Note</button><button class="btn sm primary" data-act="prj-phase" data-id="${e.id}" data-pid="${t.id}">${f('plus')}Add phase</button><button class="btn sm ghost" data-act="prj-menu" data-id="${e.id}" data-pid="${t.id}" aria-label="More">⋯</button></div>`
         + (ph.length ? `<div class="vz-bar"><i style="width:${pct}%"></i></div>` : '')
-        + (t.notes ? `<div class="prj-n">${p(t.notes)}</div>` : '')
+        + ((_n => _n ? `<div class="prj-np">${_n}</div>` : '')((window.__qn?window.__qn.panel({k:"prj",kind:"jobs",id:e.id,pid:t.id},{compact:1}):"")))
         + (ph.length ? `<div class="prj-ph">${ph.map((j, k) => Cpf.phaseRow(j, k)).join('')}</div>` : '<div class="ip-empty">No phases yet. Add the first phase, e.g. “Camera & access install”.</div>')
         + Fx.prjBox(e, t) + '</div>';
     };
@@ -5631,6 +5631,190 @@ const PN={
     this.write(tg,next);I();
     x("Note added",{action:()=>{this.write(tg,prev);I()},ms:7e3})}}]})}
 };window.__pn=PN;
+
+/* ===== Notes panel (scrolls on its own, pinned search, photos on notes) =====
+   New notes are saved as "note" records in the visitlog collection (text + photos + who + when),
+   so they sync and back up like every other record. Older notes written as one block of text are
+   split back into entries and shown in the same list (read-only here; the page's Edit still changes them). */
+$d.includes("note")||$d.push("note");
+const QN={
+ st:{},focusKey:"",
+ key(tg){return[tg.k,tg.kind,tg.id,tg.pid||""].join(":")},
+ txt(html){const d=document.createElement("div");d.innerHTML=html;return d.textContent||""},
+ recs(tg){const out=[];for(const r of Object.values(h.visitlog)){
+  if(r.kind!=="note")continue;
+  if(tg.k==="text"){if(r.visitId!==tg.id)continue}
+  else if(tg.k==="prj"){if(r.visitId||r.jobId!==tg.id||r.itemId!==tg.pid)continue}
+  else if(r.visitId||r.itemId||r.jobId!==tg.id)continue;
+  out.push(r)}return out},
+ fmtDate(ts){const d=new Date(ts),o={weekday:"short",month:"short",day:"numeric"};d.getFullYear()!==new Date().getFullYear()&&(o.year="numeric");return d.toLocaleDateString(void 0,o)},
+ fmtTime(ts){return new Date(ts).toLocaleTimeString(void 0,{hour:"numeric",minute:"2-digit"})},
+ legacy(tg){
+  const cur=PN.cur(tg);if(!cur||!String(cur).trim())return[];
+  let parts;
+  if(tg.k==="html"){if(!aa(cur))return[];parts=String(cur).split(/<hr\s*\/?>/i).map(s=>s.trim()).filter(Boolean)}
+  else parts=String(cur).split(/\n\s*\u2014\u2014\u2014\s*\n/).map(s=>s.trim()).filter(Boolean);
+  let carry=0;
+  return parts.map((s,i)=>{
+   let head="",body=s;
+   if(tg.k==="html"){const m=s.match(/^<p>\s*<b>([^<]{3,140})<\/b>\s*<\/p>\s*/i);if(m){head=this.txt(m[1]);body=s.slice(m[0].length)}}
+   else{const m=s.match(/^([^\n]{3,140})\n/);if(m&&m[1].includes("\u00b7")){head=m[1];body=s.slice(m[0].length)}}
+   let who="",date="",time="",ts=NaN;
+   if(head){const a=head.split(" \u00b7 ").map(v=>v.trim());
+    if(a.length>=3){date=a[0];time=a[1];who=a.slice(2).join(" \u00b7 ")}
+    else if(a.length===2){date=a[0];/\d:\d\d/.test(a[1])?time=a[1]:who=a[1]}
+    else date=a[0];
+    ts=Date.parse(date+" "+time)}
+   if(isNaN(ts))ts=carry;else carry=ts;
+   const html=tg.k==="html"?Ot(body):p(body).replace(/\n/g,"<br>");
+   return{id:"L"+i,legacy:!0,ts,idx:i,who,date,time,html,photos:[]}})},
+ entries(tg){
+  const out=this.legacy(tg);
+  for(const r of this.recs(tg)){const ts=+r.at||+r.createdAt||0;
+   out.push({id:r.id,rec:r,ts,idx:0,who:r.byName||"",date:this.fmtDate(ts),time:this.fmtTime(ts),html:p(r.notes||"").replace(/\n/g,"<br>"),photos:r.photos||[],edited:+r.updatedAt>ts+3e3&&r.edited===void 0&&!1})}
+  out.sort((a,b)=>(b.ts-a.ts)||(b.idx-a.idx));
+  for(const e of out)e.hay=(e.who+" "+e.date+" "+e.time+" "+this.txt(e.html)).toLowerCase();
+  return out},
+ match(all,q){const w=q.trim().toLowerCase().split(/\s+/).filter(Boolean);return w.length?all.filter(e=>w.every(x=>e.hay.includes(x))):all},
+ mine(e){return!!e.rec&&(!F.team()||F.mgr()||e.rec.by===Me.id())},
+ entry(e){
+  const ph=e.photos.map((fl,i)=>`<button type="button" class="np-th" data-np-ph="${p(e.id)}" data-i="${i}" aria-label="Open photo ${i+1} of ${e.photos.length}">${fl.thumb?`<img src="${fl.thumb}" alt="" loading="lazy">`:f("photo")}</button>`).join("");
+  const tools=this.mine(e)?`<span class="np-tools"><button type="button" class="np-ic" data-np-edit="${p(e.id)}" aria-label="Edit note" title="Edit">${f("edit")}</button>${F.tech()?"":`<button type="button" class="np-ic" data-np-del="${p(e.id)}" aria-label="Delete note" title="Delete">${f("trash")}</button>`}</span>`:"";
+  return`<article class="np-e${e.legacy?" old":""}" data-nid="${p(e.id)}"><header class="np-h"><b class="np-who">${p(e.who||(e.legacy?"Earlier note":"Note"))}</b><span class="np-when">${p([e.date,e.time].filter(Boolean).join(" \u00b7 "))}</span><span class="spacer"></span>${tools}</header><div class="np-body">${e.html||'<span class="muted">(no text)</span>'}</div>${ph?`<div class="np-phs">${ph}</div>`:""}</article>`},
+ list(shown,total,q){
+  if(!total)return'<div class="np-empty">No notes yet. Tap <b>Add note</b> to write one and attach photos.</div>';
+  if(!shown.length)return`<div class="np-empty">No notes match \u201c${p(q.trim())}\u201d.</div>`;
+  return shown.map(e=>this.entry(e)).join("")},
+ panel(tg,o={}){
+  const all=this.entries(tg);if(o.compact&&!all.length)return"";
+  const k=this.key(tg),s=this.st[k]||{q:"",top:0},shown=this.match(all,s.q);
+  return`<div class="np${o.compact?" compact":""}" data-np="${p(k)}" data-fresh="1" data-tg="${p(JSON.stringify(tg))}"><div class="np-bar">${f("search")}<input type="search" class="np-q" data-qfs-off value="${p(s.q)}" placeholder="Search these notes\u2026" aria-label="Search notes" autocomplete="off" enterkeyhint="search"><span class="np-count" aria-live="polite"></span></div><div class="np-list" role="region" aria-label="Notes" tabindex="0">${this.list(shown,all.length,s.q)}</div></div>`},
+ counts(root,shown,total,q){const c=root.querySelector(".np-count");if(c)c.textContent=q.trim()&&total?shown+" of "+total:total>1?total+" notes":""},
+ mark(list,q){
+  const ws=q.trim().split(/\s+/).filter(Boolean);if(!ws.length)return;
+  const re2=new RegExp("("+ws.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")","gi");
+  for(const b of list.querySelectorAll(".np-body,.np-who,.np-when")){
+   const w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT),ns=[];while(w.nextNode())ns.push(w.currentNode);
+   for(const n of ns){const v=n.nodeValue;re2.lastIndex=0;if(!re2.test(v))continue;re2.lastIndex=0;
+    const fr=document.createDocumentFragment();let last=0,m;
+    while((m=re2.exec(v))){if(m.index>last)fr.append(v.slice(last,m.index));const mk=document.createElement("mark");mk.textContent=m[0];fr.append(mk);last=m.index+m[0].length}
+    fr.append(v.slice(last));n.replaceWith(fr)}}},
+ tgOf(root){try{return JSON.parse(root.dataset.tg)}catch{return null}},
+ fill(root,keepTop){
+  const tg=this.tgOf(root);if(!tg)return;const k=this.key(tg),s=this.st[k]||(this.st[k]={q:"",top:0}),all=this.entries(tg),shown=this.match(all,s.q),list=root.querySelector(".np-list");
+  list.innerHTML=this.list(shown,all.length,s.q);this.mark(list,s.q);this.counts(root,shown.length,all.length,s.q);
+  if(!keepTop){list.scrollTop=0;s.top=0}},
+ hydrate(root){
+  root.removeAttribute("data-fresh");const tg=this.tgOf(root);if(!tg)return;const k=this.key(tg),s=this.st[k]||{q:"",top:0},list=root.querySelector(".np-list");
+  this.mark(list,s.q);const all=this.entries(tg);this.counts(root,this.match(all,s.q).length,all.length,s.q);
+  if(s.top)list.scrollTop=s.top;
+  if(this.focusKey===k){const i=root.querySelector(".np-q");if(i&&document.activeElement!==i){i.focus({preventScroll:!0});try{i.setSelectionRange(i.value.length,i.value.length)}catch{}}}},
+ /* ---- add / edit ---- */
+ jobOf(tg){if(tg.k==="text"){const v=h.sched[tg.id],j=v&&us(v);return j?j.id:""}return tg.id},
+ compose(tg,eid){
+  const ed=eid?h.visitlog[eid]:null;if(!ed&&!PN.rec(tg))return;
+  const files=[],keep=ed?[...(ed.photos||[])]:[],urls=[],newId=ed?ed.id:Q("nt");let busy=!1;
+  const body=`<p class="muted pn-for">${p(PN.title(tg))}</p><div class="field"><label for="pn-t">Note</label><textarea id="pn-t" rows="6" maxlength="4000" placeholder="Type your note\u2026 it is saved with today\u2019s date and time." autocomplete="off">${p(ed?ed.notes:"")}</textarea></div><div class="np-att"><button type="button" class="btn sm" data-npa="cam">${f("camera")}Take photo</button><button type="button" class="btn sm" data-npa="pick">${f("photo")}Add photos</button><input type="file" id="pn-cam" accept="image/*" capture="environment" hidden><input type="file" id="pn-pick" accept="image/*" multiple hidden></div><div class="np-prev" id="pn-prev"></div><p class="muted pn-tip">${ed?"Changes keep the original date, time and name.":"Saved with today\u2019s date and time. Photos stay with this note."}</p>`;
+  re({title:ed?"Edit note":"Add note",body,
+   onOpen:s=>{
+    const t=s.querySelector("#pn-t"),pv=s.querySelector("#pn-prev");
+    const draw=()=>{urls.splice(0).forEach(u=>URL.revokeObjectURL(u));
+     pv.innerHTML=keep.map((fl,i)=>`<span class="np-pv">${fl.thumb?`<img src="${fl.thumb}" alt="">`:""}<button type="button" data-rm="k${i}" aria-label="Remove photo">\u00d7</button></span>`).join("")+files.map((fl,i)=>{const u=URL.createObjectURL(fl);urls.push(u);return`<span class="np-pv"><img src="${u}" alt=""><button type="button" data-rm="n${i}" aria-label="Remove photo">\u00d7</button></span>`}).join("")};
+    draw();setTimeout(()=>t.focus(),60);
+    t.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();const b=s.querySelector(".btn.primary");b&&b.click()}});
+    s.addEventListener("click",e=>{const a=e.target.closest("[data-npa]");if(a){s.querySelector(a.dataset.npa==="cam"?"#pn-cam":"#pn-pick").click();return}
+     const r=e.target.closest("[data-rm]");if(r){const v=r.dataset.rm,i=+v.slice(1);v[0]==="k"?keep.splice(i,1):files.splice(i,1);draw()}});
+    s.addEventListener("change",e=>{const i=e.target;if(!i.matches||!i.matches("#pn-cam,#pn-pick"))return;for(const fl of i.files||[])if(/^image\//.test(fl.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(fl.name))files.length+keep.length<20&&files.push(fl);i.value="";draw()})},
+   actions:[{label:"Cancel"},{label:ed?"Save changes":"Save note",kind:"primary",act:s=>{
+    if(busy)return!1;
+    const t=s.querySelector("#pn-t"),text=t.value.trim();
+    if(!text&&!files.length&&!keep.length){x("Type a note or add a photo first");t.focus();return!1}
+    const commit=photos=>{
+     if(ed){const gone=(ed.photos||[]).filter(a=>!photos.some(b=>b.id===a.id));Ha({id:ed.id,notes:text,photos});gone.forEach(a=>{try{kt.del(a)}catch{}});x("Note updated");return}
+     const rec=Ha({id:newId,kind:"note",jobId:this.jobOf(tg),itemId:tg.k==="prj"?tg.pid:"",visitId:tg.k==="text"?tg.id:"",date:P(),notes:text,photos,by:Me.id(),byName:Me.name(),at:Date.now()});
+     x("Note added",F.tech()?{}:{action:()=>{E.del("visitlog",rec.id);I();(rec.photos||[]).forEach(a=>{try{kt.del(a)}catch{}})},ms:7e3})};
+    if(!files.length){commit(keep);return}
+    if(!kt.can()||navigator.onLine===!1){x("Photos need a connection. Remove them to save the text now, or add them when you\u2019re back online.",{ms:7e3});return!1}
+    busy=!0;const b=s.querySelector(".btn.primary");b.disabled=!0;b.textContent="Uploading\u2026";
+    xd(files,"notes/"+newId).then(up=>{
+     if(up.length!==files.length){up.forEach(a=>{try{kt.del(a)}catch{}});busy=!1;b.disabled=!1;b.textContent=ed?"Save changes":"Save note";x("Couldn\u2019t upload every photo, so nothing was saved. Try again.",{ms:7e3});return}
+     commit([...keep,...up]);pt()}).catch(()=>{busy=!1;b.disabled=!1;b.textContent=ed?"Save changes":"Save note";x("Couldn\u2019t upload the photos. Try again.")});
+    return!1}}]})},
+ remove(id){
+  const r=h.visitlog[id];if(!r||r.kind!=="note"||F.tech())return;
+  const c=De(r);E.del("visitlog",id);I();
+  x("Note deleted",{action:()=>{E.put("visitlog",c);I()},ms:7e3});
+  setTimeout(()=>{h.visitlog[id]||(c.photos||[]).forEach(a=>{try{kt.del(a)}catch{}})},7500)},
+ /* ---- photo viewer ---- */
+ async view(id,i){
+  const r=h.visitlog[id];if(!r||!r.photos||!r.photos[i])return;
+  let at=i,cur="";const a=document.createElement("div");a.className="vlb";
+  const done=()=>{if(cur)URL.revokeObjectURL(cur);a.remove();document.removeEventListener("keydown",kd,!0)};
+  const show=async()=>{const fl=r.photos[at];if(!fl)return;
+   if(!/^image\//.test(fl.type||"image/jpeg")){kt.open(fl);return}
+   a.innerHTML=`<div class="vlb-top"><span>${p(r.byName||"Note")}<small>${p(this.fmtDate(r.at)+" \u00b7 "+this.fmtTime(r.at))} \u00b7 photo ${at+1} of ${r.photos.length}</small></span><span class="spacer"></span>${r.photos.length>1?`<button type="button" class="btn sm" data-lb="prev">${f("left")}</button><button type="button" class="btn sm" data-lb="next">${f("right")}</button>`:""}<button type="button" class="btn sm" data-lb="dl">${f("download")}</button><button type="button" class="icon-btn" data-lb="x" aria-label="Close">${f("close")}</button></div><div class="vlb-img">${fl.thumb?`<img src="${fl.thumb}" alt="">`:""}<span class="spin"></span></div>`;
+   const mine=at;try{const o=await kt.blob(fl);if(mine!==at||!a.isConnected)return;if(cur)URL.revokeObjectURL(cur);cur=URL.createObjectURL(o);a.querySelector(".vlb-img").innerHTML=`<img src="${cur}" alt="">`}catch{const s=a.querySelector(".spin");s&&s.remove()}};
+  const kd=e=>{if(e.key==="Escape"){e.stopPropagation();done()}else if(e.key==="ArrowRight"&&r.photos.length>1){at=(at+1)%r.photos.length;show()}else if(e.key==="ArrowLeft"&&r.photos.length>1){at=(at-1+r.photos.length)%r.photos.length;show()}};
+  document.addEventListener("keydown",kd,!0);
+  a.addEventListener("click",e=>{const b=e.target.closest("[data-lb]");if(!b){(e.target===a||e.target.classList.contains("vlb-img"))&&done();return}
+   const v=b.dataset.lb;if(v==="x")done();else if(v==="dl")kt.open(r.photos[at]);else if(v==="next"){at=(at+1)%r.photos.length;show()}else if(v==="prev"){at=(at-1+r.photos.length)%r.photos.length;show()}});
+  document.body.appendChild(a);show()}
+};
+PN.open=function(tg){return QN.compose(tg)};
+window.__qn=QN;
+{const root=e=>e.target&&e.target.closest?e.target.closest(".np"):null;
+ document.addEventListener("input",e=>{const t=e.target;if(!t.matches||!t.matches(".np-q"))return;const r=root(e),tg=r&&QN.tgOf(r);if(!tg)return;const k=QN.key(tg);(QN.st[k]||(QN.st[k]={q:"",top:0})).q=t.value;QN.fill(r)});
+ document.addEventListener("keydown",e=>{const t=e.target;if(e.key==="Escape"&&t.matches&&t.matches(".np-q")&&t.value){e.preventDefault();e.stopPropagation();t.value="";t.dispatchEvent(new Event("input",{bubbles:!0}))}},!0);
+ document.addEventListener("focusin",e=>{const t=e.target;if(t.matches&&t.matches(".np-q")){const r=root(e),tg=r&&QN.tgOf(r);tg&&(QN.focusKey=QN.key(tg))}});
+ document.addEventListener("focusout",e=>{const t=e.target;if(t.matches&&t.matches(".np-q"))setTimeout(()=>{t.isConnected&&document.activeElement!==t&&(QN.focusKey="")},0)});
+ document.addEventListener("scroll",e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("np-list"))return;const r=t.closest(".np"),tg=r&&QN.tgOf(r);if(!tg)return;const k=QN.key(tg);(QN.st[k]||(QN.st[k]={q:"",top:0})).top=t.scrollTop},!0);
+ document.addEventListener("click",e=>{const t=e.target.closest?e.target.closest("[data-np-ph],[data-np-edit],[data-np-del]"):null;if(!t)return;e.preventDefault();
+  if(t.dataset.npPh)QN.view(t.dataset.npPh,+t.dataset.i||0);
+  else if(t.dataset.npEdit){const r=h.visitlog[t.dataset.npEdit],pn=t.closest(".np"),tg=pn&&QN.tgOf(pn);r&&tg&&QN.compose(tg,r.id)}
+  else if(t.dataset.npDel)QN.remove(t.dataset.npDel)});
+ let q=0;const sweep=()=>{q=0;document.querySelectorAll(".np[data-fresh]").forEach(n=>QN.hydrate(n))};
+ new MutationObserver(()=>{q||(q=requestAnimationFrame(sweep))}).observe(document.body,{childList:!0,subtree:!0});
+ /* styles */
+ const st=document.createElement("style");st.id="qn-css";st.textContent=`
+.np-card{padding:0!important;overflow:hidden}
+.prj-np{margin:8px 0;border:1px solid var(--line-2);border-radius:12px;overflow:hidden}
+.np{display:flex;flex-direction:column;min-width:0}
+.np-bar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line-2);background:var(--surface);position:relative;z-index:1;flex:none}
+.np-bar svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.np-q{flex:1;min-width:0;background:transparent!important;border:0!important;box-shadow:none!important;outline:0;color:var(--ink);font:inherit;font-size:14px;padding:4px 2px;-webkit-appearance:none;appearance:none}
+.np-q::-webkit-search-cancel-button{cursor:pointer}
+.np-bar:focus-within{box-shadow:inset 0 -2px 0 var(--accent)}
+.np-count{font-size:12px;color:var(--muted);white-space:nowrap}
+.np-list{max-height:min(60vh,520px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.np.compact .np-list{max-height:min(40vh,300px)}
+.np-e{border-bottom:3px solid var(--line-2);background:var(--surface-2)}
+.np-e:last-child{border-bottom:0}
+.np-h{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;padding:8px 14px;background:var(--accent-soft,rgba(120,140,255,.14));border-bottom:1px solid var(--accent-line,var(--line-2))}
+.np-who{font-weight:700;font-size:14px;color:var(--ink)}
+.np-when{font-size:12.5px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.np-h .spacer{display:none}
+.np-tools{display:inline-flex;gap:2px;margin-left:auto;flex:none}
+.np-ic{background:transparent;border:0;color:var(--muted);padding:4px 6px;border-radius:6px;cursor:pointer;line-height:0}
+.np-ic:hover{background:var(--surface);color:var(--ink)}
+.np-ic svg{width:15px;height:15px}
+.np-body{padding:11px 14px 12px;font-weight:400;font-size:14px;line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}
+.np-body p{margin:0 0 .5em}.np-body p:last-child{margin-bottom:0}
+.np-body mark,.np-who mark,.np-when mark{background:rgba(250,204,21,.45);color:inherit;border-radius:3px;padding:0 1px}
+.np-phs{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
+.np-th{width:84px;height:84px;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;padding:0;background:var(--surface);cursor:pointer;display:grid;place-items:center;color:var(--muted)}
+.np-th img{width:100%;height:100%;object-fit:cover;display:block}
+.np-th:hover,.np-th:focus-visible{border-color:var(--accent);outline:0}
+.np-empty{padding:18px;color:var(--muted);font-size:14px}
+.np-att{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.np-att .btn svg{width:15px;height:15px;margin-right:6px;vertical-align:-3px}
+.np-prev{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.np-prev:empty{display:none}
+.np-pv{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--line-2)}
+.np-pv img{width:100%;height:100%;object-fit:cover;display:block}
+.np-pv button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.68);color:#fff;font-size:15px;line-height:1;cursor:pointer}
+@media(max-width:600px){.np-list{max-height:min(55vh,460px)}.np-th{width:72px;height:72px}.np-h{padding:8px 12px}.np-body{padding:10px 12px 12px}}
+@media print{.np-list{max-height:none!important;overflow:visible!important}.np-bar{display:none}}
+`;document.head.appendChild(st)}
 /* ===== Money chart: the "Profit & expenses" dashboard widget (interactive) =====
    Replaces the old static chart. Everything is drawn from payments + expenses (+ invoices for "owed").
    State lives in y.finRange / y.finMode / y.finCmp / y.finHide (saved on this device) and Fin.sel (not saved). */
