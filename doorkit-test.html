@@ -837,6 +837,37 @@ html.phone .run-fly.in { transform: none; }
 .lb-wt { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .lb-wt .seg { display: flex; }
 .lb-wt .seg button { flex: 1; justify-content: center; padding: 0 6px; text-transform: none; letter-spacing: 0; }
+/* picture maps → drawing tools */
+.up-card { display: flex; flex-direction: column; gap: 10px; margin: 2px 4px 12px; padding: 12px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line-2)); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 14%, var(--panel-2)), var(--panel-2)); box-shadow: 0 6px 18px -12px var(--accent); animation: upIn .35s cubic-bezier(.2,.8,.2,1); }
+.up-top { display: flex; gap: 10px; align-items: flex-start; }
+.up-ic { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: var(--accent-text); }
+.up-ic .ic { width: 20px; height: 20px; }
+.up-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.up-t b { font-size: 13.5px; color: var(--text); }
+.up-t span { font-size: 12px; line-height: 1.35; color: var(--text-2); }
+.up-go { width: 100%; justify-content: center; min-height: 40px; }
+@keyframes upIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.up-dlg .up-list { list-style: none; margin: 4px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.up-dlg .up-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.4; color: var(--text-2); }
+.up-dlg .up-list li .ic { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--accent); }
+.up-dlg .up-list b { color: var(--text); }
+.up-dlg .up-walls { margin: 0 0 6px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--text); }
+.up-dlg .up-note { margin: 6px 0 0; }
+.lb-pic { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); }
+.lb-pic-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.lb-pic-h > span { display: inline-flex; align-items: center; gap: 6px; }
+.lb-pic-h .ic { width: 15px; height: 15px; }
+.lb-eye { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text-2); font: inherit; font-size: 11.5px; text-transform: none; letter-spacing: 0; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.lb-eye.on { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+.lb-eye .ic { width: 15px; height: 15px; }
+.lb-pic-op { display: grid; grid-template-columns: auto 1fr 38px; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); transition: opacity .15s; }
+.lb-pic-op.off { opacity: .45; }
+.lb-pic-op input { width: 100%; min-height: 28px; accent-color: var(--accent); }
+.lb-pic-op em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.lb-pic-lines { width: 100%; justify-content: center; }
+.mk-realwall { width: 100%; justify-content: center; margin: 2px 0 8px; }
+.pb-upt .pb-gi { box-shadow: 0 0 0 2px var(--accent) inset; }
+
 .wt-sw { display: inline-block; width: 12px; height: 6px; border-radius: 2px; }
 /* wall kinds: solid far out, layers when closer, studs and block cores up close */
 #l-layout .lw { fill: var(--pc); transition: fill .25s ease; }
@@ -2608,14 +2639,24 @@ const WallDet = (() => {
   const imgCache = new Map();
   const plan = () => Editor.plan;
   const isMine = (m) => m.barrier === true && m.autoWall;
-  const mine = () => (plan() ? plan().markups.filter(isMine) : []);
+  const mine = () => { const p = plan(); if (!p) return []; return Layout.is(p) ? ((p.layout && p.layout.walls) || []).filter(w => w.autoWall) : p.markups.filter(isMine); };
+  /* where the picture is: the plan itself, or the picture under a traced drawing (scaled/moved by its matrix) */
+  function space(p) {
+    if (!Layout.is(p) || !Layout.underOn(p)) return { plan: p, src: p.bg.src, opts: o => o, out: r => r };
+    const U = p.under, k = Layout.underK(p);
+    return {
+      plan: { bg: { w: U.nw, h: U.nh } }, src: U.src,
+      opts: o => { const q = { ...o }; if (q.gap) q.gap = q.gap / k; if (q.area) { const c = [[q.area.x0, q.area.y0], [q.area.x1, q.area.y0], [q.area.x1, q.area.y1], [q.area.x0, q.area.y1]].map(pt => Layout.underInv(p, pt)); const xs = c.map(v => v[0]), ys = c.map(v => v[1]); q.area = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; } return q; },
+      out: r => ({ ...r, est: r.est * k, segs: r.segs.map(q => { const a = Layout.underPt(p, q.a), b = Layout.underPt(p, q.b); return { ...q, a: [round1(a[0]), round1(a[1])], b: [round1(b[0]), round1(b[1])], t: Math.max(1, round1(q.t * k)) }; }) }),
+    };
+  }
   const ppf = () => (plan() && plan().scale ? plan().scale.pxPerFt : 0);
   const units = () => (Settings.data && Settings.data.units) || 'imperial';
   const lenText = (px) => (ppf() ? fmtFeet(px / ppf(), units()) : Math.round(px) + ' px');
 
   async function getImg(p) {
-    const key = p.id + '|' + p.bg.w + 'x' + p.bg.h + '|' + String(p.bg.src || '').length;
-    if (!imgCache.has(key)) { imgCache.clear(); imgCache.set(key, loadImage(p.bg.src)); }
+    const S = space(p), key = p.id + '|' + S.plan.bg.w + 'x' + S.plan.bg.h + '|' + String(S.src || '').length;
+    if (!imgCache.has(key)) { imgCache.clear(); imgCache.set(key, loadImage(S.src)); }
     return imgCache.get(key);
   }
 
@@ -2633,7 +2674,7 @@ const WallDet = (() => {
     try {
       const img = await getImg(p);
       await new Promise(r => setTimeout(r, 15));
-      const res = await WallDetect.fromImage(img, p, opts());
+      const S = space(p), res = S.out(await WallDetect.fromImage(img, S.plan, S.opts(opts())));
       if (my !== runId || !st) return;
       st.segs = res.segs; st.est = res.est; st.ran = true;
       if (!st.autoMin && matchMedia('(max-width:700px)').matches) { st.autoMin = true; panel.classList.add('min'); }
@@ -2661,8 +2702,8 @@ const WallDet = (() => {
 
   function open() {
     const p = plan();
-    if (!p || Layout.is(p)) { toast('Open a floor plan picture first', { kind: 'warn' }); return; }
-    if (!p.bg || !p.bg.src) { toast('This plan has no picture to read', { kind: 'warn' }); return; }
+    if (!p || (Layout.is(p) && !Layout.underOn(p))) { toast('Open a floor plan picture first', { kind: 'warn' }); return; }
+    if (!Layout.is(p) && (!p.bg || !p.bg.src)) { toast('This plan has no picture to read', { kind: 'warn' }); return; }
     close(true);
     st = { planId: p.id, detail: 50, thick: 100, gap: 0, outlined: false, area: null, segs: [], ran: false, replace: true };
     panel = document.createElement('div');
@@ -2718,6 +2759,7 @@ const WallDet = (() => {
   function add() {
     const p = plan();
     if (!st || !p || p.id !== st.planId || !st.segs.length) return;
+    if (Layout.is(p)) return addWalls(p);
     const A = st.area;
     if (st.replace) p.markups = p.markups.filter(m => !(isMine(m) && (!A || inArea([(m.points[0][0] + m.points[1][0]) / 2, (m.points[0][1] + m.points[1][1]) / 2], A))));
     const batch = Date.now();
@@ -2727,6 +2769,19 @@ const WallDet = (() => {
     close(true);
     MapView.renderAll(); Editor.changed();
     toast(`Added ${n} wall${n === 1 ? '' : 's'}. Camera views and sensor coverage now stop at them${turnedOn ? ' (I switched “Walls & barriers block coverage” back on)' : ''}. Undo removes them all.`, { ms: 6000 });
+  }
+
+  /* on a traced drawing: real walls, joined at the corners */
+  function addWalls(p) {
+    const A = st.area;
+    if (st.replace) { const rm = new Set(p.layout.walls.filter(w => w.autoWall && (!A || inArea([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], A))).map(w => w.id)); if (rm.size) Layout.deleteIds(p, rm); }
+    const batch = Date.now(), tmp = st.segs.map(q => ({ id: uid('m'), kind: 'line', points: [q.a, q.b], color: '#4B5563', width: q.t, barrier: true, autoWall: batch }));
+    p.markups.push(...tmp);
+    const n = Layout.linesToWalls(p, new Set(tmp.map(m => m.id)));
+    const turnedOn = p.barrier === false; if (turnedOn) delete p.barrier;
+    close(true);
+    MapView.renderAll(); Editor.changed();
+    toast(`Added ${n} wall${n === 1 ? '' : 's'}. Pick a wall kind for them with Edit all${turnedOn ? ' (I switched “Walls & barriers block coverage” back on)' : ''}. Undo removes them all.`, { ms: 7000 });
   }
 
   /* drawn on the map while the panel is open */
@@ -5760,6 +5815,8 @@ const Editor = {
     showMenu(anchor, [
       { label: 'Rename…', icon: 'Edit', onClick: () => this.renamePlan(id) },
       ...(lay ? [] : [{ label: 'Replace floor plan image…', icon: 'Photo', onClick: () => this.replaceBg(id) }]),
+      ...(Layout.canUpgrade(p) ? [{ label: 'Turn on drawing tools (walls & rooms)…', icon: 'Wall', onClick: () => { if (this.plan.id !== id) this.switchPlan(id); LayoutUI.upgrade(); } }] : []),
+      ...(lay && Layout.underOn(p) ? [{ label: 'Floor plan picture…', icon: 'Photo', onClick: () => { if (this.plan.id !== id) this.switchPlan(id); LayoutUI.pictureMenu(anchor); } }] : []),
       { label: 'Rotate plan 90° right', icon: 'RotateClockwise', onClick: () => this.rotatePlan(id) },
       ...(lay ? [] : [{ label: 'Set scale…', icon: 'RulerMeasure', onClick: () => { if (this.plan.id !== id) this.switchPlan(id); this.setTool('scale'); } }]),
       { label: 'Duplicate plan', icon: 'Copy', onClick: () => this.duplicatePlan(id) },
@@ -5881,7 +5938,8 @@ const Editor = {
 
   /* Edit Image: turn / mirror the floor plan image and carry everything drawn on it along */
   editImageMenu(anchor) {
-    const p = this.plan; if (!p || Layout.is(p)) return;
+    const p = this.plan; if (p && Layout.underOn(p)) return LayoutUI.pictureMenu(anchor);
+    if (!p || Layout.is(p)) return;
     const id = p.id;
     showMenu(anchor, [
       { label: 'Rotate right 90°', icon: 'RotateClockwise', onClick: () => this.transformPlan(id, 'cw') },
@@ -5940,7 +5998,7 @@ const Editor = {
 
   updateScaleChip() {
     const chip = $('#scale-chip');
-    { const b = $('#btn-editimg'); if (b) b.hidden = !this.plan || Layout.is(this.plan); const w = $('#btn-detwall'); if (w) w.hidden = !this.plan || Layout.is(this.plan); }
+    { const b = $('#btn-editimg'); if (b) b.hidden = !this.plan || (Layout.is(this.plan) && !Layout.underOn(this.plan)); const w = $('#btn-detwall'); if (w) w.hidden = !this.plan || (Layout.is(this.plan) && !Layout.underOn(this.plan)); }
     if (!this.plan || Layout.is(this.plan)) { chip.hidden = true; return; }
     chip.hidden = false;
     const s = this.plan.scale;
@@ -10531,6 +10589,7 @@ const Side = {
         ${Shapes.is(m.kind) ? `<div class="fld"><span>Shape</span><div class="sp-grid" id="mk-shapes">${Shapes.LIST.map(s => `<button data-s="${s.id}" class="${Shapes.of(m).id === s.id ? 'on' : ''}" title="${esc(s.name)}">${Shapes.thumb(s.id, 26)}</button>`).join('')}</div></div>
           <div class="slider-row"><span>Fill</span><input type="range" id="mk-fill" min="0" max="1" step="0.02" value="${m.fill || 0}"><em id="mk-fill-v">${Math.round((m.fill || 0) * 100)}%</em></div>` : ''}
         ${m.kind === 'line' || m.kind === 'rect' ? `<label class="chk-row"><input type="checkbox" class="chk" id="mk-barrier" ${m.barrier ? 'checked' : ''}><span>Blocks camera views &amp; sensor coverage (a wall)</span></label>` : ''}
+        ${(m.kind === 'line' || m.kind === 'rect') && m.barrier && (Layout.is(Editor.plan) || Layout.canUpgrade(Editor.plan)) ? `<button type="button" class="btn sm mk-realwall" id="mk-realwall">${ic('Wall')}<span>${Layout.is(Editor.plan) ? 'Make it a real wall' : 'Real walls with wall kinds…'}</span></button>` : ''}
         ${m.kind === 'arrow' ? `<label class="chk-row"><input type="checkbox" class="chk" id="mk-both" ${m.both ? 'checked' : ''}><span>Arrowheads on both ends</span></label>` : ''}
         ${rt ? `<div class="run-parts"><div class="rp-t">${ic('GitBranch')}<b>One run, ${rt.length} sections</b></div>
           <div class="rp-chips">${rt.map((x, j) => `<button type="button" class="rp-chip ${x.id === focus.id ? 'on' : ''}" data-mid="${esc(x.id)}">${j ? 'Branch ' + j : 'Main line'}</button>`).join('')}</div>
@@ -10579,6 +10638,7 @@ const Side = {
     $$('#mk-colors [data-c]', this.el).forEach(b => b.onclick = () => { m.color = b.dataset.c; $$('#mk-colors [data-c]', this.el).forEach(x => x.classList.toggle('on', x === b)); touch('now'); $('.mk-ico', this.el).style.setProperty('--c', m.color); });
     $('#mk-color').oninput = e => { m.color = e.target.value; $$('#mk-colors [data-c]', this.el).forEach(x => x.classList.remove('on')); touch(); };
     const w = $('#mk-width'); if (w) w.oninput = () => { m.width = +w.value * u; $('#mk-width-v').textContent = w.value; touch(); };
+    const rwb = $('#mk-realwall'); if (rwb) rwb.onclick = () => LayoutUI.realWallFrom(m);
     const bk = $('#mk-barrier'); if (bk) bk.onchange = () => { if (bk.checked) m.barrier = true; else delete m.barrier; touch('now'); MapView.renderCones(); };
     $$('#mk-dash button', this.el).forEach(b => b.onclick = () => { m.dash = b.dataset.v || undefined; $$('#mk-dash button', this.el).forEach(x => x.classList.toggle('on', x === b)); touch('now'); });
     const sz = $('#mk-size'); if (sz) sz.oninput = () => { m.size = +sz.value * u; $('#mk-size-v').textContent = sz.value; touch(); };
@@ -12722,7 +12782,7 @@ const Viewer = {
         <defs><pattern id="xp-grid" width="${step}" height="${step}" patternUnits="userSpaceOnUse"><path d="M ${step} 0 L 0 0 0 ${step}" fill="none" stroke="#dbe2ec" stroke-width="${1.2 * u}"/></pattern></defs>
         <rect width="${W}" height="${H}" fill="#fff"/>${bg}<g>${marks}</g></svg>`;
     } finally { MapView.plan = save.plan; MapView.sel = save.sel; }
-    const sc = Math.min(1, this.MAX_PX / Math.max(plan.bg.w, plan.bg.h));
+    const sc = Math.min(Layout.underOn(plan) ? Math.max(1, 1 / Layout.underK(plan)) : 1, this.MAX_PX / Math.max(plan.bg.w, plan.bg.h));
     return await Exporter.rasterize(svg, plan.bg.w, plan.bg.h, sc, 'image/jpeg', 0.82);
   },
 
@@ -15629,6 +15689,399 @@ const PBar = {
   },
   flash(id) { requestAnimationFrame(() => { const g = $(`[data-dev="${CSS.escape(id)}"]`); if (g) { g.classList.add('pb-new'); setTimeout(() => g.classList.remove('pb-new'), 900); } }); },
 };
+
+/* ===== Picture maps get the drawing tools =====
+   A floor plan made from a PDF or photo can be switched to the full layout tools (real walls with wall kinds, rooms,
+   doors and windows that cut the wall). The picture stays underneath as a tracing layer (plan.under), placed by a
+   matrix so it follows the drawing when the sheet grows or the plan is turned. Everything already on the map is
+   rescaled once so 1 unit = 1 inch, which is what the layout tools work in. */
+Object.assign(Layout, {
+  underOn(plan) { return !!(plan && plan.under && plan.under.src && Array.isArray(plan.under.m)); },
+  underK(plan) { const m = plan.under.m; return Math.hypot(m[0], m[1]) || 1; },
+  underPt(plan, p) { const m = plan.under.m; return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]; },
+  underInv(plan, p) {
+    const [a, b, c, d, e, f] = plan.under.m, det = (a * d - b * c) || 1, x = p[0] - e, y = p[1] - f;
+    return [(d * x - c * y) / det, (-b * x + a * y) / det];
+  },
+  underBox(plan) { const U = plan.under; return [[0, 0], [U.nw, 0], [U.nw, U.nh], [0, U.nh]].map(p => this.underPt(plan, p)); },
+  underOp(plan) { const o = plan.under && plan.under.op; return o == null ? 0.6 : clamp(+o, 0.05, 1); },
+  underSvg(plan) {
+    if (!this.underOn(plan) || plan.under.show === false) return '';
+    const U = plan.under, mm = U.m.map(v => +(+v).toFixed(6)).join(' ');
+    return `<image class="lay-under" href="${U.src}" x="0" y="0" width="${U.nw}" height="${U.nh}" preserveAspectRatio="none" transform="matrix(${mm})" opacity="${this.underOp(plan)}" style="image-rendering:auto"/>`;
+  },
+  /* a PDF/photo map that can be switched to the drawing tools */
+  canUpgrade(plan) { return !!(plan && !this.is(plan) && plan.bg && plan.bg.src); },
+  /* gray "blocks coverage" lines and boxes that can become real walls */
+  barrierLines(plan) {
+    return (plan.markups || []).filter(m => m.barrier === true && (m.kind === 'line' || m.kind === 'rect') && Array.isArray(m.points) && m.points.length >= 2 && !m.locked);
+  },
+
+  /* The one-time switch. Returns { walls, f } or null when the plan has no scale. */
+  upgradeData(plan, { walls = true } = {}) {
+    const ppf = plan.scale && +plan.scale.pxPerFt;
+    if (!(ppf > 0) || !this.canUpgrade(plan)) return null;
+    const f = LAYOUT_PX_PER_FT / ppf, u0 = planUnit(plan);
+    const S = v => Math.round(v * f * 100) / 100, SP = p => [S(p[0]), S(p[1])];
+    for (const d of plan.devices) {
+      d.x = S(d.x); d.y = S(d.y);
+      if (d.cone && typeof d.cone.len === 'number') d.cone.len = S(d.cone.len);
+    }
+    for (const m of plan.markups) {
+      if (Array.isArray(m.points)) m.points = m.points.map(SP);
+      if (typeof m.width === 'number') m.width = S(m.width);
+      if (m.kind === 'text') {
+        m.size = S(m.size || 18 * u0);
+        if (typeof m.w === 'number') m.w = S(m.w);
+        if (Array.isArray(m.tail)) m.tail = SP(m.tail);
+      }
+      for (const c of (Array.isArray(m.conduits) ? m.conduits : [])) {
+        if (typeof c.a === 'number') c.a = S(c.a);
+        if (typeof c.b === 'number') c.b = S(c.b);
+        for (const x of c.boxes || []) if (typeof x.at === 'number') x.at = S(x.at);
+      }
+    }
+    if (plan.grid) for (const k of ['size', 'ox', 'oy']) if (typeof plan.grid[k] === 'number') plan.grid[k] = S(plan.grid[k]);
+    const { src, w, h, ...rest } = plan.bg;
+    plan.under = { src, nw: w, nh: h, m: [f, 0, 0, f, 0, 0], op: 0.6, show: true };
+    plan.bg = { ...rest, type: 'blank', w: Math.ceil(w * f), h: Math.ceil(h * f) };
+    plan.kind = 'layout';
+    plan.layout = { walls: [], rooms: [], openings: [], items: [], showDims: Settings.data.layoutKeepDims !== false, showRoomInfo: true, showGrid: false, traced: true };
+    this.ensure(plan);
+    const n = walls ? this.linesToWalls(plan) : 0;
+    this.fitSheet(plan);
+    /* the sheet grew a margin, which nudges the base size of icons and labels: keep them looking the same */
+    const r = (u0 * f) / planUnit(plan);
+    if (isFinite(r) && r > 0 && Math.abs(r - 1) > 0.001) {
+      plan.iconScale = Math.round((+plan.iconScale || 1) * r * 1000) / 1000;
+      plan.labelScale = Math.round((+plan.labelScale || 1) * r * 1000) / 1000;
+    }
+    return { walls: n, f };
+  },
+
+  /* Turn gray wall lines into real walls (joined at corners). only = Set of markup ids, or all of them. */
+  linesToWalls(plan, only) {
+    if (!this.is(plan)) return 0;
+    const lines = this.barrierLines(plan).filter(m => !only || only.has(m.id));
+    if (!lines.length) return 0;
+    const segs = [];
+    for (const m of lines) {
+      const closed = m.kind === 'rect';
+      const P = closed ? this.rectPts(m.points[0], m.points[1]) : m.points;
+      const thick = m.autoWall ? (+m.width || 0) : 0;            // Find walls measured it (now in inches)
+      const type = thick >= 6.5 ? 'exterior' : 'interior';
+      for (let i = 0; i < P.length - (closed ? 0 : 1); i++) {
+        const a = P[i], b = P[(i + 1) % P.length];
+        if (dist(a, b) >= 2) segs.push({ a: [...a], b: [...b], type, auto: m.autoWall || null });
+      }
+    }
+    /* ends that nearly meet share one corner */
+    const T = 7, ends = [];
+    for (const w of plan.layout.walls) ends.push(w.a, w.b);
+    const snapEnd = p => { let best = null, bd = T; for (const q of ends) { const d = dist(p, q); if (d <= bd) { bd = d; best = q; } } if (best) return [...best]; ends.push(p); return p; };
+    for (const s of segs) { s.a = snapEnd(s.a); s.b = snapEnd(s.b); }
+    /* an end that stops just short of (or just past) another wall lands on it: a T */
+    const used = p => segs.filter(s => dist(s.a, p) < 0.01 || dist(s.b, p) < 0.01).length;
+    for (const s of segs) for (const k of ['a', 'b']) {
+      if (used(s[k]) > 1) continue;
+      let best = null;
+      for (const o of segs) {
+        if (o === s) continue;
+        const r = this.projSeg(s[k], o.a, o.b);
+        if (r.d <= T && r.t > 0.02 && r.t < 0.98 && (!best || r.d < best.d)) best = r;
+      }
+      if (best) s[k] = [round1(best.q[0]), round1(best.q[1])];
+    }
+    let n = 0;
+    for (const s of segs) {
+      if (dist(s.a, s.b) < 2) continue;
+      const made = this.addSegment(plan, s.a, s.b, s.type);
+      for (const w of made) if (s.auto) w.autoWall = s.auto;
+      n += made.length;
+    }
+    const gone = new Set(lines.map(m => m.id));
+    plan.markups = plan.markups.filter(m => !gone.has(m.id));
+    return n;
+  },
+});
+
+/* the picture rides along with the drawing */
+{
+  const _svg = Layout.svg, _grid = Layout.gridSvg, _bb = Layout.contentBBox, _shift = Layout.shiftAll, _rot = Layout.rotate;
+  Layout.svg = function (plan, o = {}) {
+    const s = _svg.call(this, plan, o);
+    return o && o.interactive === false && this.underOn(plan) ? this.underSvg(plan) + s : s;
+  };
+  Layout.gridSvg = function (plan) {
+    const s = _grid.call(this, plan), u = this.underSvg(plan);
+    if (!u) return s;
+    const i = s.indexOf('/>');                                       // right after the white sheet, under the grid lines
+    return i < 0 ? u + s : s.slice(0, i + 2) + u + s.slice(i + 2);
+  };
+  Layout.contentBBox = function (plan) {
+    const bb = _bb.call(this, plan);
+    if (!this.underOn(plan)) return bb;
+    const pts = this.underBox(plan);
+    if (bb) pts.push([bb.x, bb.y], [bb.x + bb.w, bb.y + bb.h]);
+    return this.bbox(pts);
+  };
+  Layout.shiftAll = function (plan, dx, dy) {
+    _shift.call(this, plan, dx, dy);
+    if (this.underOn(plan)) { const m = plan.under.m; m[4] = Math.round((m[4] + dx) * 1000) / 1000; m[5] = Math.round((m[5] + dy) * 1000) / 1000; }
+  };
+  Layout.rotate = function (plan, h) {
+    _rot.call(this, plan, h);
+    if (this.underOn(plan)) { const [a, b, c, d, e, f] = plan.under.m; plan.under.m = [-b, a, -d, c, h - f, e]; }   // (x, y) → (h − y, x)
+  };
+}
+
+/* undo keeps the picture's place and look (never the picture itself: it can be megabytes) */
+{
+  const _snap = Editor.snap, _restore = Editor.restore;
+  Editor.snap = function () {
+    const s = _snap.call(this), p = this.plan;
+    if (!p || !Layout.underOn(p)) return s;
+    return s.slice(0, -1) + ',"under":' + JSON.stringify({ m: p.under.m, op: p.under.op, show: p.under.show !== false }) + '}';
+  };
+  Editor.restore = function (json) {
+    const keep = this.plan && this.plan.under && this.plan.under.src ? this.plan.under : null;
+    _restore.call(this, json);
+    if (!keep || !this.plan) return;
+    const nu = this.plan.under;
+    this.plan.under = { ...keep, ...(nu && nu !== keep ? { m: nu.m || keep.m, op: nu.op, show: nu.show !== false } : {}) };
+    MapView.renderBg(); MapView.renderAll();
+  };
+}
+
+Object.assign(LayoutUI, {
+  _upWait: null,
+  _upHint: new Set(),
+
+  async upgrade(planArg) {
+    const p = planArg || Editor.plan;
+    this._upWait = null;
+    if (!p) return;
+    if (Layout.is(p)) { toast('This map already has the drawing tools'); return; }
+    if (!Layout.canUpgrade(p)) { toast('This map has no floor plan picture. Add a layout plan to draw walls and rooms.', { kind: 'warn' }); return; }
+    if (HUB && typeof Acc !== 'undefined') {
+      Acc.refresh();
+      const a = Acc.info;
+      if (a && !a.all) { toast('Turning on drawing tools needs full edit access to this map', { kind: 'warn', action: 'Request access', onAction: () => Hub.notify('requestAccess', App.project && App.project.id) }); return; }
+    }
+    if (Editor.plan !== p) Editor.switchPlan(p.id);
+    if (!(p.scale && +p.scale.pxPerFt > 0)) {
+      const go = await confirmDialog('First, set the scale',
+        'Walls are drawn at their real thickness, so the map needs to know its size. Drag along something you know the length of, like a doorway (about 3 ft) or a dimension printed on the plan, then type how long it is. The drawing tools turn on right after.',
+        { ok: 'Set scale', icon: 'RulerMeasure' });
+      if (!go) return;
+      this._upWait = p.id;
+      Editor.setTool('scale');
+      toast('Drag along something you know the length of');
+      return;
+    }
+    const nLines = Layout.barrierLines(p).length;
+    const choice = await new Promise(res => {
+      let out = null;
+      Modal.open({
+        title: 'Turn on drawing tools?', icon: 'Wall', cls: 'up-dlg',
+        body: `<p class="dlg-msg">Draw real walls and rooms right on top of <b>${esc(p.name)}</b>.</p>
+          <ul class="up-list">
+            <li>${ic('Wall')}<span><b>Draw walls</b> with wall kinds: wood or metal studs, concrete block, siding, brick…</span></li>
+            <li>${ic('Square')}<span><b>Draw room</b> and <b>Add room by size</b>, with the square footage shown</span></li>
+            <li>${ic('Door')}<span>Doors and windows that cut into the wall</span></li>
+            <li>${ic('Photo')}<span>Your floor plan picture stays underneath. You can fade it or hide it</span></li>
+            <li>${ic('MapPin')}<span>Devices, cables, notes and photos stay exactly where they are</span></li>
+          </ul>
+          ${nLines ? `<label class="chk-row up-walls"><input type="checkbox" class="chk" id="up-walls" checked><span>Turn my <b>${nLines}</b> gray wall line${nLines === 1 ? '' : 's'} into real walls</span></label>` : ''}
+          <p class="tiny muted up-note">This changes how the map is stored, so it can't be switched back later. Right after, the Undo button on the message puts it back the way it was.</p>`,
+        buttons: [
+          { label: 'Not now', value: null },
+          { label: 'Turn on drawing tools', kind: 'primary', icon: 'Check', onClick: m => { const c = m.body.querySelector('#up-walls'); out = { walls: c ? c.checked : false }; m.close('ok'); return false; } },
+        ],
+        onClose: v => res(v === 'ok' ? out : null),
+      });
+    });
+    if (!choice) return;
+    const before = JSON.stringify(p);
+    MapView.cancelAll(); Editor.setTool('select'); MapView.sel = new Set();
+    let r;
+    try { r = Layout.upgradeData(p, choice); } catch (e) {
+      console.error(e);
+      this.putBack(p.id, before, true);
+      toast('Something went wrong, so nothing was changed', { kind: 'error' });
+      return;
+    }
+    if (!r) { toast('Set the scale first', { kind: 'warn' }); return; }
+    this.reopen(p);
+    Editor.setPalTab('build');
+    toast(`Drawing tools are on${r.walls ? ` · ${r.walls} gray line${r.walls === 1 ? '' : 's'} became real walls` : ''}. ${typeof Device !== 'undefined' && Device.phone ? 'Tap Add, then Layout, to draw walls and rooms.' : 'Use Draw walls or Draw room on the left.'}`,
+      { kind: 'ok', ms: 10000, action: 'Undo', onAction: () => this.putBack(p.id, before) });
+  },
+
+  /* show a plan again after its coordinates changed under it (old undo steps no longer fit) */
+  reopen(p) {
+    Editor.undo = Editor.undo.filter(u => u.planId !== p.id);
+    Editor.redo = Editor.redo.filter(u => u.planId !== p.id);
+    Editor.views.delete(p.id);
+    if (Editor.plan === p) Editor.plan = null;
+    Editor.switchPlan(p.id);
+    Editor.updateUndo();
+    App.changed();
+    if (typeof PBar !== 'undefined' && PBar.open) { PBar.path = []; PBar.render(); }
+  },
+  putBack(planId, before, quiet) {
+    const p = Editor.project && Editor.project.plans.find(x => x.id === planId);
+    if (!p) return;
+    const o = JSON.parse(before);
+    for (const k of Object.keys(p)) delete p[k];
+    Object.assign(p, o);
+    MapView.cancelAll(); MapView.sel = new Set();
+    this.reopen(p);
+    if (!quiet) toast('Put back the way it was', { kind: 'ok' });
+  },
+
+  /* one gray line (or box) from its details panel */
+  realWallFrom(m) {
+    const p = Editor.plan; if (!p || !m) return;
+    if (!Layout.is(p)) { this.upgrade(); return; }
+    const before = new Set(p.layout.walls.map(w => w.id));
+    const n = Layout.linesToWalls(p, new Set([m.id]));
+    if (!n) { toast('That line is too short to be a wall', { kind: 'warn' }); return; }
+    MapView.sel = new Set(p.layout.walls.filter(w => !before.has(w.id)).map(w => w.id));
+    Editor.changed();
+    MapView.renderAll(); Side.refresh();
+    toast(`Made ${n} real wall${n === 1 ? '' : 's'}. Pick a wall kind on the right.`, { kind: 'ok' });
+  },
+  allLinesToWalls() {
+    const p = Editor.plan; if (!p || !Layout.is(p)) return;
+    const n = Layout.linesToWalls(p);
+    if (!n) { toast('No gray wall lines to turn into walls'); return; }
+    Editor.changed();
+    MapView.renderAll(); Editor.renderPalette(); Side.refresh();
+    toast(`${n} real wall${n === 1 ? '' : 's'} made. Select some and use Edit all to set the wall kind.`, { kind: 'ok', action: 'Undo', onAction: () => Editor.doUndo() });
+  },
+
+  /* the floor plan picture under a drawing */
+  setPic(patch) {
+    const p = Editor.plan; if (!p || !Layout.underOn(p)) return;
+    Object.assign(p.under, patch);
+    MapView.renderBg();
+    Editor.changed();
+    this.paintPicRow();
+  },
+  pictureMenu(anchor) {
+    const p = Editor.plan; if (!p || !Layout.underOn(p)) return;
+    const show = p.under.show !== false, op = Layout.underOp(p);
+    const near = v => show && Math.abs(op - v) < 0.06;
+    showMenu(anchor, [
+      { label: show ? 'Hide the floor plan picture' : 'Show the floor plan picture', icon: show ? 'EyeOff' : 'Eye', onClick: () => this.setPic({ show: !show }) },
+      { label: 'Picture: full strength', icon: near(1) ? 'Check' : 'Photo', onClick: () => this.setPic({ show: true, op: 1 }) },
+      { label: 'Picture: faded', icon: near(0.6) ? 'Check' : 'Photo', onClick: () => this.setPic({ show: true, op: 0.6 }) },
+      { label: 'Picture: very light', icon: near(0.3) ? 'Check' : 'Photo', onClick: () => this.setPic({ show: true, op: 0.3 }) },
+      '-',
+      { label: 'Rotate plan 90° right', icon: 'RotateClockwise', onClick: () => Editor.transformPlan(p.id, 'cw') },
+      { label: 'Find walls on this plan…', icon: 'Wall', onClick: () => WallDet.open() },
+      ...(Layout.barrierLines(p).length ? [{ label: `Turn ${Layout.barrierLines(p).length} gray lines into walls`, icon: 'Wand', onClick: () => this.allLinesToWalls() }] : []),
+      '-',
+      { label: 'Remove the picture…', icon: 'Trash', danger: true, onClick: () => this.removePic() },
+    ], { align: 'left' });
+  },
+  async removePic() {
+    const p = Editor.plan; if (!p || !Layout.underOn(p)) return;
+    const ok = await confirmDialog('Remove the floor plan picture?', 'Your walls, rooms, devices and cables all stay. Only the picture underneath goes away, which also makes the map file smaller.', { ok: 'Remove picture', danger: true, icon: 'Trash' });
+    if (!ok) return;
+    const keep = p.under;
+    delete p.under;
+    Editor.lastSnap = Editor.snap();
+    MapView.renderBg(); MapView.renderAll(); App.changed(); Editor.syncLayoutUI(); Editor.renderPalette();
+    Editor.updateScaleChip();
+    toast('Picture removed', { action: 'Undo', ms: 9000, onAction: () => { p.under = keep; Editor.lastSnap = Editor.snap(); MapView.renderBg(); MapView.renderAll(); App.changed(); Editor.renderPalette(); Editor.updateScaleChip(); } });
+  },
+  picRowHtml() {
+    const p = Editor.plan, show = p.under.show !== false, op = Math.round(Layout.underOp(p) * 100), nl = Layout.barrierLines(p).length;
+    return `<div class="lb-pic" id="lb-pic">
+        <div class="lb-pic-h"><span>${ic('Photo')}Floor plan picture</span>
+          <button type="button" class="lb-eye ${show ? 'on' : ''}" id="lb-pic-eye" aria-pressed="${show}" title="${show ? 'Hide the picture' : 'Show the picture'}">${ic(show ? 'Eye' : 'EyeOff')}<b>${show ? 'Showing' : 'Hidden'}</b></button></div>
+        <label class="lb-pic-op ${show ? '' : 'off'}"><span>Fade</span><input type="range" id="lb-pic-op" min="10" max="100" step="5" value="${op}" aria-label="Picture strength"><em id="lb-pic-v">${op}%</em></label>
+        ${nl ? `<button type="button" class="btn sm lb-pic-lines" id="lb-pic-lines">${ic('Wand')}<span>Turn ${nl} gray line${nl === 1 ? '' : 's'} into real walls</span></button>` : ''}
+      </div>`;
+  },
+  paintPicRow() {
+    const row = $('#lb-pic'); if (!row || !Layout.underOn(Editor.plan)) return;
+    const tmp = document.createElement('div'); tmp.innerHTML = this.picRowHtml();
+    row.replaceWith(tmp.firstElementChild);
+    this.bindPicRow();
+  },
+  bindPicRow() {
+    const eye = $('#lb-pic-eye'); if (eye) eye.onclick = () => this.setPic({ show: Editor.plan.under.show === false });
+    const r = $('#lb-pic-op');
+    if (r) {
+      r.oninput = () => { const p = Editor.plan; p.under.op = +r.value / 100; p.under.show = true; $('#lb-pic-v').textContent = r.value + '%'; MapView.renderBg(); };
+      r.onchange = () => { Editor.changed(); this.paintPicRow(); };
+    }
+    const ln = $('#lb-pic-lines'); if (ln) ln.onclick = () => this.allLinesToWalls();
+  },
+});
+
+/* the Layout tab: an upgrade card on picture maps, picture controls on traced drawings */
+{
+  const _pal = LayoutUI.renderPalette;
+  LayoutUI.renderPalette = function (list, q) {
+    _pal.call(this, list, q);
+    const p = Editor.plan;
+    if (Layout.canUpgrade(p)) {
+      const note = list.querySelector('.lb-note');
+      const card = document.createElement('div');
+      card.className = 'up-card';
+      card.innerHTML = `<div class="up-top"><span class="up-ic">${ic('Wall')}</span><div class="up-t"><b>Draw real walls &amp; rooms here</b><span>Wall kinds, Draw room, and doors that cut the wall, traced right over this floor plan.</span></div></div>
+        <button type="button" class="btn sm primary up-go" id="lb-upgrade">${ic('Wand')}<span>Turn on drawing tools</span></button>`;
+      if (note) note.replaceWith(card); else list.prepend(card);
+      card.querySelector('#lb-upgrade').onclick = () => this.upgrade();
+    } else if (Layout.is(p) && Layout.underOn(p)) {
+      const b = list.querySelector('.lb-build');
+      if (b) { b.insertAdjacentHTML('beforeend', this.picRowHtml()); this.bindPicRow(); }
+    }
+  };
+}
+
+/* the old wall tool on a picture map points to the real thing (once per map) */
+{
+  const _set = Editor.setTool;
+  Editor.setTool = function (t) {
+    const r = _set.apply(this, arguments);
+    const p = this.plan;
+    if (t === 'barrier' && Layout.canUpgrade(p) && !LayoutUI._upHint.has(p.id)) {
+      LayoutUI._upHint.add(p.id);
+      toast('This draws a gray line that blocks camera views. For real walls with wall kinds and rooms, turn on the drawing tools.', { ms: 8000, action: 'Turn on', onAction: () => LayoutUI.upgrade() });
+    }
+    return r;
+  };
+  const _fs = MapView.finishScale;
+  MapView.finishScale = async function (pts) {
+    await _fs.call(this, pts);
+    const p = Editor.plan;
+    if (LayoutUI._upWait && p && LayoutUI._upWait === p.id && p.scale && p.scale.pxPerFt > 0) { LayoutUI._upWait = null; setTimeout(() => LayoutUI.upgrade(p), 450); }
+  };
+}
+
+/* phone: a "Walls & rooms" tile on picture maps */
+{
+  const _row = PBar.renderRow, _click = PBar.click;
+  PBar.renderRow = function () {
+    _row.call(this);
+    const [k, g] = this.path;
+    if (k !== 'dev' || g || !Layout.canUpgrade(Editor.plan)) return;
+    const row = $('#pb-row'); if (!row) return;
+    const t = `<button class="pb-tile grp pb-upt" data-pb="upg"><span class="pb-gi" style="--c:var(--accent)">${ic('Wall')}</span><span class="pb-n">Walls &amp; rooms</span></button>`;
+    const find = row.querySelector('.pb-findt');
+    if (find) find.insertAdjacentHTML('afterend', t); else row.insertAdjacentHTML('afterbegin', t);
+  };
+  PBar.click = function (e) {
+    const b = e.target.closest('[data-pb="upg"]');
+    if (b && !this.justDragged) { this.close(); LayoutUI.upgrade(); return; }
+    return _click.call(this, e);
+  };
+}
 
 /* ---- 17b-overview.js ---- */
 /* ===== Overview: everything on the project at a glance, and fill in many devices at once =====
