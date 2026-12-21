@@ -5673,18 +5673,25 @@ const QN={
   for(const r of this.recs(tg)){const ts=+r.at||+r.createdAt||0;
    out.push({id:r.id,rec:r,ts,idx:0,who:r.byName||"",date:this.fmtDate(ts),time:this.fmtTime(ts),html:p(r.notes||"").replace(/\n/g,"<br>"),photos:r.photos||[],edited:+r.updatedAt>ts+3e3&&r.edited===void 0&&!1})}
   out.sort((a,b)=>(b.ts-a.ts)||(b.idx-a.idx));
-  for(const e of out)e.hay=(e.who+" "+e.date+" "+e.time+" "+this.txt(e.html)).toLowerCase();
+  for(const e of out){let x="";if(e.ts>0){const d=new Date(e.ts),m=d.getMonth()+1,dd=d.getDate(),yy=d.getFullYear(),z=v=>String(v).padStart(2,"0");
+   x=[d.toLocaleDateString(void 0,{month:"long"}),d.toLocaleDateString(void 0,{weekday:"long"}),yy,m+"/"+dd,m+"/"+dd+"/"+yy,z(m)+"/"+z(dd)+"/"+yy,yy+"-"+z(m)+"-"+z(dd),this.dayLabel(e.ts)].join(" ")}
+   e.hay=(e.who+" "+e.date+" "+e.time+" "+x+(e.photos.length?" photo photos picture pictures":"")+" "+this.txt(String(e.html).replace(/<br\s*\/?>/gi," "))).toLowerCase()}
   return out},
+ hue(s){let n=0;for(const c of String(s||""))n=(n*31+c.charCodeAt(0))%997;return[28,185,285,340,145,215,48][n%7]},
+ dayLabel(ts){if(!(ts>0))return"Earlier notes";const d=new Date(ts),n=new Date(),y=new Date(n.getFullYear(),n.getMonth(),n.getDate()-1);return d.toDateString()===n.toDateString()?"Today":d.toDateString()===y.toDateString()?"Yesterday":this.fmtDate(ts)},
  match(all,q){const w=q.trim().toLowerCase().split(/\s+/).filter(Boolean);return w.length?all.filter(e=>w.every(x=>e.hay.includes(x))):all},
  mine(e){return!!e.rec&&(!F.team()||F.mgr()||e.rec.by===Me.id())},
  entry(e){
-  const ph=e.photos.map((fl,i)=>`<button type="button" class="np-th" data-np-ph="${p(e.id)}" data-i="${i}" aria-label="Open photo ${i+1} of ${e.photos.length}">${fl.thumb?`<img src="${fl.thumb}" alt="" loading="lazy">`:f("photo")}</button>`).join("");
+  const by=p(e.who||""),ph=e.photos.map((fl,i)=>`<button type="button" class="np-th" data-by="${by}" title="${e.who?"Added by "+by:"Photo"}" data-np-ph="${p(e.id)}" data-i="${i}" aria-label="Open photo ${i+1} of ${e.photos.length}">${fl.thumb?`<img src="${fl.thumb}" alt="" loading="lazy">`:f("photo")}</button>`).join("");
   const tools=this.mine(e)?`<span class="np-tools"><button type="button" class="np-ic" data-np-edit="${p(e.id)}" aria-label="Edit note" title="Edit">${f("edit")}</button>${F.tech()?"":`<button type="button" class="np-ic" data-np-del="${p(e.id)}" aria-label="Delete note" title="Delete">${f("trash")}</button>`}</span>`:"";
-  return`<article class="np-e${e.legacy?" old":""}" data-nid="${p(e.id)}"><header class="np-h"><b class="np-who">${p(e.who||(e.legacy?"Earlier note":"Note"))}</b><span class="np-when">${p([e.date,e.time].filter(Boolean).join(" \u00b7 "))}</span><span class="spacer"></span>${tools}</header><div class="np-body">${e.html||'<span class="muted">(no text)</span>'}</div>${ph?`<div class="np-phs">${ph}</div>`:""}</article>`},
+  const ok=e.ts>0,d=new Date(e.ts),yr=ok&&d.getFullYear()!==new Date().getFullYear(),
+   badge=ok?`<div class="np-badge" style="--h:${this.hue(e.who)}"><small>${p(d.toLocaleDateString(void 0,{month:"short"}).toUpperCase())}</small><b>${d.getDate()}</b></div>`:`<div class="np-badge nd"><small>NOTE</small><b>\u2013</b></div>`,
+   when=ok?d.toLocaleDateString(void 0,{weekday:"short"})+(yr?", "+d.getFullYear():"")+" \u00b7 "+this.fmtTime(e.ts):[e.date,e.time].filter(Boolean).join(" \u00b7 ");
+  return`<article class="np-e${e.legacy?" old":""}" data-nid="${p(e.id)}">${badge}<div class="np-main"><header class="np-h"><b class="np-who">${p(e.who||(e.legacy?"Earlier note":"Note"))}</b><span class="np-when">${p(when)}</span><span class="spacer"></span>${tools}</header><div class="np-body">${e.html||'<span class="muted">(no text)</span>'}</div>${ph?`<div class="np-phs">${ph}</div>`:""}</div></article>`},
  list(shown,total,q){
   if(!total)return'<div class="np-empty">No notes yet. Tap <b>Add note</b> to write one and attach photos.</div>';
   if(!shown.length)return`<div class="np-empty">No notes match \u201c${p(q.trim())}\u201d.</div>`;
-  return shown.map(e=>this.entry(e)).join("")},
+  let out="",last="";for(const e of shown){const k=e.ts>0?new Date(e.ts).toDateString():"old";if(k!==last){last=k;out+=`<div class="np-day">${p(this.dayLabel(e.ts))}</div>`}out+=this.entry(e)}return out},
  panel(tg,o={}){
   const all=this.entries(tg);if(o.compact&&!all.length)return"";
   const k=this.key(tg),s=this.st[k]||{q:"",top:0},shown=this.match(all,s.q);
@@ -5787,22 +5794,30 @@ window.__qn=QN;
 .np-count{font-size:12px;color:var(--muted);white-space:nowrap}
 .np-list{max-height:min(60vh,520px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .np.compact .np-list{max-height:min(40vh,300px)}
-.np-e{border-bottom:3px solid var(--line-2);background:var(--surface-2)}
-.np-e:last-child{border-bottom:0}
-.np-h{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;padding:8px 14px;background:var(--accent-soft,rgba(120,140,255,.14));border-bottom:1px solid var(--accent-line,var(--line-2))}
+.np-list{background:var(--surface-2)}
+.np-day{position:sticky;top:0;z-index:2;padding:10px 14px 4px;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--signal);background:var(--surface-2)}
+.np-e{display:flex;gap:12px;margin:8px 12px;padding:10px 12px;border:1px solid var(--line-2);border-radius:14px;background:var(--surface);box-shadow:var(--shadow-1)}
+.np-main{flex:1;min-width:0}
+.np-badge{width:54px;flex:none;border-radius:12px;text-align:center;padding:7px 0 6px;background:linear-gradient(180deg,hsl(var(--h) 75% 48%),hsl(var(--h) 75% 38%));color:#fff;align-self:flex-start;box-shadow:0 3px 10px hsl(var(--h) 75% 40%/.45),inset 0 1px 0 rgba(255,255,255,.25)}
+.np-badge.nd{background:linear-gradient(180deg,var(--faint),var(--muted));box-shadow:none}
+.np-badge small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.1em;opacity:.9}
+.np-badge b{display:block;font-size:25px;line-height:1.1;font-family:var(--f-display)}
+.np-h{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
 .np-who{font-weight:700;font-size:14px;color:var(--ink)}
-.np-when{font-size:12.5px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.np-when{font-size:12.5px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .np-h .spacer{display:none}
 .np-tools{display:inline-flex;gap:2px;margin-left:auto;flex:none}
 .np-ic{background:transparent;border:0;color:var(--muted);padding:4px 6px;border-radius:6px;cursor:pointer;line-height:0}
 .np-ic:hover{background:var(--surface);color:var(--ink)}
 .np-ic svg{width:15px;height:15px}
-.np-body{padding:11px 14px 12px;font-weight:400;font-size:14px;line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}
+.np-body{padding:3px 0 0;font-weight:400;font-size:14px;line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}
 .np-body p{margin:0 0 .5em}.np-body p:last-child{margin-bottom:0}
 .np-body mark,.np-who mark,.np-when mark{background:rgba(250,204,21,.45);color:inherit;border-radius:3px;padding:0 1px}
-.np-phs{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
-.np-th{width:84px;height:84px;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;padding:0;background:var(--surface);cursor:pointer;display:grid;place-items:center;color:var(--muted)}
+.np-phs{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 0}
+.np-th{position:relative;width:84px;height:84px;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;padding:0;background:var(--surface);cursor:pointer;display:grid;place-items:center;color:var(--muted)}
 .np-th img{width:100%;height:100%;object-fit:cover;display:block}
+.np-th::after{content:attr(data-by);position:absolute;left:0;right:0;bottom:0;padding:10px 4px 3px;font-size:10px;font-weight:600;color:#fff;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.7));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np-th[data-by=""]::after{display:none}
 .np-th:hover,.np-th:focus-visible{border-color:var(--accent);outline:0}
 .np-empty{padding:18px;color:var(--muted);font-size:14px}
 .np-att{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
@@ -5812,7 +5827,7 @@ window.__qn=QN;
 .np-pv{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--line-2)}
 .np-pv img{width:100%;height:100%;object-fit:cover;display:block}
 .np-pv button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.68);color:#fff;font-size:15px;line-height:1;cursor:pointer}
-@media(max-width:600px){.np-list{max-height:min(55vh,460px)}.np-th{width:72px;height:72px}.np-h{padding:8px 12px}.np-body{padding:10px 12px 12px}}
+@media(max-width:600px){.np-list{max-height:min(55vh,460px)}.np-th{width:72px;height:72px}.np-e{margin:8px;padding:9px 10px;gap:10px}.np-badge{width:48px}.np-badge b{font-size:22px}}
 @media print{.np-list{max-height:none!important;overflow:visible!important}.np-bar{display:none}}
 `;document.head.appendChild(st)}
 /* ===== Money chart: the "Profit & expenses" dashboard widget (interactive) =====
