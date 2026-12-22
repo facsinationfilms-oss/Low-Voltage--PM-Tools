@@ -8536,7 +8536,10 @@ const IG = {
  /* ---------- the visit section ---------- */
  vv: null,
  section(e, t) {
-  return (e.mapIds || []).filter(m => h.maps[m]).length ? `<section class="ip-sec ig-sec"><h2 class="ip-sec-h">${f("checklist")}Install guide <span class="count ig-pct"></span><span class="spacer"></span></h2><div id="ig-slot" data-visit="${e.id}"></div></section>` : ""
+  /* Keep the guide's space while the page is redrawn (the guide is put back a moment later). Without this the page
+     gets short for an instant and the browser throws your scroll position back up to the top after every tick. */
+  const keep = this.vv && this.vv.ctx.visitId === e.id && this.vv.el.isConnected ? Math.ceil(this.vv.el.getBoundingClientRect().height) : 0;
+  return (e.mapIds || []).filter(m => h.maps[m]).length ? `<section class="ip-sec ig-sec"><h2 class="ip-sec-h">${f("checklist")}Install guide <span class="count ig-pct"></span><span class="spacer"></span></h2><div id="ig-slot" data-visit="${e.id}"${keep>0?` style="min-height:${keep}px"`:""}></div></section>` : ""
  },
  attach() {
   const s = document.getElementById("ig-slot");
