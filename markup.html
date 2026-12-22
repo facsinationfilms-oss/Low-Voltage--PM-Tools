@@ -2244,6 +2244,13 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .dk-one { min-width: 0; flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-where.dk-one { width: auto; }
 .dk-where b { color: #fff; }
+/* the wall on the map this door is in */
+.dk-wnote { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text-2); line-height: 1.35; }
+.dk-wnote .ic { flex: none; width: 16px; height: 16px; color: var(--accent); }
+.dk-wnote > span { flex: 1 1 160px; min-width: 0; }
+.dk-wnote b { color: var(--text); }
+.dk-wdiff { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-2)); }
+.dk-wdiff .btn { min-height: 36px; }
 </style></head>
 <body data-view="home">
 
@@ -18818,15 +18825,74 @@ const DoorKit = {
       const r = (plan.layout.rooms || []).find(r => r.pts && r.pts.length > 2 && this.inPoly(pt, r.pts));
       if (r) rooms.push(r);
     }
+    const wall = (plan.layout.walls || []).find(x => x.id === o.wall), wm = this.matOfWall(wall);
     const mats = rooms.map(r => this.wallFromMat(r.mat && r.mat.wall)).filter(Boolean);
     const rank = m => ['concrete', 'block', 'brick', 'furred', 'storefront', 'plaster', 'studs-metal', 'studs-wood'].indexOf(m);
-    if (mats.length) { mats.sort((a, b) => rank(a) - rank(b)); k.wall.mat = mats[0]; }
+    if (wm) mats.unshift(wm);
+    if (mats.length) {
+      mats.sort((a, b) => rank(a) - rank(b));
+      if (mats[0] === wm) this.takeWall(k, wall);
+      else { k.wall.mat = mats[0]; k.wall.matSrc = 'room'; delete k.wall.wt; }
+    }
     const ceils = rooms.map(r => this.ceilIn(r.ceiling)).filter(Boolean);
     if (ceils.length) { k.wall.ceil = Math.max(...ceils); k.wall.ceilSrc = 'room'; }
     k.src = 'layout'; k.link = { opening: o.id };
     if (rooms.length) k.rooms = rooms.map(r => r.name || '').filter(Boolean);
     this.sync(k);
     return k;
+  },
+
+  /* ---------- the wall the door sits in: a layout wall's kind sets the kit's wall ---------- */
+  KIND_MAT: { interior: 'studs-wood', metal: 'studs-metal', exterior: 'studs-wood', plywood: 'studs-wood', half: 'studs-wood', cmu: 'block', concrete: 'concrete', brick: 'brick' },
+  matOfWall(w) { return (w && this.KIND_MAT[w.type]) || ''; },
+  kindName(w) { const t = typeof WALL_TYPES !== 'undefined' && w && WALL_TYPES.find(x => x.id === w.type); return t ? t.name : ''; },
+  /* the layout wall this kit is in: through its door, or the wall it was dropped on */
+  wallOf(k, plan) {
+    if (!k || !k.link || typeof Layout === 'undefined' || !plan || !Layout.is(plan)) return null;
+    const L = plan.layout;
+    if (k.link.opening) { const o = (L.openings || []).find(x => x.id === k.link.opening); if (o) return (L.walls || []).find(w => w.id === o.wall) || null; }
+    if (k.link.wall) return (L.walls || []).find(w => w.id === k.link.wall) || null;
+    return null;
+  },
+  nearestWall(plan, x, y, maxD = 24) {
+    if (typeof Layout === 'undefined' || !plan || !Layout.is(plan)) return null;
+    let best = null;
+    for (const w of plan.layout.walls || []) {
+      const r = Layout.projSeg([x, y], w.a, w.b);
+      if (r.d <= maxD + Layout.wallT(w) / 2 && (!best || r.d < best.d)) best = { w, d: r.d };
+    }
+    return best ? best.w : null;
+  },
+  /* the kit follows its wall until someone picks the wall in the kit itself */
+  wallAuto(k) { return k.wall.matSrc === 'wall' || (!k.wall.matSrc && !k.wall.mat); },
+  /* take a layout wall's kind and thickness. Returns 'mat' (material changed), 'thick' (only the thickness) or '' */
+  takeWall(k, w) {
+    const m = this.matOfWall(w); if (!m) return '';
+    const t = Math.round(Layout.wallT(w) * 1000) / 1000, was = k.wall.mat;
+    if (was === m && k.wall.matSrc === 'wall' && k.wall.wt === t) return '';
+    k.wall.mat = m; k.wall.matSrc = 'wall'; k.wall.wt = t;
+    if (this.solid(k)) {                        /* nothing runs inside a solid wall */
+      if (k.race.method === 'fish') k.race.method = '';
+      for (const o of Object.values(k.routes || {})) if (o && o.method === 'fish') o.method = '';
+    }
+    return was === m ? 'thick' : 'mat';
+  },
+  /* after a change on the map: kits whose wall kind changed follow it. Returns the kits whose material changed */
+  followWalls(plan) {
+    if (typeof Layout === 'undefined' || !plan || !Layout.is(plan)) return [];
+    const out = [];
+    for (const d of plan.devices) {
+      const k = d.kit;
+      if (d.type !== this.TYPE || !k || !k.link || !k.wall || !this.wallAuto(k)) continue;
+      const w = this.wallOf(k, plan); if (!w) continue;
+      const ch = this.takeWall(k, w); if (!ch) continue;
+      if (ch === 'mat' && k.confirmed) { k.confirmed = false; k.unconfirmedAt = Date.now(); }
+      this.sync(k);
+      if (typeof DKRuns !== 'undefined' && k.runsEdited) DKRuns.ensure(k);
+      d.updatedAt = Date.now();
+      if (ch === 'mat') out.push(d);
+    }
+    return out;
   },
 
   /* ---------- saving a change ---------- */
@@ -18922,12 +18988,39 @@ const DoorKit = {
       if (!d) return d;
       const k = DoorKit.ensure(d);
       if (near) { DoorKit.fromOpening(k, this.plan, near.o, near.f); toast(`Door kit placed on the ${DoorKit.doorInfo(k.door.type)[1].toLowerCase()} · ${k.door.w}" wide${k.wall.mat ? ' · ' + DoorKit.wallInfo(k.wall.mat)[1].toLowerCase() : ''}`); }
+      else {
+        /* no door drawn here: the nearest wall still tells what the door is in */
+        const w = DoorKit.nearestWall(this.plan, x, y);
+        if (w && DoorKit.matOfWall(w)) { k.link = { wall: w.id }; DoorKit.takeWall(k, w); DoorKit.sync(k); toast(`Door kit placed on a wall · ${DoorKit.wallInfo(k.wall.mat)[1].toLowerCase()}`); }
+      }
       MapView.renderDevs(); MapView.renderSel();
       /* filling in the door is part of the same step as placing it: one undo takes the whole kit away */
       App.changed(); if (Editor.plan) Editor.lastSnap = Editor.snap();
       if (Side.mode === 'device' && Side.id === d.id) Side.renderDevice(true);
       return d;
     };
+
+    /* change a wall's kind on the map → door kits in that wall follow (same step, so one Undo takes both back) */
+    if (typeof LayoutUI !== 'undefined' && !LayoutUI._dkFollow) {
+      const after = LayoutUI.afterChange;
+      LayoutUI._dkFollow = true;
+      LayoutUI.afterChange = function () {
+        const r = after.apply(this, arguments);
+        try {
+          const moved = DoorKit.followWalls(Editor.plan);
+          if (moved.length) {
+            MapView.renderDevs(); MapView.renderSel();
+            if (Side.mode === 'device' && moved.some(d => d.id === Side.id)) Side.renderDevice(true);
+            if (typeof DKStage !== 'undefined' && moved.includes(DKStage.d)) DKStage.paint();
+            const d = moved[0], k = d.kit, wn = DoorKit.wallInfo(k.wall.mat)[1].toLowerCase();
+            toast(moved.length === 1
+              ? `${d.label || 'Door kit'} follows its wall: ${wn}${DoorKit.solid(k) ? ' · wires on the face' : ''}`
+              : `${moved.length} door kits follow their walls`, { ms: 5000 });
+          }
+        } catch (e) { console.error('door kit wall follow', e); }
+        return r;
+      };
+    }
 
     /* the badge on the Icon */
     const dsvg = MapView.deviceSvg;
@@ -19355,7 +19448,7 @@ const DK_THICK = { block: 8, concrete: 8, brick: 8, 'studs-wood': 4.5, 'studs-me
 const DKRuns = {
   EPS: 0.02,
   /* ---------- small helpers ---------- */
-  thick(k) { const t = +k.wall.thick; return t > 0 ? t : (DK_THICK[k.wall.mat] || 6); },
+  thick(k) { const t = +k.wall.thick; if (t > 0) return t; const w = k.wall.matSrc === 'wall' && +k.wall.wt; return w > 0 ? w : (DK_THICK[k.wall.mat] || 6); },
   faceOf(p) { return DoorKit.side(p) === 'in' ? 'other' : 'door'; },
   isSurf(k, p) { return !!DKRoute.cableType(k, p) && DKRoute.surface(DKRoute.method(k, p)); },
   rootY(k) { return DKRoute.feed(k) === 'down' ? 0 : DoorKit.geo(k).C; },
@@ -20831,10 +20924,20 @@ const DKPanel = {
   /* the view to draw: Inside the wall falls back to Door side on a solid wall */
   fixView(k) { if (!DoorKit.viewOk(k, this.view)) this.view = 'door'; return this.view; },
   leaves2(k) { return DoorKit.leaves(k) === 2; },
+  /* the wall on the map this door is in */
+  wallNote(k) {
+    const w = DoorKit.wallOf(k, Editor.plan), m = DoorKit.matOfWall(w);
+    if (!m) return '';
+    const name = esc(DoorKit.kindName(w)), th = typeof wallIn === 'function' ? wallIn(Layout.wallT(w)) : Math.round(Layout.wallT(w) * 10) / 10 + '″';
+    if (k.wall.matSrc === 'wall' && k.wall.mat === m) return `<p class="dk-note dk-wnote">${ic('Wall')}<span>From the wall on the map: <b>${name}</b>, ${th}. Change that wall's kind and this follows.</span></p>`;
+    if (k.wall.mat === m) return '';
+    return `<div class="dk-note dk-wnote dk-wdiff">${ic('Wall')}<span>The wall on the map is drawn as <b>${name}</b>.</span><button type="button" class="btn sm" id="dk-usewall">Use the map's wall</button></div>`;
+  },
   wallPicker(k) {
     const m = k.race.method || '';
     return `<div class="dk-pick">
       <div class="dk-fl col"><span>Wall around the door</span><div class="dk-wgrid">${DK_WALLS.map(([id, n, how]) => `<button class="dk-wt${k.wall.mat === id ? ' on' : ''}" data-dkwall="${id}"><i class="dk-sw sw-${id}"></i><span>${esc(n)}</span><small>${how === 'fish' ? 'Wires inside the wall' : 'Wires on the face'}</small></button>`).join('')}</div></div>
+      ${this.wallNote(k)}
       ${k.rooms && k.rooms.length ? `<p class="dk-note">From the drawing: ${esc(k.rooms.join(' / '))}.</p>` : ''}
       <div class="dk-two"><label class="dk-fl"><span>Ceiling height</span><span class="dk-num"><input class="inp sm" id="dk-ceil" inputmode="decimal" value="${Math.round(k.wall.ceil / 12 * 100) / 100}"><em>ft</em></span></label>
         <label class="dk-fl"><span>Wall thickness</span><span class="dk-num"><input class="inp sm" id="dk-thick" inputmode="decimal" value="${esc(dkIn(DKRuns.thick(k), ''))}"><em>in</em></span></label>
@@ -20974,7 +21077,8 @@ const DKPanel = {
       save();
     });
     const wIn = $h('#dk-w'); if (wIn) wIn.onchange = () => { const v = +wIn.value; if (v >= 18 && v <= 240) { k.door.w = v; save(); } else toast('Door width: 18" to 240"'); };
-    hero.querySelectorAll('[data-dkwall]').forEach(b => b.onclick = () => { k.wall.mat = b.dataset.dkwall; k.race.method = ''; save(); });
+    hero.querySelectorAll('[data-dkwall]').forEach(b => b.onclick = () => { k.wall.mat = b.dataset.dkwall; k.wall.matSrc = 'user'; delete k.wall.wt; k.race.method = ''; save(); });
+    const uw = $h('#dk-usewall'); if (uw) uw.onclick = () => { const w = DoorKit.wallOf(k, Editor.plan); if (w && DoorKit.takeWall(k, w)) { k.race.method = ''; save(); } };
     const ce = $h('#dk-ceil'); if (ce) ce.onchange = () => { const v = DoorKit.ceilIn(ce.value.includes("'") || ce.value.includes('"') ? ce.value : ce.value + "'"); if (v && v >= 84 && v <= 360) { k.wall.ceil = v; k.wall.ceilSrc = 'user'; save(); } else toast("Ceiling height: 7 to 30 ft"); };
     const ct = $h('#dk-ctrl'); if (ct) ct.onchange = () => {
       const s = ct.value.trim(), c = DoorKit.ctrl(k);
