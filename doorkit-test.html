@@ -2,6 +2,8 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<script>/* carry settings saved under the previous internal names over to the current ones (keeps people signed in) */
+(function(){try{Object.keys(localStorage).forEach(function(k){var m=/^bs(-hub|-shape$|-runkind$|-quote-view|\.)/.exec(k);if(!m)return;var n='qf'+k.slice(2);if(localStorage.getItem(n)===null)localStorage.setItem(n,localStorage.getItem(k));localStorage.removeItem(k);});}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Door Kit · test page</title>
 <meta name="color-scheme" content="dark light">
@@ -2294,7 +2296,7 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
     <div class="home-empty" id="home-empty" hidden></div>
     <p class="hint fs-note" id="fs-note" hidden><i data-ic="InfoCircle"></i>This browser can’t pick save folders, so projects download to your Downloads folder. For the full experience use Google Chrome or Microsoft Edge on your computer.</p>
   </main>
-  <div class="drop-veil"><div><i data-ic="Upload"></i><b>Drop to open</b><span>A project file (.bsmap) opens it · a PDF or image starts a new project</span></div></div>
+  <div class="drop-veil"><div><i data-ic="Upload"></i><b>Drop to open</b><span>A project file (.qfmap) opens it · a PDF or image starts a new project</span></div></div>
 </section>
 
 <!-- ================= EDITOR ================= -->
@@ -3777,9 +3779,13 @@ async function shareOrDownload(blob, name, { title } = {}) {
 /* ---- 03-store.js ---- */
 /* ===== Local storage (IndexedDB) and files on the computer ===== */
 
-const FILE_EXT = '.bsmap';
-const LIB_EXT = '.bslib';
-const FILE_FORMAT = 'bs-site-markup';
+const FILE_EXT = '.qfmap';
+const LIB_EXT = '.qflib';
+const FILE_FORMAT = 'qf-site-markup';
+// files saved before the rename still open
+const OLD_FILE_EXT = '.bsmap', OLD_LIB_EXT = '.bslib', OLD_FORMAT = 'bs-site-markup';
+const isMapName = n => { const l = String(n).toLowerCase(); return l.endsWith(FILE_EXT) || l.endsWith(OLD_FILE_EXT); };
+const isMapFormat = f => f === FILE_FORMAT || f === OLD_FORMAT;
 const FS_OK = typeof window.showSaveFilePicker === 'function' && typeof window.showOpenFilePicker === 'function';
 const DIR_OK = typeof window.showDirectoryPicker === 'function';
 
@@ -3790,7 +3796,7 @@ const DB = {
     if (this.db) return this.db;
     try {
       this.db = await new Promise((res, rej) => {
-        const r = indexedDB.open('bs-site-markup-dktest', 1);
+        const r = indexedDB.open('qf-site-markup-dktest', 1);
         r.onupgradeneeded = () => {
           const d = r.result;
           for (const s of ['recents', 'drafts', 'kv', 'folderCache']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s);
@@ -3799,12 +3805,40 @@ const DB = {
         r.onerror = () => rej(r.error);
         r.onblocked = () => rej(new Error('Database blocked'));
       });
+      await this.carryOver('bs-site-markup-dktest');
     } catch (e) {
       console.warn('IndexedDB unavailable', e);
       this.ok = false;
       this.mem = { recents: new Map(), drafts: new Map(), kv: new Map(), folderCache: new Map() };
     }
     return this.db;
+  },
+  // copy recents, drafts and settings saved under the previous database name (runs once)
+  async carryOver(oldName) {
+    const FLAG = 'qf-moved.' + oldName;
+    try {
+      if (localStorage.getItem(FLAG)) return;
+      const old = await new Promise(res => {
+        const r = indexedDB.open(oldName);
+        r.onupgradeneeded = () => r.transaction.abort();   // it never existed: don't create it
+        r.onsuccess = () => res(r.result);
+        r.onerror = e => { e.preventDefault(); res(null); };
+      });
+      if (old) {
+        for (const s of Array.from(old.objectStoreNames)) {
+          if (!this.db.objectStoreNames.contains(s)) continue;
+          const from = old.transaction(s, 'readonly').objectStore(s);
+          const [keys, vals] = await Promise.all([this.req(from.getAllKeys()), this.req(from.getAll())]);
+          await new Promise((res, rej) => {
+            const t = this.db.transaction(s, 'readwrite'), to = t.objectStore(s);
+            keys.forEach((k, i) => { const g = to.get(k); g.onsuccess = () => { if (g.result === undefined) to.put(vals[i], k); }; });
+            t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error);
+          });
+        }
+        old.close();
+      }
+      localStorage.setItem(FLAG, '1');
+    } catch (e) { console.warn('Could not carry over saved items yet', e); }   // tries again next time
   },
   async tx(store, mode, fn) {
     await this.open();
@@ -3894,7 +3928,7 @@ function serializeProject(project, meta) {
 function parseProjectFile(text) {
   let obj;
   try { obj = JSON.parse(text); } catch (e) { throw new Error('This file is not a valid project file (it could not be read).'); }
-  if (!obj || obj.format !== FILE_FORMAT || !obj.project) throw new Error('This file isn’t a QuaField map file.');
+  if (!obj || !isMapFormat(obj.format) || !obj.project) throw new Error('This file isn’t a QuaField map file.');
   return { meta: obj.meta || {}, project: obj.project };
 }
 
@@ -3903,7 +3937,7 @@ async function readFileMeta(file) {
   const head = await file.slice(0, 512 * 1024).text();
   const start = head.indexOf('"meta":');
   const end = head.indexOf(',"project":');
-  if (head.indexOf('"format":"' + FILE_FORMAT + '"') < 0) throw new Error('not a project');
+  if (![FILE_FORMAT, OLD_FORMAT].some(x => head.indexOf('"format":"' + x + '"') >= 0)) throw new Error('not a project');
   if (start >= 0 && end > start) {
     try { return JSON.parse(head.slice(start + 7, end)); } catch (e) { /* fall through */ }
   }
@@ -3912,7 +3946,7 @@ async function readFileMeta(file) {
   return meta && meta.name ? meta : projectMeta(project);
 }
 
-const FILE_TYPES = [{ description: 'QuaField map file', accept: { 'application/json': [FILE_EXT] } }];
+const FILE_TYPES = [{ description: 'QuaField map file', accept: { 'application/json': [FILE_EXT, OLD_FILE_EXT] } }];
 
 const Files = {
   async verifyPermission(handle, write = true, ask = true) {
@@ -3928,18 +3962,18 @@ const Files = {
   async pickSave(suggestedName) {
     const startIn = (await DB.get('kv', 'lastDir').catch(() => null)) || 'documents';
     try {
-      return await window.showSaveFilePicker({ suggestedName, types: FILE_TYPES, startIn, id: 'bs-projects' });
+      return await window.showSaveFilePicker({ suggestedName, types: FILE_TYPES, startIn, id: 'qf-projects' });
     } catch (e) {
       if (e && e.name === 'AbortError') return null;
       // startIn handle may be stale
-      try { return await window.showSaveFilePicker({ suggestedName, types: FILE_TYPES, id: 'bs-projects' }); }
+      try { return await window.showSaveFilePicker({ suggestedName, types: FILE_TYPES, id: 'qf-projects' }); }
       catch (e2) { if (e2 && e2.name === 'AbortError') return null; throw e2; }
     }
   },
 
   async pickOpen() {
     try {
-      const [h] = await window.showOpenFilePicker({ types: FILE_TYPES, multiple: false, id: 'bs-projects' });
+      const [h] = await window.showOpenFilePicker({ types: FILE_TYPES, multiple: false, id: 'qf-projects' });
       return h || null;
     } catch (e) {
       if (e && e.name === 'AbortError') return null;
@@ -4481,7 +4515,7 @@ const App = {
       if (h) await this.openFromHandle(h);
       return;
     }
-    const [f] = await pickFiles({ accept: Device.touch ? '' : FILE_EXT + ',application/json' });
+    const [f] = await pickFiles({ accept: Device.touch ? '' : FILE_EXT + ',' + OLD_FILE_EXT + ',application/json' });
     if (f) await this.openFromFile(f);
   },
 
@@ -4731,7 +4765,7 @@ const Home = {
       if (!items.length) return;
       const it = items[0];
       const file = it.getAsFile();
-      if (file && file.name.toLowerCase().endsWith(FILE_EXT)) {
+      if (file && isMapName(file.name)) {
         let h = null;
         try { if (it.getAsFileSystemHandle) h = await it.getAsFileSystemHandle(); } catch (err) {}
         if (h && h.kind === 'file') App.openFromHandle(h); else App.openFromFile(file);
@@ -4884,7 +4918,7 @@ const Home = {
       return;
     }
     let h;
-    try { h = await window.showDirectoryPicker({ id: 'bs-folder', mode: 'readwrite', startIn: 'documents' }); }
+    try { h = await window.showDirectoryPicker({ id: 'qf-folder', mode: 'readwrite', startIn: 'documents' }); }
     catch (e) { if (e.name !== 'AbortError') toast('Could not open that folder: ' + e.message, { kind: 'error' }); return; }
     await DB.put('kv', 'projectsFolder', h);
     this.folderItems = null;
@@ -4910,7 +4944,7 @@ const Home = {
     const found = [];
     const walk = async (dir, prefix, depth) => {
       for await (const [name, h] of dir.entries()) {
-        if (h.kind === 'file' && name.toLowerCase().endsWith(FILE_EXT)) found.push({ name, handle: h, path: prefix + name });
+        if (h.kind === 'file' && isMapName(name)) found.push({ name, handle: h, path: prefix + name });
         else if (h.kind === 'directory' && depth < 2 && !name.startsWith('.')) await walk(h, prefix + name + '/', depth + 1);
       }
     };
@@ -5061,7 +5095,7 @@ const SettingsUI = {
         <div class="set-row"><div><b>Stored in this app</b><span>Recent list, unsaved work and your custom devices. ${esc(est)}</span></div>
           <button class="btn sm danger-ghost" id="set-clear">Clear recent list</button></div>
       </div>
-      <p class="hint">${ic('InfoCircle')}Project files (.bsmap) are saved on your computer wherever you choose. Photos and floor plans are stored inside the file, so one file has everything.</p>`;
+      <p class="hint">${ic('InfoCircle')}Project files (.qfmap) are saved on your computer wherever you choose. Photos and floor plans are stored inside the file, so one file has everything.</p>`;
     $$('#set-theme button', body).forEach(b => b.onclick = () => { setTheme(b.dataset.v); $$('#set-theme button', body).forEach(x => x.classList.toggle('on', x === b)); });
     $$('#set-units button', body).forEach(b => b.onclick = () => { Settings.set('units', b.dataset.v); $$('#set-units button', body).forEach(x => x.classList.toggle('on', x === b)); if (App.project) Editor.refreshAll(); });
     $('#set-auto', body).onchange = e => Settings.set('autosaveToFile', e.target.checked);
@@ -5723,7 +5757,7 @@ const Editor = {
     $$('.pal-item', list).forEach(el => {
       el.onclick = () => this.armType(el.dataset.type);
       el.addEventListener('dragstart', e => {
-        e.dataTransfer.setData('text/x-bs-type', el.dataset.type);
+        e.dataTransfer.setData('text/x-qf-type', el.dataset.type);
         e.dataTransfer.effectAllowed = 'copy';
         MapView.dragName = Reg.type(el.dataset.type).name;
         const ghost = el.querySelector('.tico');
@@ -5786,12 +5820,12 @@ const Editor = {
       };
       t.ondblclick = () => this.renamePlan(t.dataset.id);
       t.oncontextmenu = (e) => { e.preventDefault(); this.planMenu(t.dataset.id, null, e.clientX, e.clientY); };
-      t.addEventListener('dragstart', e => { e.dataTransfer.setData('text/x-bs-plan', t.dataset.id); });
-      t.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/x-bs-plan')) { e.preventDefault(); t.classList.add('dropto'); } });
+      t.addEventListener('dragstart', e => { e.dataTransfer.setData('text/x-qf-plan', t.dataset.id); });
+      t.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/x-qf-plan')) { e.preventDefault(); t.classList.add('dropto'); } });
       t.addEventListener('dragleave', () => t.classList.remove('dropto'));
       t.addEventListener('drop', e => {
         t.classList.remove('dropto');
-        const from = e.dataTransfer.getData('text/x-bs-plan');
+        const from = e.dataTransfer.getData('text/x-qf-plan');
         if (!from || from === t.dataset.id) return;
         e.preventDefault();
         const ps = this.project.plans;
@@ -6606,7 +6640,7 @@ const Shapes = (() => {
   };
   const pick = (id) => {
     Editor.shape = id;
-    try { localStorage.setItem('bs-shape', id); } catch (e) {}
+    try { localStorage.setItem('qf-shape', id); } catch (e) {}
     syncButton();
     close();
     Editor.setTool('shape');
@@ -6685,7 +6719,7 @@ const Shapes = (() => {
   };
 
   const init = () => {
-    let saved = null; try { saved = localStorage.getItem('bs-shape'); } catch (e) {}
+    let saved = null; try { saved = localStorage.getItem('qf-shape'); } catch (e) {}
     Editor.shape = byId[saved] ? saved : 'square';
     syncButton();
   };
@@ -6717,7 +6751,7 @@ const RunKind = (() => {
   };
   const pick = (id) => {
     Editor.runKind = id === 'conduit' ? 'conduit' : 'wire';
-    try { localStorage.setItem('bs-runkind', Editor.runKind); } catch (e) {}
+    try { localStorage.setItem('qf-runkind', Editor.runKind); } catch (e) {}
     sync(); close();
     if (Editor.tool !== 'cable') Editor.setTool('cable');
     MapView.renderTemp();
@@ -6747,7 +6781,7 @@ const RunKind = (() => {
     setTimeout(() => { document.addEventListener('pointerdown', offFn, true); document.addEventListener('keydown', offFn, true); }, 0);
   };
   const init = () => {
-    let saved = null; try { saved = localStorage.getItem('bs-runkind'); } catch (e) {}
+    let saved = null; try { saved = localStorage.getItem('qf-runkind'); } catch (e) {}
     Editor.runKind = saved === 'conduit' ? 'conduit' : 'wire';
     sync();
   };
@@ -7063,10 +7097,10 @@ const Conduit = {
 
   /* ---------- new sections ---------- */
   defaults() {
-    let last = {}; try { last = JSON.parse(localStorage.getItem('bs.conduitLast') || '{}') || {}; } catch (e) {}
+    let last = {}; try { last = JSON.parse(localStorage.getItem('qf.conduitLast') || '{}') || {}; } catch (e) {}
     return { size: last.size || '3/4', type: last.type || 'emt', ...(last.wmColor ? { wmColor: last.wmColor } : {}), color: last.color || '', sup: last.sup || 'strap1', supMat: last.supMat || '', spacing: last.spacing || 4, surface: last.surface || '', fastener: last.fastener || '' };
   },
-  remember(c) { try { localStorage.setItem('bs.conduitLast', JSON.stringify({ size: c.size, type: c.type, wmColor: c.wmColor || '', color: c.color || '', sup: c.sup, supMat: c.supMat || '', spacing: c.spacing, surface: c.surface || '', fastener: c.fastener || '' })); } catch (e) {} },
+  remember(c) { try { localStorage.setItem('qf.conduitLast', JSON.stringify({ size: c.size, type: c.type, wmColor: c.wmColor || '', color: c.color || '', sup: c.sup, supMat: c.supMat || '', spacing: c.spacing, surface: c.surface || '', fastener: c.fastener || '' })); } catch (e) {} },
   make(a, b) { return { id: uid('cd'), a: round1(Math.min(a, b)), b: round1(Math.max(a, b)), ...this.defaults(), boxes: [] }; },
   add(m, a, b) {
     m.conduits = m.conduits || [];
@@ -7238,20 +7272,20 @@ const MapView = {
     s.addEventListener('contextmenu', e => this.onContext(e));
     const stage = $('#stage');
     stage.addEventListener('dragover', e => {
-      const pal = e.dataTransfer.types.includes('text/x-bs-type') || e.dataTransfer.types.includes('text/x-bs-layout');
+      const pal = e.dataTransfer.types.includes('text/x-qf-type') || e.dataTransfer.types.includes('text/x-qf-layout');
       if (pal || e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; stage.classList.add(pal ? 'dragpal' : 'drop'); if (pal) this.dragBanner(true); }
     });
     stage.addEventListener('dragleave', e => { if (!stage.contains(e.relatedTarget)) { stage.classList.remove('drop', 'dragpal'); this.dragBanner(false); } });
     document.addEventListener('dragend', () => { stage.classList.remove('drop', 'dragpal'); this.dragBanner(false); });
     stage.addEventListener('drop', e => {
       stage.classList.remove('drop', 'dragpal'); this.dragBanner(false);
-      const layId = e.dataTransfer.getData('text/x-bs-layout');
+      const layId = e.dataTransfer.getData('text/x-qf-layout');
       if (layId && this.plan) {
         e.preventDefault();
         LayoutUI.placeAt(layId, this.gsnap(this.toPlan(e.clientX, e.clientY), e), { free: (e.altKey || Touch.free) });
         return;
       }
-      const typeId = e.dataTransfer.getData('text/x-bs-type');
+      const typeId = e.dataTransfer.getData('text/x-qf-type');
       if (typeId) {
         e.preventDefault();
         if (!this.plan) { toast('Add a floor plan first', { kind: 'warn' }); return; }
@@ -8264,7 +8298,7 @@ const MapView = {
       case 'condbox': {
         const run = Editor.findItem(d.run), c = run && Conduit.find(run, this.condMode && this.condMode.condId);
         if (!c) { this.endCondMode(); break; }
-        let kind = 'sq4'; try { const k2 = localStorage.getItem('bs.conduitBox'); if (Conduit.BOXES.some(b => b.id === k2)) kind = k2; } catch (x) {}
+        let kind = 'sq4'; try { const k2 = localStorage.getItem('qf.conduitBox'); if (Conduit.BOXES.some(b => b.id === k2)) kind = k2; } catch (x) {}
         (c.boxes = c.boxes || []).push({ id: uid('bx'), kind, at: round1(d.at) });
         this.endCondMode();
         this.renderAll();
@@ -10541,7 +10575,7 @@ const Side = {
       inp.onchange = () => { const k = inp.dataset.ov; c.ov = c.ov || {}; if (inp.value === '' || (r && +inp.value === r.auto[k])) delete c.ov[k]; else c.ov[k] = Math.max(0, Math.round(+inp.value)); if (!Object.keys(c.ov).length) delete c.ov; save('now', true); };
     });
     $$('[data-reset]', this.el).forEach(b => b.onclick = e => { e.preventDefault(); if (c.ov) delete c.ov[b.dataset.reset]; if (c.ov && !Object.keys(c.ov).length) delete c.ov; save('now', true); });
-    $$('[data-bk]', this.el).forEach(s => s.onchange = () => { const x = (c.boxes || []).find(b => b.id === s.dataset.bk); if (x) { x.kind = s.value; try { localStorage.setItem('bs.conduitBox', s.value); } catch (e) {} } save('now', true); });
+    $$('[data-bk]', this.el).forEach(s => s.onchange = () => { const x = (c.boxes || []).find(b => b.id === s.dataset.bk); if (x) { x.kind = s.value; try { localStorage.setItem('qf.conduitBox', s.value); } catch (e) {} } save('now', true); });
     $$('[data-bdel]', this.el).forEach(b => b.onclick = () => { c.boxes = (c.boxes || []).filter(x => x.id !== b.dataset.bdel); save('now', true); });
     $('#cd-addbox').onclick = () => MapView.startCondMode(m, 'box', c);
     $('#cd-note').oninput = e => { const v = e.target.value; if (v.trim()) c.notes = v; else delete c.notes; save(); };
@@ -12374,23 +12408,23 @@ const LibraryUI = {
 
   exportLib() {
     if (!Library.types.length) { toast('You have no custom device types to export yet', { kind: 'warn' }); return; }
-    const data = JSON.stringify({ format: 'bs-site-markup-library', version: 1, exportedAt: Date.now(), systems: Library.systems, types: Library.types });
+    const data = JSON.stringify({ format: 'qf-site-markup-library', version: 1, exportedAt: Date.now(), systems: Library.systems, types: Library.types });
     const blob = new Blob([data], { type: 'application/json' });
     if (FS_OK) {
-      window.showSaveFilePicker({ suggestedName: 'My devices' + LIB_EXT, types: [{ description: 'Device library', accept: { 'application/json': [LIB_EXT] } }] })
+      window.showSaveFilePicker({ suggestedName: 'My devices' + LIB_EXT, types: [{ description: 'Device library', accept: { 'application/json': [LIB_EXT, OLD_LIB_EXT] } }] })
         .then(async h => { const w = await h.createWritable(); await w.write(blob); await w.close(); toast('Library exported to ' + h.name, { kind: 'ok' }); })
         .catch(e => { if (e.name !== 'AbortError') toast(e.message, { kind: 'error' }); });
     } else downloadBlob(blob, 'My devices' + LIB_EXT);
   },
 
   async importLib() {
-    const [f] = await pickFiles({ accept: LIB_EXT + ',application/json,' + FILE_EXT });
+    const [f] = await pickFiles({ accept: [LIB_EXT, OLD_LIB_EXT, 'application/json', FILE_EXT, OLD_FILE_EXT].join(',') });
     if (!f) return;
     try {
       const obj = JSON.parse(await f.text());
       let types = [], systems = [];
-      if (obj.format === 'bs-site-markup-library') { types = obj.types || []; systems = obj.systems || []; }
-      else if (obj.format === FILE_FORMAT) { types = obj.project.customTypes || []; systems = obj.project.customSystems || []; }
+      if ((obj.format === 'qf-site-markup-library' || obj.format === 'bs-site-markup-library')) { types = obj.types || []; systems = obj.systems || []; }
+      else if (isMapFormat(obj.format)) { types = obj.project.customTypes || []; systems = obj.project.customSystems || []; }
       else throw new Error('not a library');
       let added = 0, updated = 0;
       for (const s of systems) { const i = Library.systems.findIndex(x => x.id === s.id); if (i >= 0) Library.systems[i] = s; else Library.systems.push(s); }
@@ -12410,7 +12444,7 @@ const LibraryUI = {
 async function saveBlobAs(blob, name, desc, mime, ext) {
   if (FS_OK) {
     try {
-      const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: desc, accept: { [mime]: [ext] } }], id: 'bs-exports', startIn: 'documents' });
+      const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: desc, accept: { [mime]: [ext] } }], id: 'qf-exports', startIn: 'documents' });
       const w = await h.createWritable(); await w.write(blob); await w.close();
       toast('Saved ' + h.name, { kind: 'ok' });
       return true;
@@ -12650,7 +12684,7 @@ const Exporter = {
     try {
       const st = projectStats(p);
       let html = `<style>@page { size: ${o.paper}; margin: 0.45in; } @page land { size: ${o.paper} landscape; margin: 0.4in; }</style>`;
-      const brandMark = () => { if (!HUB) return 'B&S'; const w = String(Hub.notify('company') || '').trim().split(/\s+/).filter(Boolean); return w.length ? w.slice(0, 3).map(x => x[0].toUpperCase()).join('') : 'QF'; };
+      const brandMark = () => { if (!HUB) return 'QF'; const w = String(Hub.notify('company') || '').trim().split(/\s+/).filter(Boolean); return w.length ? w.slice(0, 3).map(x => x[0].toUpperCase()).join('') : 'QF'; };
       const header = (sub) => `<div class="rp-hdr"><span class="rp-logo">${esc(brandMark())}</span><b>${esc(p.name)}</b><span>${esc(sub || '')}</span><em>${esc(fmtDate(Date.now()))}</em></div>`;
       if (o.cover) {
         const counts = new Map();
@@ -12697,7 +12731,7 @@ const Exporter = {
             }).join('')}
             </tbody></table></section>`;
         }
-        // B&S Layout rooms: sizes, what they're built of, notes
+        // Layout rooms: sizes, what they're built of, notes
         const rooms = Layout.is(pl) ? (pl.layout.rooms || []).filter(r => r.pts.length >= 3) : [];
         if (o.table && rooms.length) {
           const mt = (r, k) => esc((r.mat || {})[k] || '');
@@ -14322,7 +14356,7 @@ const LayoutUI = {
       };
       el.addEventListener('keydown', e => { if (el.dataset.fam && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } });
       el.addEventListener('dragstart', e => {
-        e.dataTransfer.setData('text/x-bs-layout', el.dataset.lay);
+        e.dataTransfer.setData('text/x-qf-layout', el.dataset.lay);
         MapView.dragName = (LAYOUT_BY_ID[el.dataset.lay] || {}).name || 'it';
         e.dataTransfer.effectAllowed = 'copy';
         e.dataTransfer.setDragImage(el.querySelector('.lay-tile'), 15, 15);
@@ -15351,8 +15385,8 @@ const Touch = {
 
   /* ---------- bottom sheet (details panel on phones): drag the handle to any height; flick down to tuck it away ---------- */
   sheet: { frac: 0.40, peek: false },
-  sheetLoad() { try { const f = parseFloat(localStorage.getItem('bs.sheetFrac')); if (f >= 0.15 && f <= 0.97) return f; } catch (e) {} return 0.40; },
-  sheetSave(f) { try { localStorage.setItem('bs.sheetFrac', f.toFixed(4)); } catch (e) {} },
+  sheetLoad() { try { const f = parseFloat(localStorage.getItem('qf.sheetFrac')); if (f >= 0.15 && f <= 0.97) return f; } catch (e) {} return 0.40; },
+  sheetSave(f) { try { localStorage.setItem('qf.sheetFrac', f.toFixed(4)); } catch (e) {} },
   sheetPeekPx() { const hd = document.querySelector('#side .side-head, #side .le-head'); return Math.max(64, (hd ? hd.offsetHeight : 76) + 4); },
   sheetPx(box, px) {   /* tell the map buttons how tall the sheet is, so they ride on top of it */
     const st = $('#stage'); let below = 0;   /* the plan-tabs bar etc. sits under the map but the sheet covers it */
@@ -17363,7 +17397,7 @@ const Layers = {
 }
 
 /* ---- 18-install.js ---- */
-/* ===== Install as an app (phones, tablets, computers) + offline support + opening .bsmap files ===== */
+/* ===== Install as an app (phones, tablets, computers) + offline support + opening .qfmap files ===== */
 
 const Install = {
   prompt: null,
@@ -17381,7 +17415,7 @@ const Install = {
     });
     $('#btn-install').onclick = () => this.run();
     this.show();
-    // double-clicking a .bsmap file on a computer with the app installed opens it here
+    // double-clicking a .qfmap file on a computer with the app installed opens it here
     if ('launchQueue' in window) {
       window.launchQueue.setConsumer(params => { if (params.files && params.files.length) this.openLaunched(params.files[0]); });
     }
@@ -22018,7 +22052,7 @@ DKHub.install();
 
 /* the sample office */
 function buildDoorKitTestProject() {
-  const p = newProject({ name: 'Door Kit Test', client: 'B&S test building', address: '1 Test Way', notes: 'A practice building for trying the Door Kit. Nothing here touches your real maps.' });
+  const p = newProject({ name: 'Door Kit Test', client: 'Practice building', address: '1 Test Way', notes: 'A practice building for trying the Door Kit. Nothing here touches your real maps.' });
   Reg.rebuild(p);
   const plan = Layout.newPlan('Office · Door kit test');
   const L = plan.layout, O = [360, 300];

@@ -1,10 +1,10 @@
 /* QuaField Office Hub — offline support. The app and the markup tools are cached so they open with no signal;
    your data syncs when you're back online. New versions load the next time you're online. */
-const CACHE = 'bs-hub-pt1';
+const CACHE = 'qf-hub-01';
 const FILES = ['./', './index.html', './markup.html', './quote.html', './view.html', './view.js', './view.css', './supabase.js', './pdf-lib.min.js', './zxing.min.js', './pdf.min.mjs', './pdf.worker.min.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^bs-(hub|markup)-/.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^(qf|bs)-(hub|markup)-/.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;

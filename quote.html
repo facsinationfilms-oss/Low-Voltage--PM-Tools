@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* carry settings saved under the previous internal names over to the current ones (keeps people signed in) */
+(function(){try{Object.keys(localStorage).forEach(function(k){var m=/^bs(-hub|-shape$|-runkind$|-quote-view|\.)/.exec(k);if(!m)return;var n='qf'+k.slice(2);if(localStorage.getItem(n)===null)localStorage.setItem(n,localStorage.getItem(k));localStorage.removeItem(k);});}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Your quote</title>
 <meta name="robots" content="noindex,nofollow">
@@ -124,7 +126,7 @@ h1{margin:4px 0 2px;font-size:26px;line-height:1.2;letter-spacing:-.015em}
   const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
   const token=new URLSearchParams(location.search).get('t')||'';
   let sb=null, Q=null, pdfBytes=null;
-  try{ sb=window.supabase.createClient(URL_,KEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'bs-quote-view'}}); }catch(e){}
+  try{ sb=window.supabase.createClient(URL_,KEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'qf-quote-view'}}); }catch(e){}
   const fail=(title,msg)=>{ $('#app').innerHTML=`<div class="card" style="margin-top:40px;text-align:center;padding:40px 22px"><h1 style="font-size:22px">${esc(title)}</h1><p style="color:var(--ink2)">${msg}</p></div>`; };
   const okPath=p=>/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\.pdf$/.test(String(p||''))&&!/\.\./.test(p);
   const pdfUrl=()=>{ if(!okPath(Q.pdf_path)) throw new Error('bad path'); return URL_+'/storage/v1/object/public/quote-pdfs/'+Q.pdf_path.split('/').map(encodeURIComponent).join('/')+'?v='+encodeURIComponent(Q.updated_at||''); };
