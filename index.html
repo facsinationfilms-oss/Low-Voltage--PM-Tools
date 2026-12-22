@@ -9766,6 +9766,770 @@ ce.hours=()=>QH.can()?'<div id="qh-slot"></div>':`<div class="content-inner">${k
 {const s=document.createElement("style");s.textContent=".vc-row{flex-wrap:wrap}.qh-drv svg{color:#F39A1E}.vc-row .btn.qh-drv.on,.vc-row .btn.qh-drv.on:hover{background:linear-gradient(180deg,#FFB02E,#FF9500);border-color:#FF9500;color:#1B0E00}.vc-row .btn.qh-drv.on svg{color:#1B0E00}#qh{display:block;min-height:60vh}@media(max-width:600px){.vc-row .vc-who{flex:1 1 60%}.vc-row .btn{flex:1}}";document.head.appendChild(s)}
 
 /* end Crew hours */
+/* >>> QFSchedEdit */
+/* ===== QFSchedEdit: right-click menu, Split tool, edge resize and Undo/Redo for the schedule =====
+   Works on every place a visit is drawn (Week, Day, Crew board, List, Team, and a job's Schedule tab).
+   - Right-click a visit (or press and hold on a phone): Split & free up time, Cut in two, Set exact time,
+     Lunch break, Reassign, Copy to next workday, Duplicate, Make a task, Open, Delete.
+   - Split: a red line follows the mouse, click to cut, a second line, click again: the part in between
+     falls away like cloth and that person is free again.
+   - Drag the top or bottom edge of a visit in a time grid to resize it (15-minute steps).
+   - Undo / Redo in the schedule's top bar (and Ctrl+Z / Ctrl+Shift+Z): every change made to a visit, by any tool.
+   Everything saves through the same store as the rest of the app, so it syncs and is protected the same way. */
+(function QFSchedEdit(){
+  "use strict";
+  if (window.QFSE) return;
+  const D = document;
+  const SNAP = 15;
+  const reduce = () => { try { return matchMedia("(prefers-reduced-motion:reduce)").matches } catch { return false } };
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const snap = m => Math.round(m / SNAP) * SNAP;
+  const pad = n => (n < 10 ? "0" : "") + n;
+  const toMin = t => { if (!t) return null; const a = String(t).split(":").map(Number); return a[0] * 60 + (a[1] || 0) };
+  const toHM = m => { m = Math.max(0, Math.min(1439, Math.round(m))); return pad(Math.floor(m / 60)) + ":" + pad(m % 60) };
+  const f12 = m => { let h = Math.floor(m / 60), mm = m % 60; const ap = h >= 12 ? "PM" : "AM"; h = h % 12; if (h === 0) h = 12; return h + ":" + pad(mm) + " " + ap };
+  const fRange = (a, b) => { const A = f12(a), B = f12(b); return (A.slice(-2) === B.slice(-2) ? A.slice(0, -3) : A) + " \u2013 " + B };
+  const fDur = m => { const hh = Math.floor(m / 60), mm = m % 60; return hh && mm ? hh + "h " + mm + "m" : hh ? hh + "h" : mm + "m" };
+  const dkey = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const pdate = s => { const a = s.split("-"); return new Date(+a[0], +a[1] - 1, +a[2]) };
+  const addDays = (s, n) => { const d = pdate(s); d.setDate(d.getDate() + n); return dkey(d) };
+  const nextWork = s => { let x = addDays(s, 1); const w = pdate(x).getDay(); if (w === 6) x = addDays(x, 2); else if (w === 0) x = addDays(x, 1); return x };
+  const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const lblDate = s => { const d = pdate(s); return WD[d.getDay()] + ", " + MO[d.getMonth()] + " " + d.getDate() };
+  const raf2 = f => requestAnimationFrame(() => requestAnimationFrame(f));
+
+  /* ---------- who may change the schedule (same rule as the gear shredder) ---------- */
+  function canEdit(rec) {
+    try { if (F.team() && !F.admin()) return !!(Perm.can("schedule.edit") || (rec && Perm.mineVisit(rec))) } catch {}
+    return true;
+  }
+  const person = id => h.people[id];
+  const pname = id => (person(id) || { name: "Unassigned" }).name;
+  const peopleList = () => Object.values(h.people).filter(p => p.active !== false).sort((a, b) => (b.isMe - a.isMe) || (a.order - b.order) || String(a.name).localeCompare(b.name));
+  const titleOf = r => r.title || r.job || "Visit";
+  const isRepeat = r => !!r.repeat;
+  const isMulti = r => !!r.endDate && r.endDate > r.date;
+  const hasTimes = r => !r.allDay && r.start && r.end && toMin(r.end) > toMin(r.start);
+
+  /* ---------- history: every change to a visit goes through the store, so we can watch it ---------- */
+  let U = [], R = [], mute = 0, batchE = null, lastAuto = null;
+  const FX = { restore: new Set(), settle: new Set(), born: new Set(), ghost: null, at: 0 };
+  function autoLabel(b, a) {
+    if (!b) return "Added \u201C" + titleOf(a).slice(0, 30) + "\u201D";
+    if (!a) return "Removed \u201C" + titleOf(b).slice(0, 30) + "\u201D";
+    if (b.start !== a.start || b.end !== a.end || b.date !== a.date) return "Changed time of \u201C" + titleOf(a).slice(0, 30) + "\u201D";
+    if (JSON.stringify(b.people) !== JSON.stringify(a.people)) return "Changed who is on \u201C" + titleOf(a).slice(0, 30) + "\u201D";
+    return "Edited \u201C" + titleOf(a).slice(0, 30) + "\u201D";
+  }
+  function record(id, before, after) {
+    if (mute) return;
+    if (batchE) { const it = batchE.items; if (!it.has(id)) it.set(id, { before, after }); else it.get(id).after = after; return }
+    const now = Date.now();
+    if (lastAuto && lastAuto.id === id && now - lastAuto.t < 900 && U[U.length - 1] === lastAuto.entry) {
+      const it = lastAuto.entry.items.get(id); it.after = after; lastAuto.t = now; lastAuto.entry.label = autoLabel(it.before, after); paintBtns(); return;
+    }
+    const entry = { label: autoLabel(before, after), items: new Map([[id, { before, after }]]), t: now };
+    U.push(entry); if (U.length > 60) U.shift(); R.length = 0; lastAuto = { id, t: now, entry }; paintBtns();
+  }
+  const _put = E.put, _del = E.del;
+  E.put = function (k, r) {
+    if (k === "sched" && !mute && r && r.id) {
+      const b = h.sched[r.id], before = b ? clone(b) : null, ret = _put.call(this, k, r);
+      record(r.id, before, clone(h.sched[r.id] || r)); return ret;
+    }
+    return _put.call(this, k, r);
+  };
+  E.del = function (k, id) {
+    if (k === "sched" && !mute) {
+      const b = h.sched[id], before = b ? clone(b) : null, ret = _del.call(this, k, id);
+      if (before) record(id, before, null); return ret;
+    }
+    return _del.call(this, k, id);
+  };
+  /* run several changes as ONE undo step */
+  function batch(label, fn) {
+    const own = !batchE;
+    if (own) { batchE = { label, items: new Map(), t: Date.now() }; lastAuto = null }
+    try { fn() } finally {
+      if (own) { const e = batchE; batchE = null; if (e.items.size) { U.push(e); if (U.length > 60) U.shift(); R.length = 0; paintBtns() } }
+    }
+  }
+  function applyEntry(entry, dir) {
+    mute++;
+    try {
+      entry.items.forEach((it, id) => {
+        const t = dir === "undo" ? it.before : it.after;
+        if (t) { _put.call(E, "sched", { ...clone(t), updatedAt: Date.now() }); FX.restore.add(id) }
+        else if (h.sched[id]) { try { if (y.detail && y.detail.id === id) tt(!0) } catch {} _del.call(E, "sched", id) }
+      });
+    } finally { mute-- }
+    FX.at = Date.now(); I();
+  }
+  function undo() {
+    if (split) { cancelSplit(); return }
+    if (!U.length) return; closeMenu();
+    const e = U.pop(); R.push(e); applyEntry(e, "undo"); paintBtns();
+    x("Undid: " + e.label, { label: "Redo", action: redo });
+  }
+  function redo() {
+    if (!R.length) return; closeMenu();
+    const e = R.pop(); U.push(e); applyEntry(e, "redo"); paintBtns();
+    x("Redid: " + e.label, { label: "Undo", action: undo });
+  }
+  const ICO = {
+    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
+    redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg>',
+    scissors: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg>',
+    cut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 12h4M10 12h4M17 12h4"/><path d="M12 4v4M12 16v4" opacity=".45"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    coffee: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12v6a4 4 0 01-4 4H8a4 4 0 01-4-4V9z"/><path d="M16 11h2a2 2 0 010 4h-2M7 3v3M11 3v3"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>',
+    open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    chev: '<svg class="qfse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
+  };
+
+  /* ---------- styles ---------- */
+  const css = `
+.qfse-menu{position:fixed;z-index:9300;width:272px;max-height:calc(100vh - 16px);overflow:auto;background:var(--raised,var(--surface,#fff));color:var(--ink,inherit);border:1px solid var(--line-2,rgba(128,128,128,.3));border-radius:14px;padding:6px;box-shadow:var(--shadow-2,0 22px 60px rgba(0,0,0,.45));opacity:0;transform:scale(.88) translateY(-10px);pointer-events:none;transition:opacity .16s,transform .22s cubic-bezier(.2,1.3,.4,1);scrollbar-width:thin;-webkit-tap-highlight-color:transparent}
+.qfse-menu.open{opacity:1;transform:none;pointer-events:auto}
+.qfse-hd{padding:7px 10px 8px;border-bottom:1px solid var(--line,rgba(128,128,128,.2));margin-bottom:4px}
+.qfse-hd b{display:block;font:700 13px var(--f-body,system-ui,sans-serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qfse-hd span{font:600 11px var(--f-mono,ui-monospace,monospace);color:var(--muted,#888)}
+.qfse-mi{width:100%;display:flex;align-items:center;gap:11px;padding:0 10px;height:40px;border:0;background:none;color:inherit;border-radius:9px;text-align:left;font:600 13px var(--f-body,system-ui,sans-serif);cursor:pointer;position:relative;opacity:0;transform:translateX(-8px);transition:background .15s}
+.qfse-menu.open .qfse-mi{opacity:1;transform:none;transition:background .15s,opacity .25s calc(var(--i,0)*24ms + 60ms),transform .3s calc(var(--i,0)*24ms + 60ms) cubic-bezier(.2,1.3,.4,1)}
+.qfse-mi:hover,.qfse-mi:focus-visible{background:color-mix(in srgb,var(--signal,#f2b51d) 16%,transparent);outline:0}
+.qfse-mi svg{width:18px;height:18px;flex:none;color:var(--signal,#e8a90f)}
+.qfse-mi small{margin-left:auto;font:700 10.5px var(--f-mono,ui-monospace,monospace);color:var(--muted,#888);border:1px solid var(--line-2,rgba(128,128,128,.3));border-radius:5px;padding:1px 6px}
+.qfse-mi .qfse-sub{margin-left:auto;font:600 11px var(--f-body,system-ui,sans-serif);color:var(--muted,#888)}
+.qfse-mi.split{background:color-mix(in srgb,var(--danger,#ff4d5a) 12%,transparent)}
+.qfse-mi.split svg{color:var(--danger,#ff4d5a)}
+.qfse-mi.split:hover{background:color-mix(in srgb,var(--danger,#ff4d5a) 22%,transparent)}
+.qfse-mi.danger{color:var(--danger,#ff4d5a)}.qfse-mi.danger svg{color:var(--danger,#ff4d5a)}
+.qfse-mi.danger:hover{background:color-mix(in srgb,var(--danger,#ff4d5a) 14%,transparent)}
+.qfse-mi.off{opacity:.45!important}
+.qfse-sep{height:1px;background:var(--line,rgba(128,128,128,.2));margin:4px 6px}
+.qfse-chev{margin-left:auto;transition:transform .25s}
+.qfse-mi.exp .qfse-chev{transform:rotate(90deg)}
+.qfse-subl{overflow:hidden;max-height:0;transition:max-height .3s ease}
+.qfse-subl.open{max-height:280px;overflow:auto}
+.qfse-subl .qfse-mi{height:38px;padding-left:20px;font-size:12.5px;opacity:1;transform:none}
+.qfse-av{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font:800 9px var(--f-body,system-ui,sans-serif);color:#0a1020;background:var(--c,#6EA8FF)}
+.qfse-tp{padding:8px 10px 10px}
+.qfse-tp h4{margin:0 0 10px;font:700 13px var(--f-body,system-ui,sans-serif)}
+.qfse-row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.qfse-row label{width:44px;font:700 11px var(--f-body,system-ui,sans-serif);color:var(--muted,#888);text-transform:uppercase;letter-spacing:.05em}
+.qfse-row .qfse-v{flex:1;min-width:0;text-align:center;font:800 15px var(--f-mono,ui-monospace,monospace);background:var(--surface-2,rgba(128,128,128,.1));color:inherit;border:1px solid var(--line-2,rgba(128,128,128,.3));border-radius:9px;height:42px;padding:0 4px}
+.qfse-row button{width:42px;height:42px;flex:none;border-radius:9px;border:1px solid var(--line-2,rgba(128,128,128,.3));background:var(--surface-2,rgba(128,128,128,.1));color:inherit;font:800 18px var(--f-body,system-ui,sans-serif);cursor:pointer}
+.qfse-row button:hover{border-color:var(--signal,#e8a90f)}
+.qfse-dur{font:700 12px var(--f-mono,ui-monospace,monospace);color:var(--muted,#888);text-align:center;margin:2px 0 8px;min-height:16px}
+.qfse-note{font-size:12px;min-height:16px;text-align:center;margin-bottom:6px;font-weight:600;color:var(--muted,#888)}
+.qfse-note.warn{color:var(--signal,#e8a90f)}.qfse-note.err{color:var(--danger,#ff4d5a)}
+.qfse-allday{display:flex;align-items:center;gap:8px;margin:0 0 9px 52px;font:600 12.5px var(--f-body,system-ui,sans-serif)}
+.qfse-acts{display:flex;gap:8px}
+.qfse-acts button{flex:1;height:42px;border-radius:10px;font:800 13px var(--f-body,system-ui,sans-serif);border:1px solid var(--line-2,rgba(128,128,128,.3));background:var(--surface-2,rgba(128,128,128,.1));color:inherit;cursor:pointer}
+.qfse-acts .go{background:var(--signal,#f2b51d);color:var(--signal-ink,#2a1d00);border-color:transparent}
+.qfse-acts .go[disabled]{opacity:.4;pointer-events:none}
+.qfse-on{box-shadow:0 0 0 2px var(--signal,#f2b51d),0 8px 28px rgba(0,0,0,.4)!important;z-index:6!important}
+/* undo / redo buttons in the schedule's top bar */
+.qfse-hist{display:inline-flex;gap:6px;align-items:center}
+.qfse-hist .btn{position:relative}
+.qfse-hist .btn svg{width:16px;height:16px;display:inline-block;flex:none}
+.qfse-hist .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.qfse-hist .qfse-lbl{font-style:normal}
+@media (max-width:760px){.qfse-hist .qfse-lbl{display:none}.qfse-hist .btn{min-width:44px;min-height:44px;padding:0 10px}}
+.qfse-hist .btn[disabled]{opacity:.38;pointer-events:none}
+.qfse-hist .qfse-badge{position:absolute;top:-7px;right:-6px;min-width:17px;height:17px;border-radius:9px;background:var(--signal,#f2b51d);color:var(--signal-ink,#2a1d00);font:800 10px/17px var(--f-body,system-ui,sans-serif);text-align:center;padding:0 4px;transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.qfse-hist .qfse-badge.on{transform:scale(1)}
+.qfse-hist .qfse-pulse{animation:qfse-pulse .6s}
+@keyframes qfse-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--signal,#f2b51d) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+/* edge handles */
+.tg-item.tg-se .qfse-rz{position:absolute;left:0;right:0;height:11px;z-index:5;cursor:ns-resize;touch-action:none}
+.tg-item.tg-se .qfse-rz.t{top:-3px}.tg-item.tg-se .qfse-rz.b{bottom:-3px}
+.tg-item.tg-se .qfse-rz::after{content:"";position:absolute;left:50%;width:30px;margin-left:-15px;height:3px;border-radius:3px;background:var(--ink,#fff);opacity:0;transition:opacity .15s}
+.tg-item.tg-se .qfse-rz.t::after{top:4px}.tg-item.tg-se .qfse-rz.b::after{bottom:4px}
+.tg-item.tg-se:hover .qfse-rz::after{opacity:.4}
+.tg-item.tg-se .qfse-rz:hover::after{opacity:.9}
+@media (pointer:coarse){.tg-item.tg-se .qfse-rz{display:none}}
+body.qfse-resizing,body.qfse-resizing *{cursor:ns-resize!important;user-select:none!important}
+.qfse-tip{position:fixed;z-index:9400;pointer-events:none;background:var(--ink,#fff);color:var(--bg,#000);font:700 12px var(--f-mono,ui-monospace,monospace);padding:4px 9px;border-radius:7px;transform:translate(14px,-130%)}
+.tg-item.qfse-restore{animation:qfse-restore 1.1s ease-out}
+@keyframes qfse-restore{0%{box-shadow:0 0 0 0 var(--signal,#f2b51d),0 0 28px var(--signal,#f2b51d);transform:scale(.96);filter:brightness(1.5)}60%{box-shadow:0 0 0 3px var(--signal,#f2b51d),0 0 22px color-mix(in srgb,var(--signal,#f2b51d) 50%,transparent)}100%{box-shadow:none;transform:none;filter:none}}
+.tg-item.qfse-settle,.se.qfse-settle{animation:qfse-settle .7s cubic-bezier(.3,1.5,.5,1)}
+@keyframes qfse-settle{0%{transform:scale(.985,.96);filter:brightness(1.35)}100%{transform:none;filter:none}}
+.tg-item.qfse-born,.se.qfse-born{animation:qfse-born .5s cubic-bezier(.3,1.4,.5,1)}
+@keyframes qfse-born{0%{opacity:0;transform:scale(.9)}100%{opacity:1;transform:none}}
+.qfse-shake{animation:qfse-shake .4s}
+@keyframes qfse-shake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+/* split mode */
+body.qfse-splitting .tg-item:not(.qfse-target){opacity:.3;filter:saturate(.4);pointer-events:none;transition:opacity .25s,filter .25s}
+body.qfse-splitting .tg-item.qfse-target{cursor:crosshair;box-shadow:0 0 0 2px var(--danger,#ff4d5a),0 0 34px color-mix(in srgb,var(--danger,#ff4d5a) 35%,transparent)!important;z-index:7!important}
+body.qfse-splitting .tg-item.qfse-target .qfse-rz{display:none}
+body.qfse-splitting,body.qfse-splitting .tg-slot{cursor:not-allowed}
+body.qfse-splitting .tg-item.qfse-target,body.qfse-splitting .tg-item.qfse-target *{cursor:crosshair!important}
+.qfse-hint{position:fixed;top:70px;left:50%;transform:translate(-50%,-14px);z-index:9350;display:flex;align-items:center;gap:11px;background:var(--raised,#fff);color:var(--ink,inherit);border:1px solid color-mix(in srgb,var(--danger,#ff4d5a) 60%,var(--line-2,#888));padding:9px 10px 9px 16px;border-radius:30px;box-shadow:var(--shadow-2,0 14px 44px rgba(0,0,0,.5)),0 0 24px color-mix(in srgb,var(--danger,#ff4d5a) 25%,transparent);opacity:0;pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.3,1.4,.5,1);font:600 13px var(--f-body,system-ui,sans-serif);white-space:nowrap;max-width:94vw}
+.qfse-hint.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.qfse-hint .dot{width:9px;height:9px;border-radius:50%;background:var(--danger,#ff4d5a);animation:qfse-blink 1.1s infinite}
+@keyframes qfse-blink{50%{opacity:.25;transform:scale(.7)}}
+.qfse-hint button{height:30px;padding:0 12px;border-radius:15px;background:var(--surface-2,rgba(128,128,128,.12));border:1px solid var(--line-2,rgba(128,128,128,.3));color:inherit;font:700 12px var(--f-body,system-ui,sans-serif);cursor:pointer}
+.qfse-line{position:absolute;left:-3px;right:-3px;height:0;z-index:30;pointer-events:none}
+.qfse-line .ln{position:absolute;left:0;right:0;top:-1px;height:2px;border-radius:2px;background:var(--qfse-cut,#ff4d5a);box-shadow:0 0 10px var(--qfse-cut,#ff4d5a),0 0 22px color-mix(in srgb,var(--qfse-cut,#ff4d5a) 55%,transparent)}
+.qfse-line .dia{position:absolute;left:-5px;top:-6px;width:12px;height:12px;background:var(--qfse-cut,#ff4d5a);transform:rotate(45deg);border-radius:2px;box-shadow:0 0 10px var(--qfse-cut,#ff4d5a)}
+.qfse-line .pill{position:absolute;right:6px;bottom:7px;background:var(--qfse-cut,#ff4d5a);color:#fff;font:800 11px var(--f-mono,ui-monospace,monospace);padding:3px 8px;border-radius:7px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.qfse-line.slit .gap{position:absolute;left:3px;right:3px;top:-2px;height:4px;background:var(--surface,#0f1729);opacity:.92}
+.qfse-line.slit .pill{display:none}
+.qfse-spark{position:absolute;top:-7px;left:0;width:90px;height:14px;z-index:32;pointer-events:none;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--qfse-cut,#ff4d5a) 70%,transparent) 70%,#fff);border-radius:0 7px 7px 0;filter:drop-shadow(0 0 8px var(--qfse-cut,#ff4d5a))}
+.qfse-spark::after{content:"";position:absolute;right:-5px;top:-1px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff 0 30%,var(--qfse-cut,#ff4d5a) 60%,transparent 72%)}
+.qfse-freed{position:absolute;left:2px;right:2px;z-index:28;pointer-events:none;border-radius:2px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--qfse-cut,#ff4d5a) 26%,transparent) 0 7px,color-mix(in srgb,var(--qfse-cut,#ff4d5a) 8%,transparent) 7px 14px);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.qfse-freed span{background:var(--surface,#0f1729);color:var(--ink,#fff);font:800 12px var(--f-body,system-ui,sans-serif);padding:4px 11px;border-radius:20px;border:1px solid var(--qfse-cut,#ff4d5a);box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap}
+.qfse-layer{position:fixed;inset:0;z-index:9250;pointer-events:none;overflow:hidden}
+.qfse-piece{position:absolute;overflow:hidden;border-radius:2px;transform-origin:50% 0;will-change:transform,opacity,filter}
+.qfse-piece::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.22) 45%,transparent 70%);transform:translateX(-120%);animation:qfse-sheen 1.2s ease-in-out forwards}
+@keyframes qfse-sheen{to{transform:translateX(120%)}}
+.qfse-piece .tg-item{animation:none!important;transition:none;box-shadow:none!important;opacity:1!important;filter:none!important;pointer-events:none}
+.qfse-ghost{position:absolute;left:4px;right:4px;z-index:3;pointer-events:none;border:1.5px dashed color-mix(in srgb,var(--ok,#4ed69a) 70%,transparent);border-radius:9px;background:color-mix(in srgb,var(--ok,#4ed69a) 9%,transparent);display:flex;align-items:center;justify-content:center;font:800 12px var(--f-body,system-ui,sans-serif);color:var(--ok,#4ed69a);opacity:0;animation:qfse-ghost 3.4s ease-in-out forwards}
+@keyframes qfse-ghost{0%{opacity:0;transform:scaleY(.6)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+.se{-webkit-touch-callout:none}
+@media (prefers-reduced-motion:reduce){.qfse-menu,.qfse-mi,.qfse-hint,.qfse-hist *{transition:none!important;animation:none!important}.qfse-line,.qfse-line *{animation:none!important}}
+`;
+  const st = D.createElement("style"); st.id = "qfse-css"; st.textContent = css; D.head.appendChild(st);
+  { const s = D.createElement("div"); s.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="qfse-cloth" x="-30%" y="-80%" width="160%" height="260%"><feTurbulence id="qfse-clothT" type="fractalNoise" baseFrequency="0.006 0.05" numOctaves="2" seed="4" result="n"/><feDisplacementMap id="qfse-clothD" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></svg>'; D.body.appendChild(s.firstChild) }
+
+  /* ---------- finding things on the page ---------- */
+  const seOf = el => { const n = el && el.closest && el.closest('[data-act="open-sched"][data-id]'); return n && h.sched[n.dataset.id] ? n : null };
+  const itemOf = se => se && se.closest(".tg-item");
+  function geo(col) {
+    const slots = col.querySelectorAll(".tg-slot"); if (!slots.length) return null;
+    const r0 = slots[0].getBoundingClientRect(), ppm = r0.height / 30, start = toMin(slots[0].dataset.time) || 0;
+    const last = slots[slots.length - 1];
+    return { ppm, start, end: (toMin(last.dataset.time) || 0) + 30, slot0: slots[0] };
+  }
+  const colTop = col => col.getBoundingClientRect().top;
+
+  /* ---------- toolbar buttons ---------- */
+  function histHTML() {
+    return '<button type="button" class="btn sm qfse-undo" aria-label="Undo" >' + ICO.undo + '<em class="qfse-lbl">Undo</em><b class="qfse-badge"></b></button>' +
+      '<button type="button" class="btn sm qfse-redo" aria-label="Redo">' + ICO.redo + '</button>';
+  }
+  function paintBtns(flash) {
+    D.querySelectorAll(".qfse-hist").forEach(g => {
+      const u = g.querySelector(".qfse-undo"), r = g.querySelector(".qfse-redo"), b = g.querySelector(".qfse-badge");
+      if (!u || !r) return;
+      u.disabled = !U.length; r.disabled = !R.length;
+      b.textContent = U.length; b.classList.toggle("on", U.length > 0);
+      u.title = U.length ? "Undo: " + U[U.length - 1].label + " (Ctrl+Z)" : "Nothing to undo";
+      r.title = R.length ? "Redo: " + R[R.length - 1].label + " (Ctrl+Shift+Z)" : "Nothing to redo";
+      if (flash) { u.classList.remove("qfse-pulse"); void u.offsetWidth; u.classList.add("qfse-pulse") }
+    });
+  }
+  function injectButtons() {
+    const first = sel => D.querySelector(sel), anchors = [first('.sched [data-act="sched-new"],.sched [data-act="person-new"]'), first('[data-act="jv-new"]')].filter(Boolean);
+    anchors.forEach(a => {
+      const par = a.parentElement; if (!par || par.querySelector(".qfse-hist")) return;
+      const g = D.createElement("span"); g.className = "qfse-hist"; g.innerHTML = histHTML();
+      const first = par.querySelector('[data-act="sched-people"]') || a;
+      par.insertBefore(g, first);
+    });
+    paintBtns();
+  }
+  D.addEventListener("click", e => {
+    const u = e.target.closest && e.target.closest(".qfse-undo"), r = e.target.closest && e.target.closest(".qfse-redo");
+    if (u) { e.preventDefault(); e.stopPropagation(); undo(); paintBtns(true) } else if (r) { e.preventDefault(); e.stopPropagation(); redo(); paintBtns(true) }
+  }, true);
+  D.addEventListener("keydown", e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || (e.key !== "z" && e.key !== "Z" && e.key !== "y")) return;
+    const t = e.target; if (t && t.closest && t.closest("input,textarea,select,[contenteditable]")) return;
+    if (!D.querySelector(".sched,.jc-tg")) return;
+    if (!U.length && !R.length) return;
+    e.preventDefault();
+    if (e.key === "y" || e.shiftKey) redo(); else undo();
+    paintBtns(true);
+  }, true);
+
+  /* ---------- after every redraw: handles, buttons, effects ---------- */
+  function resizable(rec) { return rec && canEdit(rec) && hasTimes(rec) && !isRepeat(rec) && !isMulti(rec) }
+  let decT = 0;
+  function decorate() {
+    decT = 0;
+    injectButtons();
+    D.querySelectorAll(".tg-item.tg-se:not([data-qfse])").forEach(it => {
+      it.dataset.qfse = "1";
+      const se = it.querySelector(".se[data-id]"); if (!se) return;
+      const rec = h.sched[se.dataset.id];
+      if (!resizable(rec)) return;
+      it.insertAdjacentHTML("beforeend", '<div class="qfse-rz t" data-edge="t"></div><div class="qfse-rz b" data-edge="b"></div>');
+    });
+    /* effects queued by undo/redo/split */
+    const fresh = Date.now() - FX.at < 2500;
+    if (fresh) {
+      [["restore", "qfse-restore"], ["settle", "qfse-settle"], ["born", "qfse-born"]].forEach(([k, cls]) => {
+        FX[k].forEach(id => D.querySelectorAll('.se[data-id="' + id + '"]').forEach(se => {
+          const el = itemOf(se) || se; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+          setTimeout(() => el.classList.remove(cls), 1300);
+        }));
+        FX[k].clear();
+      });
+      if (FX.ghost) {
+        const g = FX.ghost; FX.ghost = null;
+        const col = [...D.querySelectorAll(".tg-col")].find(c => { const s = c.querySelector(".tg-slot"); return s && s.dataset.date === g.date && (s.dataset.person || "") === (g.pid || "") });
+        if (col) {
+          const ge = geo(col); if (ge) {
+            const d = D.createElement("div"); d.className = "qfse-ghost";
+            const tp = (g.lo - ge.start) * ge.ppm, ht = (g.hi - g.lo) * ge.ppm;
+            d.style.top = (tp + 2) + "px"; d.style.height = Math.max(8, ht - 4) + "px"; d.textContent = "Free \u00B7 " + fDur(g.hi - g.lo);
+            col.appendChild(d); setTimeout(() => d.remove(), 3600);
+          }
+        }
+      }
+    } else { FX.restore.clear(); FX.settle.clear(); FX.born.clear(); FX.ghost = null }
+  }
+  const mo = new MutationObserver(() => { if (!decT) decT = requestAnimationFrame(decorate) });
+  mo.observe(D.body, { childList: true, subtree: true });
+  decorate();
+
+  /* ---------- menu ---------- */
+  let menu = null, mctx = null, openedAt = 0;
+  function ensureMenu() { if (menu) return menu; menu = D.createElement("div"); menu.className = "qfse-menu"; menu.setAttribute("role", "menu"); D.body.appendChild(menu); return menu }
+  function mi(i, cls, icon, label, extra, key, off) {
+    return '<button type="button" class="qfse-mi ' + cls + (off ? " off" : "") + '" style="--i:' + i + '" data-k="' + key + '" role="menuitem">' + ICO[icon] + "<span>" + label + "</span>" + (extra || "") + "</button>";
+  }
+  function place(x, y, w) {
+    const m = menu; m.style.left = "0px"; m.style.top = "0px";
+    const hgt = m.offsetHeight, vw = innerWidth, vh = innerHeight; let px = x, py = y, ox = "left", oy = "top";
+    if (px + w > vw - 8) { px = Math.max(8, x - w); ox = "right" }
+    if (py + hgt > vh - 8) { py = Math.max(8, y - hgt); oy = "bottom" }
+    m.style.left = px + "px"; m.style.top = py + "px"; m.style.transformOrigin = ox + " " + oy;
+  }
+  function openMenu(x, y, ctx) {
+    closeMenu(true); mctx = ctx; const m = ensureMenu(); m.onclick = null; m.classList.remove("open");
+    let html = "", i = 0;
+    if (ctx.rec) {
+      const r = ctx.rec, editable = canEdit(r), timed = hasTimes(r), grid = !!ctx.col;
+      const s = timed ? toMin(r.start) : null, e = timed ? toMin(r.end) : null;
+      html += '<div class="qfse-hd"><b>' + esc(titleOf(r)) + "</b><span>" + esc(ctx.pid ? pname(ctx.pid) + " \u00B7 " : "") + (timed ? fRange(s, e) + " \u00B7 " + fDur(e - s) : "All day") + "</span></div>";
+      if (editable) {
+        const canSplit = grid && timed && !isRepeat(r) && !isMulti(r) && e - s >= 30;
+        if (grid && timed) {
+          html += mi(i++, "split", "scissors", "Split &amp; free up time", "<small>S</small>", "split", !canSplit);
+          html += mi(i++, "", "cut", "Cut in two", "", "cut", !canSplit);
+        }
+        html += mi(i++, "", "clock", "Set exact time\u2026", "", "time");
+        if (grid && timed) html += mi(i++, "", "coffee", "Add lunch break", '<span class="qfse-sub">30 min</span>', "lunch", !(canSplit && e - s >= 120));
+        html += '<div class="qfse-sep"></div>';
+        const solo = ctx.pid || (r.people || []).filter(p => h.people[p]).length <= 1;
+        html += mi(i++, "", "user", solo ? "Reassign to" : "Add a person", ICO.chev, "reassign");
+        const cur = ctx.pid ? [ctx.pid] : (r.people || []);
+        html += '<div class="qfse-subl" id="qfse-subl">' + peopleList().filter(p => !cur.includes(p.id) || !solo).map(p => '<button type="button" class="qfse-mi" data-k="to:' + esc(p.id) + '"><span class="qfse-av" style="--c:' + esc(p.color) + '">' + esc(String(p.name).split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase()) + "</span><span>" + esc(p.name) + "</span></button>").join("") + "</div>";
+        html += mi(i++, "", "next", "Copy to next workday", "", "copy");
+        html += mi(i++, "", "copy", "Duplicate", "", "dup");
+        html += mi(i++, "", "check", "Make a task from this", "", "task");
+        html += '<div class="qfse-sep"></div>';
+      }
+      html += mi(i++, "", "open", "Open visit", "", "open");
+      if (editable) html += mi(i++, "danger", "trash", r.repeat ? "Delete all repeats" : "Delete visit", "", "del");
+    } else {
+      const p = ctx.pid && person(ctx.pid);
+      html += '<div class="qfse-hd"><b>' + esc(p ? p.name + " is free" : "Free time") + "</b><span>" + lblDate(ctx.date) + " \u00B7 " + f12(ctx.t) + "</span></div>";
+      html += mi(0, "", "plus", "Add 1 hour visit here", "", "add60");
+      html += mi(1, "", "plus", "Add 2 hour visit here", "", "add120");
+      html += mi(2, "", "plus", "Add half-day visit here", '<span class="qfse-sub">4 hrs</span>', "add240");
+    }
+    m.innerHTML = html; place(x, y, 272); void m.offsetWidth; m.classList.add("open"); openedAt = performance.now();
+    if (ctx.rec) { const it = ctx.item || ctx.se; if (it) it.classList.add("qfse-on") }
+  }
+  function closeMenu(keep) {
+    if (menu) menu.classList.remove("open");
+    D.querySelectorAll(".qfse-on").forEach(e => e.classList.remove("qfse-on"));
+    if (!keep) mctx = null;
+  }
+  function relayout() { const r = menu.getBoundingClientRect(); if (r.bottom > innerHeight - 8) menu.style.top = Math.max(8, innerHeight - 8 - r.height) + "px" }
+  D.addEventListener("click", e => {
+    if (!menu || !menu.classList.contains("open")) return;
+    const b = e.target.closest && e.target.closest(".qfse-menu [data-k]");
+    if (!b) { if (!(e.target.closest && e.target.closest(".qfse-menu")) && performance.now() - openedAt > 120) closeMenu(); return }
+    e.preventDefault(); e.stopPropagation();
+    const k = b.dataset.k, ctx = mctx; if (!ctx) return;
+    if (b.classList.contains("off")) { x("Not available for this visit."); return }
+    if (k === "reassign") { b.classList.toggle("exp"); D.getElementById("qfse-subl").classList.toggle("open"); setTimeout(relayout, 320); return }
+    if (k === "time") { openTimePanel(ctx); return }
+    closeMenu();
+    runAction(k, ctx);
+  }, true);
+  D.addEventListener("pointerdown", e => { if (menu && menu.classList.contains("open") && !e.target.closest(".qfse-menu") && performance.now() - openedAt > 120) closeMenu() }, true);
+  addEventListener("scroll", () => { if (menu && menu.classList.contains("open") && performance.now() - openedAt > 350) closeMenu() }, true);
+  addEventListener("resize", () => closeMenu());
+  D.addEventListener("keydown", e => {
+    if (menu && menu.classList.contains("open")) {
+      if (e.key === "Escape") { e.preventDefault(); closeMenu(); return }
+      if ((e.key === "s" || e.key === "S") && mctx && mctx.rec && !e.ctrlKey && !e.metaKey && !menu.querySelector(".qfse-tp")) { const b = menu.querySelector('[data-k="split"]'); if (b && !b.classList.contains("off")) { e.preventDefault(); b.click() } }
+    }
+  }, true);
+
+  function recOf(ctx) { return ctx.rec && h.sched[ctx.rec.id] }
+  function repeatMsg(r) { x("That one repeats \u2014 change it inside the visit so every repeat follows.", { label: "Open", action: () => et("sched", r.id) }) }
+  function runAction(k, ctx) {
+    const r = recOf(ctx);
+    if (ctx.rec && !r) return;
+    if (!ctx.rec) { const len = +k.replace("add", ""); return addVisit(ctx, len) }
+    if (k === "open") return et("sched", r.id);
+    if (!canEdit(r)) return x("You don\u2019t have permission to change the schedule.");
+    if (k === "split" || k === "cut") { if (isRepeat(r) || isMulti(r)) return isRepeat(r) ? repeatMsg(r) : x("That visit runs over several days \u2014 open it to change the times."); return startSplit(ctx, k === "cut" ? "cut" : "gap") }
+    if (k === "lunch") return addLunch(ctx, r);
+    if (k.indexOf("to:") === 0) return reassign(ctx, r, k.slice(3));
+    if (k === "copy") return copyNext(r);
+    if (k === "dup") { const n = cloneVisit(r, {}); et("sched", n.id); return x("Duplicated") }
+    if (k === "task") { const t = Dt({ title: titleOf(r), due: r.date, time: r.allDay ? "" : r.start, job: r.job, location: r.location, assignee: (r.people || [])[0] || "", desc: r.notes || "" }); return x("Task created", { label: "Open", action: () => et("tasks", t.id) }) }
+    if (k === "del") return delVisit(ctx, r);
+  }
+
+  /* ---------- simple actions ---------- */
+  function cloneVisit(r, over) {
+    const now = Date.now();
+    return xs({ ...De(r), id: Q("s"), createdAt: now, updatedAt: now, taskId: "", ...over });
+  }
+  function reassign(ctx, r, pid) {
+    batch("Moved \u201C" + titleOf(r).slice(0, 30) + "\u201D to " + pname(pid), () => {
+      const live = (r.people || []).filter(p => h.people[p]), solo = ctx.pid || live.length <= 1;
+      let ppl = solo ? (r.people || []).filter(p => p !== (ctx.pid || live[0])) : (r.people || []).slice(); if (!ppl.includes(pid)) ppl.push(pid);
+      N("sched", r.id, { people: ppl });
+    });
+    FX.born.add(r.id); FX.at = Date.now();
+    x("Now with " + pname(pid), { label: "Undo", action: undo });
+  }
+  function copyNext(r) {
+    const d = nextWork(r.date), span = isMulti(r) ? Math.max(0, ze(r.endDate, r.date)) : 0; let n;
+    batch("Copied to " + lblDate(d), () => { n = cloneVisit(r, { date: d, endDate: span ? addDays(d, span) : "", repeat: "", repeatUntil: "" }) });
+    FX.born.add(n.id); FX.at = Date.now();
+    x("Copied to " + lblDate(d), { label: "Undo", action: undo });
+  }
+  function delVisit(ctx, r) {
+    const it = ctx.item || ctx.se;
+    const go = () => { try { if (y.detail && y.detail.id === r.id) tt(!0) } catch {} batch("Removed \u201C" + titleOf(r).slice(0, 30) + "\u201D", () => E.del("sched", r.id)); I(); x("Removed from the schedule", { label: "Undo", action: undo }) };
+    if (it && !reduce()) { it.style.transition = "opacity .35s,transform .35s,filter .35s"; it.style.opacity = "0"; it.style.transform = "scale(.92) translateY(10px)"; it.style.filter = "blur(3px)"; setTimeout(go, 330) } else go();
+  }
+  function addVisit(ctx, len) {
+    const col = ctx.col, ge = col && geo(col); let end = ctx.t + len;
+    if (ge) end = Math.min(end, ge.end);
+    const same = Object.values(h.sched).filter(v => v.date === ctx.date && !v.endDate && v.people && ctx.pid && v.people.includes(ctx.pid) && hasTimes(v) && toMin(v.start) >= ctx.t).sort((a, b) => toMin(a.start) - toMin(b.start))[0];
+    if (same) end = Math.min(end, toMin(same.start));
+    if (end - ctx.t < 30) return x("Not enough free time there for a visit.");
+    batch("Added a visit", () => { xs({ type: "job", people: ctx.pid ? [ctx.pid] : [], date: ctx.date, start: toHM(ctx.t), end: toHM(end), ...(ctx.extra && ctx.extra.job ? { job: ctx.extra.job } : {}) }, { open: !0, focus: !0 }) });
+  }
+
+  /* ---------- exact-time panel ---------- */
+  function openTimePanel(ctx) {
+    const r = recOf(ctx); if (!r) return closeMenu();
+    if (isRepeat(r)) { closeMenu(); return repeatMsg(r) }
+    const m = menu; const pers = ctx.pid && person(ctx.pid);
+    let allDay = !hasTimes(r) && (r.allDay || !r.start), date = r.date;
+    let s = r.start ? toMin(r.start) : toMin(pers ? pers.dayStart : "07:00"), e = r.end && toMin(r.end) > s ? toMin(r.end) : (pers ? toMin(pers.dayEnd) : 930);
+    if (e <= s) e = Math.min(1439, s + 60);
+    const span = isMulti(r) ? ze(r.endDate, r.date) : 0;
+    function overlapMsg() {
+      if (allDay) return "";
+      const ppl = (r.people || []).filter(p => h.people[p]);
+      const hit = Object.values(h.sched).find(v => v.id !== r.id && hasTimes(v) && !isRepeat(v) && v.date <= date && (v.endDate || v.date) >= date && (v.people || []).some(p => ppl.includes(p)) && toMin(v.start) < e && toMin(v.end) > s);
+      return hit ? "Overlaps \u201C" + titleOf(hit).slice(0, 26) + "\u201D (shown with a warning)" : "";
+    }
+    function draw() {
+      let err = "", bad = false;
+      if (!allDay) { if (e <= s) { err = "End has to be after the start."; bad = true } else if (e - s < SNAP) { err = "A visit needs at least 15 minutes."; bad = true } }
+      const ov = bad ? "" : overlapMsg();
+      m.innerHTML = '<div class="qfse-tp"><h4>Set exact time</h4>' +
+        '<div class="qfse-row"><label>Date</label><button data-d="-1" aria-label="One day earlier">\u2212</button><div class="qfse-v" style="display:flex;align-items:center;justify-content:center;font-size:13px">' + esc(lblDate(date)) + '</div><button data-d="1" aria-label="One day later">+</button></div>' +
+        (allDay ? "" :
+          '<div class="qfse-row"><label>Start</label><button data-s="-15" aria-label="Start 15 minutes earlier">\u2212</button><input type="time" step="300" class="qfse-v" data-in="s" value="' + toHM(s) + '"><button data-s="15" aria-label="Start 15 minutes later">+</button></div>' +
+          '<div class="qfse-row"><label>End</label><button data-e="-15" aria-label="End 15 minutes earlier">\u2212</button><input type="time" step="300" class="qfse-v" data-in="e" value="' + toHM(e) + '"><button data-e="15" aria-label="End 15 minutes later">+</button></div>') +
+        '<label class="qfse-allday"><input type="checkbox" data-ad="1"' + (allDay ? " checked" : "") + '> All day</label>' +
+        '<div class="qfse-dur">' + (allDay || bad ? "" : fDur(e - s) + " total") + '</div><div class="qfse-note ' + (bad ? "err" : ov ? "warn" : "") + '">' + esc(err || ov || (span ? "Runs " + (span + 1) + " days; all days change together." : "")) + '</div>' +
+        '<div class="qfse-acts"><button data-c="1">Cancel</button><button class="go" data-ok="1"' + (bad ? " disabled" : "") + ">Apply</button></div></div>";
+    }
+    draw(); relayout();
+    m.onclick = ev => {
+      const t = ev.target.closest("button,input"); if (!t) return; ev.stopPropagation();
+      if (t.dataset.d) { date = addDays(date, +t.dataset.d); draw(); relayout() }
+      else if (t.dataset.s) { s = clamp(s + +t.dataset.s, 0, 1425); if (e <= s) e = Math.min(1439, s + SNAP); draw() }
+      else if (t.dataset.e) { e = clamp(e + +t.dataset.e, SNAP, 1439); draw() }
+      else if (t.dataset.ad) { allDay = t.checked; draw(); relayout() }
+      else if (t.dataset.c) { m.onclick = null; closeMenu() }
+      else if (t.dataset.ok) {
+        m.onclick = null; closeMenu();
+        const patch = allDay ? { allDay: !0, start: "", end: "", date, endDate: span ? addDays(date, span) : "" } : { allDay: !1, start: toHM(s), end: toHM(e), date, endDate: span ? addDays(date, span) : "" };
+        if (JSON.stringify([r.allDay, r.start, r.end, r.date, r.endDate]) === JSON.stringify([patch.allDay, patch.start, patch.end, patch.date, patch.endDate])) return;
+        batch("Changed time of \u201C" + titleOf(r).slice(0, 30) + "\u201D", () => N("sched", r.id, patch));
+        FX.settle.add(r.id); FX.at = Date.now();
+        x(allDay ? "Set to all day" : "Time set to " + fRange(s, e), { label: "Undo", action: undo });
+      }
+    };
+    m.addEventListener("change", ev => {
+      const t = ev.target; if (!t.dataset || !t.dataset.in) return; const v = toMin(t.value); if (v == null || isNaN(v)) return;
+      if (t.dataset.in === "s") { s = v; if (e <= s) e = Math.min(1439, s + SNAP) } else e = v; draw();
+    }, { once: false });
+  }
+
+  /* ---------- the Split tool ---------- */
+  let split = null, hint = null;
+  function setHint(html) {
+    if (!hint) { hint = D.createElement("div"); hint.className = "qfse-hint"; hint.innerHTML = '<span class="dot"></span><span class="t"></span><button type="button">Cancel (Esc)</button>'; D.body.appendChild(hint); hint.querySelector("button").onclick = () => cancelSplit() }
+    hint.querySelector(".t").innerHTML = html; hint.classList.add("on");
+  }
+  function startSplit(ctx, mode) {
+    const r = recOf(ctx), it = ctx.item; if (!r || !it) return;
+    const col = it.closest(".tg-col"), ge = col && geo(col); if (!ge) return;
+    const s = toMin(r.start), e = toMin(r.end);
+    split = { id: r.id, pid: ctx.pid, mode, stage: 0, m1: null, col, ge, it, s, e, line: null, hatch: null, busy: false, slits: [] };
+    it.classList.add("qfse-target"); D.body.classList.add("qfse-splitting");
+    setHint(mode === "gap" ? "Click where the free time should <b>start</b>" : "Click where to <b>cut the visit in two</b>");
+    split.line = mkLine(col); split.line.style.display = "none";
+  }
+  function mkLine(col) { const d = D.createElement("div"); d.className = "qfse-line"; d.innerHTML = '<div class="ln"></div><div class="dia"></div><div class="pill"></div>'; col.appendChild(d); return d }
+  function lineAt(l, m) { l.style.display = ""; l.style.top = ((m - split.ge.start) * split.ge.ppm) + "px"; l.querySelector(".pill").textContent = f12(m) }
+  function pointerMin(ev) { return split.ge.start + (ev.clientY - colTop(split.col)) / split.ge.ppm }
+  function inTarget(ev) {
+    const r = split.col.getBoundingClientRect(), g = split.ge;
+    const top = r.top + (split.s - g.start) * g.ppm - 6, bot = r.top + (split.e - g.start) * g.ppm + 6;
+    return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= top && ev.clientY <= bot;
+  }
+  function allowed(m) {
+    const s = split.s, e = split.e;
+    if (split.mode === "cut") return clamp(m, s + SNAP, e - SNAP);
+    if (split.stage === 0) return clamp(m, s, e - SNAP);
+    m = clamp(m, s, e); const m1 = split.m1;
+    if (Math.abs(m - m1) < SNAP) m = m < m1 ? m1 - SNAP : m1 + SNAP;
+    return clamp(m, s, e);
+  }
+  function splitMove(ev) {
+    if (!split || split.busy) return;
+    if (!split.col.isConnected) return cancelSplit(false, true);
+    if (!inTarget(ev)) { split.line.style.display = "none"; if (split.hatch) split.hatch.style.display = "none"; return }
+    const m = allowed(snap(pointerMin(ev))); lineAt(split.line, m);
+    if (split.stage === 1) {
+      const lo = Math.min(split.m1, m), hi = Math.max(split.m1, m), hh = split.hatch;
+      hh.style.display = ""; hh.style.top = ((lo - split.ge.start) * split.ge.ppm) + "px"; hh.style.height = ((hi - lo) * split.ge.ppm) + "px";
+      hh.querySelector("span").textContent = "Frees up " + fDur(hi - lo);
+      split.line.querySelector(".pill").textContent = f12(m) + " \u00B7 " + fDur(hi - lo);
+    }
+  }
+  function slash(col, m, cb) {
+    const L = D.createElement("div"); L.className = "qfse-line slit"; L.style.top = ((m - split.ge.start) * split.ge.ppm) + "px";
+    L.innerHTML = '<div class="gap"></div><div class="ln"></div><div class="dia"></div><div class="pill"></div>'; col.appendChild(L);
+    const sp = D.createElement("div"); sp.className = "qfse-spark"; L.appendChild(sp);
+    const W = col.clientWidth + 6, dur = reduce() ? 1 : 330, ln = L.querySelector(".ln"), gap = L.querySelector(".gap");
+    const ease = "cubic-bezier(.5,0,.2,1)";
+    ln.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: dur, easing: ease, fill: "both" });
+    gap.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: dur, easing: ease, fill: "both" });
+    const sa = sp.animate([{ transform: "translateX(-90px)", opacity: 1 }, { transform: "translateX(" + (W - 98) + "px)", opacity: 1, offset: .92 }, { transform: "translateX(" + (W - 80) + "px)", opacity: 0 }], { duration: dur + 90, easing: ease, fill: "both" });
+    sa.onfinish = () => { sp.remove(); if (cb) cb() };
+    return L;
+  }
+  function splitClick(ev) {
+    if (!split) return; ev.preventDefault(); ev.stopPropagation();
+    if (split.busy) return;
+    if (!split.col.isConnected) return cancelSplit(false, true);
+    if (!inTarget(ev)) { if (hint) hint.animate([{ transform: "translate(-50%,0)" }, { transform: "translate(-54%,0)" }, { transform: "translate(-46%,0)" }, { transform: "translate(-50%,0)" }], { duration: 300 }); return }
+    const m = allowed(snap(pointerMin(ev))); split.busy = true;
+    if (split.mode === "cut") {
+      split.line.style.display = "none";
+      split.slits.push(slash(split.col, m, () => setTimeout(() => { const S = split; endSplitUI(); doCut(S, m) }, 120)));
+      return;
+    }
+    if (split.stage === 0) {
+      split.m1 = m; split.line.style.display = "none";
+      split.slits.push(slash(split.col, m, () => {
+        if (!split) return;
+        split.stage = 1; split.busy = false;
+        const hh = D.createElement("div"); hh.className = "qfse-freed"; hh.style.display = "none"; hh.innerHTML = "<span></span>"; split.col.appendChild(hh); split.hatch = hh;
+        setHint("Now click where it should <b>end</b>"); lineAt(split.line, m); splitMove(ev);
+      }));
+    } else {
+      const lo = Math.min(split.m1, m), hi = Math.max(split.m1, m); split.line.style.display = "none";
+      split.slits.push(slash(split.col, m, () => setTimeout(() => { const S = split; endSplitUI(); doGap(S, lo, hi) }, reduce() ? 0 : 140)));
+    }
+  }
+  function endSplitUI() {
+    if (!split) return;
+    D.body.classList.remove("qfse-splitting"); if (hint) hint.classList.remove("on");
+    const s = split; split = null;
+    if (s.line) s.line.remove(); if (s.hatch) s.hatch.remove(); s.slits.forEach(e => e.remove());
+    if (s.it) s.it.classList.remove("qfse-target");
+    D.querySelectorAll(".qfse-target").forEach(e => e.classList.remove("qfse-target"));
+    s.ended = true; lastSplit = s;
+  }
+  let lastSplit = null;
+  function cancelSplit(silent, lost) { if (!split) return; endSplitUI(); if (lost) x("The schedule changed, so the split was cancelled."); else if (!silent) x("Split cancelled") }
+  D.addEventListener("pointermove", ev => { if (split) splitMove(ev) }, true);
+  D.addEventListener("click", ev => { if (split) splitClick(ev) }, true);
+  D.addEventListener("mousedown", ev => { if (split) { ev.preventDefault() } }, true);
+  D.addEventListener("dragstart", ev => { if (split) { ev.preventDefault(); ev.stopImmediatePropagation() } }, true);
+  D.addEventListener("keydown", ev => { if (split && ev.key === "Escape") { ev.preventDefault(); cancelSplit() } }, true);
+
+  function doCut(S, m) {
+    const r = h.sched[S.id]; if (!r) return;
+    let n; batch("Cut \u201C" + titleOf(r).slice(0, 30) + "\u201D in two", () => { N("sched", r.id, { end: toHM(m) }); n = cloneVisit(r, { start: toHM(m), end: r.end, repeat: "", repeatUntil: "" }) });
+    FX.settle.add(r.id); FX.settle.add(n.id); FX.at = Date.now();
+    x("Cut in two at " + f12(m), { label: "Undo", action: undo });
+  }
+  function doGap(S, lo, hi, label) {
+    const r = h.sched[S.id]; if (!r) return;
+    const s = toMin(r.start), e = toMin(r.end);
+    if (lo <= s && hi >= e) { playFall(S, lo, hi) } else playFall(S, lo, hi);
+    const multi = (r.people || []).filter(p => h.people[p]).length > 1 && S.pid && r.people.includes(S.pid);
+    const who = S.pid ? pname(S.pid) : "The visit";
+    let created = [];
+    batch(label || ("Freed up " + fDur(hi - lo) + " on \u201C" + titleOf(r).slice(0, 26) + "\u201D"), () => {
+      if (multi) {
+        N("sched", r.id, { people: r.people.filter(p => p !== S.pid) });
+        if (lo > s) created.push(cloneVisit(r, { people: [S.pid], start: toHM(s), end: toHM(lo), repeat: "", repeatUntil: "" }).id);
+        if (hi < e) created.push(cloneVisit(r, { people: [S.pid], start: toHM(hi), end: toHM(e), repeat: "", repeatUntil: "" }).id);
+      } else if (lo <= s && hi >= e) {
+        E.del("sched", r.id);
+      } else if (lo <= s) {
+        N("sched", r.id, { start: toHM(hi) });
+      } else {
+        N("sched", r.id, { end: toHM(lo) });
+        if (hi < e) created.push(cloneVisit(r, { start: toHM(hi), end: r.end, repeat: "", repeatUntil: "" }).id);
+      }
+    });
+    if (!(lo <= s && hi >= e)) { FX.settle.add(r.id); created.forEach(i => FX.settle.add(i)) }
+    FX.ghost = { pid: S.pid || "", date: r.date, lo, hi }; FX.at = Date.now();
+    x(who + " is free " + fRange(lo, hi) + (multi ? " \u2014 the others on this visit are unchanged" : ""), { label: "Undo", action: undo, ms: 8000 });
+  }
+  function addLunch(ctx, r) {
+    const s = toMin(r.start), e = toMin(r.end);
+    if (e - s < 120) return x("That visit is too short for a lunch break (needs 2 hours or more).");
+    let mid = snap((s + e) / 2 - 15); if (s < 720 && e > 780) mid = 720; mid = clamp(mid, s + SNAP, e - SNAP - 30);
+    const it = ctx.item, col = it && it.closest(".tg-col"), ge = col && geo(col);
+    const S = { id: r.id, pid: ctx.pid, it, col, ge };
+    doGap(S, mid, mid + 30, "Added lunch break to \u201C" + titleOf(r).slice(0, 26) + "\u201D");
+  }
+
+  /* the middle slice falls away backwards, rippling like cloth in a soft wind, and fades out */
+  function playFall(S, lo, hi) {
+    if (reduce() || !S.it || !S.col || !S.ge) return;
+    const g = S.ge, cr = S.col.getBoundingClientRect(), ir = S.it.getBoundingClientRect();
+    const r = h.sched[S.id], s = toMin(r.start);
+    const top = cr.top + (lo - g.start) * g.ppm, H1 = (hi - lo) * g.ppm;
+    const layer = D.createElement("div"); layer.className = "qfse-layer"; D.body.appendChild(layer);
+    const piece = D.createElement("div"); piece.className = "qfse-piece";
+    piece.style.left = ir.left + "px"; piece.style.top = top + "px"; piece.style.width = ir.width + "px"; piece.style.height = H1 + "px";
+    const inner = S.it.cloneNode(!0);
+    inner.querySelectorAll(".qfse-rz").forEach(n => n.remove());
+    inner.classList.remove("qfse-target", "qfse-on", "qfse-restore", "qfse-settle", "qfse-born"); inner.removeAttribute("data-qfse");
+    inner.querySelectorAll("[draggable]").forEach(n => n.setAttribute("draggable", "false"));
+    inner.style.cssText = "position:absolute;left:0;top:" + (-(lo - s) * g.ppm) + "px;width:100%;height:" + ir.height + "px;margin:0;";
+    piece.appendChild(inner); layer.appendChild(piece);
+    const dur = 1500, T = D.getElementById("qfse-clothT"), Dd = D.getElementById("qfse-clothD"), t0 = performance.now(), fl = Math.min(60, Math.max(14, H1 * .4));
+    piece.animate([
+      { transform: "perspective(700px) translateZ(0) rotateX(0deg) translateY(0) skewX(0deg)", opacity: 1, offset: 0 },
+      { transform: "perspective(700px) translateZ(-50px) rotateX(14deg) translateY(4px) skewX(1.6deg)", opacity: 1, offset: .22 },
+      { transform: "perspective(700px) translateZ(-170px) rotateX(34deg) translateY(" + (fl * .5) + "px) skewX(-2.4deg) scale(.97)", opacity: .85, offset: .55 },
+      { transform: "perspective(700px) translateZ(-380px) rotateX(58deg) translateY(" + fl + "px) skewX(3deg) scale(.88)", opacity: 0, offset: 1 }
+    ], { duration: dur, easing: "cubic-bezier(.35,.05,.5,1)", fill: "forwards" });
+    (function tick(now) {
+      const t = Math.min(1, (now - t0) / dur), amp = Math.sin(Math.min(1, t * 1.15) * Math.PI) * 34 + 4;
+      Dd.setAttribute("scale", amp.toFixed(1));
+      T.setAttribute("baseFrequency", (0.005 + 0.004 * Math.sin(t * 7)) + " " + (0.035 + 0.02 * Math.cos(t * 5 + 1)));
+      piece.style.filter = "url(#qfse-cloth) blur(" + (t * t * 4.5).toFixed(2) + "px)";
+      if (t < 1) requestAnimationFrame(tick); else { layer.remove(); Dd.setAttribute("scale", "0") }
+    })(performance.now());
+  }
+
+  /* ---------- drag an edge to resize ---------- */
+  let rz = null;
+  D.addEventListener("pointerdown", ev => {
+    const hd = ev.target.closest && ev.target.closest(".qfse-rz");
+    if (!hd || split || ev.button > 0) return;
+    const it = hd.closest(".tg-item"), se = it && it.querySelector(".se[data-id]"), r = se && h.sched[se.dataset.id];
+    if (!r || !resizable(r)) return;
+    const col = it.closest(".tg-col"), ge = col && geo(col); if (!ge) return;
+    ev.preventDefault(); ev.stopPropagation(); closeMenu();
+    const s0 = toMin(r.start), e0 = toMin(r.end);
+    rz = { id: r.id, it, se, col, ge, edge: hd.dataset.edge, s0, e0, s: s0, e: e0, ppm: ge.ppm, tip: D.createElement("div"), pid: pidOfItem(se) };
+    rz.tip.className = "qfse-tip"; D.body.appendChild(rz.tip); D.body.classList.add("qfse-resizing");
+    try { hd.setPointerCapture(ev.pointerId) } catch {}
+    rzMove(ev);
+  }, true);
+  function pidOfItem(se) { const f = se.dataset.from; return f == null ? "" : f }
+  function rzMove(ev) {
+    if (!rz) return;
+    const g = rz.ge, m = snap(g.start + (ev.clientY - colTop(rz.col)) / g.ppm);
+    if (rz.edge === "t") rz.s = clamp(m, g.start, rz.e0 - SNAP); else rz.e = clamp(m, rz.s0 + SNAP, g.end);
+    const it = rz.it, s = rz.s, e = rz.e;
+    it.style.top = ((s - g.start) * g.ppm) + "px"; it.style.height = Math.max(18, (e - s) * g.ppm - 2) + "px";
+    const tm = it.querySelector(".se-time"); if (tm) tm.textContent = Rt(toHM(s)) + "\u2013" + Rt(toHM(e));
+    rz.tip.textContent = f12(rz.edge === "t" ? s : e) + " \u00B7 " + fDur(e - s); rz.tip.style.left = ev.clientX + "px"; rz.tip.style.top = ev.clientY + "px";
+  }
+  function rzEnd() {
+    if (!rz) return; const o = rz; rz = null; o.tip.remove(); D.body.classList.remove("qfse-resizing");
+    if (o.s === o.s0 && o.e === o.e0) { I(); return }
+    const r = h.sched[o.id]; if (!r) return;
+    batch("Resized \u201C" + titleOf(r).slice(0, 30) + "\u201D to " + fRange(o.s, o.e), () => N("sched", r.id, { start: toHM(o.s), end: toHM(o.e) }));
+    FX.settle.add(r.id); FX.at = Date.now();
+    x("Time set to " + fRange(o.s, o.e), { label: "Undo", action: undo });
+  }
+  D.addEventListener("pointermove", ev => { if (rz) rzMove(ev) }, true);
+  D.addEventListener("pointerup", () => { if (rz) rzEnd() }, true);
+  D.addEventListener("pointercancel", () => { if (rz) { const o = rz; rz = null; o.tip.remove(); D.body.classList.remove("qfse-resizing"); I() } }, true);
+  D.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest(".qfse-rz")) { ev.preventDefault(); ev.stopPropagation() } }, true);
+
+  /* ---------- opening the menu: right-click, or press and hold on a phone ---------- */
+  let lastMenuAt = 0;
+  function menuForEvent(target, cx, cy) {
+    const se = seOf(target);
+    if (se) {
+      const r = h.sched[se.dataset.id]; if (!r) return false;
+      const item = itemOf(se), col = item && item.closest(".tg-col");
+      const pid = se.dataset.from || "";
+      openMenu(cx, cy, { rec: r, se, item, col, pid });
+      lastMenuAt = Date.now(); return true;
+    }
+    const slot = target.closest && target.closest('.tg-slot[data-act="sched-add"][data-date],.tg-slot[data-act="jv-add"][data-date]');
+    if (slot && canEdit(null)) {
+      const col = slot.closest(".tg-col"), ge = col && geo(col); if (!ge) return false;
+      const t = clamp(Math.floor((ge.start + (cy - colTop(col)) / ge.ppm) / 30) * 30, ge.start, ge.end - 30);
+      let extra = {}; try { extra = JSON.parse(slot.dataset.set || "{}") } catch {}
+      openMenu(cx, cy, { pid: slot.dataset.person || "", date: slot.dataset.date, t, col, extra });
+      lastMenuAt = Date.now(); return true;
+    }
+    return false;
+  }
+  addEventListener("contextmenu", ev => {
+    if (split) { ev.preventDefault(); ev.stopImmediatePropagation(); cancelSplit(); return }
+    if (ev.target.closest && ev.target.closest("input,textarea,select,[contenteditable]")) return;
+    if (rz) return;
+    if (Date.now() - lastMenuAt < 700 && ev.pointerType !== "mouse") { ev.preventDefault(); return }
+    if (menuForEvent(ev.target, ev.clientX, ev.clientY)) { ev.preventDefault(); ev.stopImmediatePropagation() }
+  }, true);
+  /* iPhone and iPad don't send a right-click on press-and-hold, so do it by hand there */
+  let lp = null, swallow = 0;
+  addEventListener("pointerdown", ev => {
+    if (ev.pointerType !== "touch" || split) return;
+    const se = seOf(ev.target); if (!se) return;
+    lp = { x: ev.clientX, y: ev.clientY, t: setTimeout(() => {
+      if (!lp) return; const p = lp; lp = null;
+      try { navigator.vibrate && navigator.vibrate(18) } catch {}
+      if (Date.now() - lastMenuAt < 900) return;
+      if (menuForEvent(se, p.x, p.y)) swallow = Date.now() + 1500;
+    }, 520) };
+  }, true);
+  addEventListener("pointermove", ev => { if (lp && Math.hypot(ev.clientX - lp.x, ev.clientY - lp.y) > 9) { clearTimeout(lp.t); lp = null } }, true);
+  ["pointerup", "pointercancel", "scroll"].forEach(n => addEventListener(n, () => { if (lp) { clearTimeout(lp.t); lp = null } }, true));
+  addEventListener("click", ev => { if (Date.now() < swallow) { swallow = 0; ev.preventDefault(); ev.stopImmediatePropagation() } }, true);
+
+  window.QFSE = {
+    undo, redo, clear() { U = []; R = []; lastAuto = null; paintBtns() },
+    state: () => ({ undo: U.length, redo: R.length, labels: U.map(e => e.label) }),
+    startSplit: (id) => { const se = D.querySelector('.se[data-id="' + id + '"]'); const it = itemOf(se); if (!it) return false; openMenu(10, 10, { rec: h.sched[id], se, item: it, col: it.closest(".tg-col"), pid: se.dataset.from || "" }); closeMenu(); startSplit({ rec: h.sched[id], item: it, pid: se.dataset.from || "" }, "gap"); return true }
+  };
+})();
+
+/* <<< QFSchedEdit */
 window.__hub=(mntInit(),{Demo:Ro,HELP:Ir,HELP_QA:Tr,HELP_UI:vs,helpVideo:yp,Pins:cn,Recent:Ts,AW:Fi,awRows:hp,awStart:bp,PO:We,poDialog:Jn,poReceiveDialog:Mr,INV:R,Feat:Ie,Scan:bs,Code128:Ar,buildLabelsPdf:dp,S:h,UI:y,Store:E,Maps:Se,HUB:Ye,go:Ae,openItem:Bt,createJob:yo,createTask:(...e)=>Dt(...e),patch:(...e)=>N(...e),openDetail:(...e)=>et(...e),Groups:ge,seedJobs:Bc,jobByName:Ht,renderAll:()=>I(),newQuote:()=>{const e=Wl({title:""});return da(e.id),e.id},fmPdf:e=>Cs([...Object.values(h.quotes),...Object.values(h.invoices)].find(t=>t.number===e)),quoteCalc:ut,mntBuild:e=>{const t=hr(e,Po([e],{crew:2}),{jobId:"",mapId:""});return da(t.id),t.id}})})();
 
 </script>
