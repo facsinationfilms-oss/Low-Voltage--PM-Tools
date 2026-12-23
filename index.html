@@ -6634,7 +6634,7 @@ const st={view:"",size:210,group:"day",q:"",cat:"all",sel:new Set(),pick:false,q
 try{const s=JSON.parse(localStorage.getItem(LS)||"{}");if(VIEWS.some(v=>v[0]===s.view))st.view=s.view;if(s.size>=120&&s.size<=360)st.size=s.size;if(["day","month","job"].includes(s.group))st.group=s.group}catch{}
 const persist=()=>{try{localStorage.setItem(LS,JSON.stringify({view:st.view,size:st.size,group:st.group}))}catch{}};
 const cur={id:"",all:[],list:[],cols:[]};
-const labs=()=>!F.team()||F.mgr();               /* Quick scan is a test: owners and managers only */
+const labs=()=>true;               /* Quick scan is open to everyone; change to !F.team()||F.mgr() to limit it to owners and managers */
 
 function cat(d){const t=d.type||"",x=Fx.ext(d);
  if(/^image\//.test(t)||/^(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|avif)$/.test(x))return"img";
@@ -6685,7 +6685,7 @@ function chipsHtml(e){const w=words(),rows=allRows(e).filter(r=>matchQ(r,w)),cnt
  if(st.cat!=="all"&&!cnt[st.cat])st.cat="all";
  return c.map(([id,l,n])=>`<button type="button" class="fv-chip ${st.cat===id?"on":""}" data-fv="cat" data-c="${id}">${l}<i>${n}</i></button>`).join("")}
 function barHtml(e){const v=view();
- return`<div class="fv-bar"><div class="fv-r1"><label class="fv-search">${svg("search")}<input type="search" data-fv-q placeholder="Search files…" value="${p(st.q)}" autocomplete="off" aria-label="Search files"></label><div class="fv-vg"><div class="fv-views" role="group" aria-label="How to show files">${VIEWS.filter(x=>x[0]!=="scan"||labs()).map(([id,l,ic])=>`<button type="button" class="fv-vb ${v===id?"on":""}" data-fv="view" data-v="${id}" title="${l}" aria-label="${l}" aria-pressed="${v===id}">${svg(ic)}<span class="l">${l}</span>${id==="scan"?`<span class="tg">TEST</span>`:""}</button>`).join("")}</div><button type="button" class="btn fv-pickbtn" data-fv="pick" aria-pressed="${st.pick}">${svg("sel")} Select</button></div></div>
+ return`<div class="fv-bar"><div class="fv-r1"><label class="fv-search">${svg("search")}<input type="search" data-fv-q placeholder="Search files…" value="${p(st.q)}" autocomplete="off" aria-label="Search files"></label><div class="fv-vg"><div class="fv-views" role="group" aria-label="How to show files">${VIEWS.filter(x=>x[0]!=="scan"||labs()).map(([id,l,ic])=>`<button type="button" class="fv-vb ${v===id?"on":""}" data-fv="view" data-v="${id}" title="${l}" aria-label="${l}" aria-pressed="${v===id}">${svg(ic)}<span class="l">${l}</span></button>`).join("")}</div><button type="button" class="btn fv-pickbtn" data-fv="pick" aria-pressed="${st.pick}">${svg("sel")} Select</button></div></div>
  <div class="fv-r2"><div class="fv-chips">${chipsHtml(e)}</div><label class="fv-opt" data-o="size" ${v==="big"||v==="group"?"":"hidden"}>Size<input type="range" min="130" max="340" step="10" value="${st.size}" data-fv-size aria-label="Picture size"></label><label class="fv-opt" data-o="group" ${v==="group"?"":"hidden"}>Group by<select data-fv-group aria-label="Group files by"><option value="day" ${st.group==="day"?"selected":""}>Day</option><option value="month" ${st.group==="month"?"selected":""}>Month</option><option value="job" ${st.group==="job"?"selected":""}>Job / phase</option></select></label></div>
  <div class="fv-selbar" role="toolbar" aria-label="Selected files"><span class="fv-seln">${st.sel.size} selected</span><button type="button" class="btn sm" data-fv="selall">Select all</button><button type="button" class="btn sm" data-fv="seldl">${svg("dl")} Download</button><button type="button" class="btn sm danger" data-fv="seldel">${svg("trash")} Remove</button><button type="button" class="btn sm primary" data-fv="seldone">Done</button></div></div>`}
 
@@ -6796,9 +6796,9 @@ function qsHtml(e){
  const rows=visQ(e),cols=CATS.map(([id,l])=>({id,l,rows:rows.filter(r=>r.c===id)})).filter(c=>c.rows.length);cur.cols=cols;
  if(!cols.length)return`<div class="fv-none">${svg("search")}<b>No files match</b><span>Try a different word.</span></div>`;
  const n=cols.length;
- return`<div class="qs" data-qs tabindex="0" aria-label="Quick scan: drag, scroll or use the sliders to move through your files"><div class="qs-hbar"><div class="qs-hwrap">${cols.map((c,i)=>`<button type="button" class="qs-ty" data-fv="qs-col" data-c="${i}" style="--p:${n>1?i/(n-1):.5}"><b>${c.l}</b><i>${c.rows.length}</i></button>`).join("")}<div class="qs-h" data-qs-s="h" aria-label="File type"><span class="qs-rail"></span><span class="qs-thumb"></span></div></div><div class="qs-zoom"><span>Show</span><button type="button" class="qs-zb" data-fv="qs-zout" aria-label="Show more files at once" title="Show more files">${svg("minus")}</button><button type="button" class="qs-zb" data-fv="qs-zin" aria-label="Show fewer files at once" title="Show fewer, bigger">${svg("plus")}</button></div></div>
+ return`<div class="qs" data-qs tabindex="0" aria-label="Quick scan: drag, scroll or use the sliders to move through your files"><div class="qs-gears" aria-hidden="true">${QSGEAR}</div><div class="qs-hbar"><div class="qs-hwrap">${cols.map((c,i)=>`<button type="button" class="qs-ty" data-fv="qs-col" data-c="${i}" style="--p:${n>1?i/(n-1):.5}"><b>${c.l}</b><i>${c.rows.length}</i></button>`).join("")}<div class="qs-h" data-qs-s="h" aria-label="File type"><span class="qs-rail"></span><span class="qs-thumb"></span></div></div><div class="qs-zoom"><span>Show</span><button type="button" class="qs-zb" data-fv="qs-zout" aria-label="Show more files at once" title="Show more files">${svg("minus")}</button><button type="button" class="qs-zb" data-fv="qs-zin" aria-label="Show fewer files at once" title="Show fewer, bigger">${svg("plus")}</button></div></div>
  <div class="qs-mid"><div class="qs-stage" tabindex="-1">${cols.map((c,ci)=>c.rows.map((r,ri)=>`<button type="button" class="qs-t" tabindex="-1" data-c="${ci}" data-r="${ri}" aria-label="${p(r.d.name)}"><span class="qs-im">${Fx.badge(r.d)}</span><span class="qs-cap"><b>${p(r.d.name)}</b><small>${meta(r)}</small><small>${[r.d.byName?p(r.d.byName):"",r.src?p(r.src):""].filter(Boolean).join(" · ")||"&nbsp;"}</small></span></button>`).join("")).join("")}</div><div class="qs-vbar"><div class="qs-v" data-qs-s="v" aria-label="Move through files"><span class="qs-rail"></span><span class="qs-thumb"></span></div><div class="qs-pos"></div></div></div>
- <div class="qs-foot"><span class="hint-d">Drag, use the mouse wheel to zoom, or the sliders. Arrow keys move, Enter opens.</span><span class="hint-t">Drag to move · pinch to zoom · tap the middle one to open it.</span></div></div>`}
+ <div class="qs-foot"><span class="hint-d">Drag, use the mouse wheel to zoom, or the sliders. Roll the wheel over the middle file to go through them, or over the sides to zoom. Click to bring forward, double-click to open.</span><span class="hint-t">Drag to move · pinch to zoom · tap to bring one forward · double-tap or press and hold to open it.</span></div></div>`}
 
 function mountQS(el){
  el.dataset.ready="1";
@@ -6843,23 +6843,33 @@ function mountQS(el){
   const up=()=>{if(!on)return;on=false;dragging=false;snap()};box.addEventListener("pointerup",up);box.addEventListener("pointercancel",up)};
  slide(hS,"h");slide(vS,"v");
  /* drag, pinch and tap on the stage */
- const ptr=new Map();let drag=null,pinch=null;
+ const ptr=new Map();let drag=null,pinch=null,lp=0,lastTap=null;
  const dist=()=>{const a=[...ptr.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
  stage.addEventListener("pointerdown",ev=>{if(ev.pointerType==="mouse"&&ev.button!==0)return;stage.setPointerCapture(ev.pointerId);ptr.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
-  if(ptr.size===2){pinch={d:dist(),z:S.z};drag=null}else if(ptr.size===1){drag={x:ev.clientX,y:ev.clientY,fx:S.fx,fy:S.fy,moved:false};}});
+  clearTimeout(lp);if(ptr.size===2){pinch={d:dist(),z:S.z};drag=null}else if(ptr.size===1){drag={x:ev.clientX,y:ev.clientY,fx:S.fx,fy:S.fy,moved:false};
+  if(ev.pointerType!=="mouse"){const px=ev.clientX,py=ev.clientY;lp=setTimeout(()=>{if(!drag||drag.moved||pinch)return;const t=document.elementFromPoint(px,py),b=t&&t.closest(".qs-t");if(b){drag.long=true;lastTap=null;if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}openAt(+b.dataset.c,+b.dataset.r)}},520)}}});
  stage.addEventListener("pointermove",ev=>{if(!ptr.has(ev.pointerId))return;ptr.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
   if(pinch&&ptr.size>=2){S.z=clamp(pinch.z*dist()/pinch.d,.5,2.4);kick();return}
   if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;
-  if(!drag.moved&&Math.hypot(dx,dy)>7){drag.moved=true;dragging=true;stage.classList.add("drag")}
+  if(!drag.moved&&Math.hypot(dx,dy)>7){clearTimeout(lp);drag.moved=true;dragging=true;stage.classList.add("drag")}
   if(!drag.moved)return;
   S.fx=S.tx=clamp(drag.fx-dx/(ux*.85),-.4,nC-.6);S.fy=S.ty=clamp(drag.fy-dy/(uy*.85),-.4,lenAt(S.fx)-.6);kick()});
- const up=ev=>{if(!ptr.has(ev.pointerId))return;ptr.delete(ev.pointerId);stage.classList.remove("drag");
+ const up=ev=>{if(!ptr.has(ev.pointerId))return;clearTimeout(lp);ptr.delete(ev.pointerId);stage.classList.remove("drag");
   if(pinch){if(ptr.size<2)pinch=null;if(ptr.size===0)drag=null;return}
   if(drag){const d=drag;drag=null;dragging=false;
-   if(d.moved)snap();else if(ev.type==="pointerup"){const t=document.elementFromPoint(ev.clientX,ev.clientY),b=t&&t.closest(".qs-t");
-    if(b){const c=+b.dataset.c,r=+b.dataset.r;if(c===S.tx&&r===S.ty)openAt(c,r);else move(c,r)}}}};
+   if(d.moved)snap();else if(d.long){}else if(ev.type==="pointerup"){const t=document.elementFromPoint(ev.clientX,ev.clientY),b=t&&t.closest(".qs-t"),now=Date.now();
+    /* one tap only brings a file forward; a second tap on the same spot opens it */
+    if(lastTap&&now-lastTap.t<400&&Math.hypot(ev.clientX-lastTap.x,ev.clientY-lastTap.y)<32){const l=lastTap;lastTap=null;openAt(l.c,l.r)}
+    else if(b){const c=+b.dataset.c,r=+b.dataset.r;lastTap={c,r,x:ev.clientX,y:ev.clientY,t:now};if(c!==S.tx||r!==S.ty)move(c,r)}else lastTap=null}}};
  stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
- stage.addEventListener("wheel",ev=>{ev.preventDefault();zoom(Math.exp(-ev.deltaY*(ev.ctrlKey?.012:.0016)))},{passive:false});
+ let wacc=0,wlast=0;
+ stage.addEventListener("wheel",ev=>{ev.preventDefault();
+  /* over the selected column: the wheel steps through its files; anywhere else (or with Ctrl / pinch) it zooms */
+  const f=T.find(t=>t.c===S.tx&&t.r===S.ty),fb=f&&f.n.getBoundingClientRect();
+  if(!ev.ctrlKey&&fb&&Math.abs(ev.clientX-(fb.left+fb.width/2))<Math.max(fb.width*.7,60)){
+   const now=performance.now();if(now-wlast>700)wacc=0;wlast=now;wacc+=ev.deltaMode===1?ev.deltaY*40:ev.deltaY;
+   const k=Math.trunc(wacc/90);if(k){wacc-=k*90;move(S.tx,clamp(S.ty+k,0,lens[S.tx]-1))}return}
+  zoom(Math.exp(-ev.deltaY*(ev.ctrlKey?.012:.0016)))},{passive:false});
  el.addEventListener("keydown",ev=>{const k=ev.key;let u=true;
   if(k==="ArrowLeft")move(S.tx-1,S.ty);else if(k==="ArrowRight")move(S.tx+1,S.ty);else if(k==="ArrowUp")move(S.tx,S.ty-1);else if(k==="ArrowDown")move(S.tx,S.ty+1);
   else if(k==="PageUp")move(S.tx,S.ty-5);else if(k==="PageDown")move(S.tx,S.ty+5);else if(k==="Home")move(S.tx,0);else if(k==="End")move(S.tx,lens[S.tx]-1);
@@ -6867,6 +6877,12 @@ function mountQS(el){
   if(u){ev.preventDefault();ev.stopPropagation()}});
  const ro=new ResizeObserver(()=>{const b=stage.getBoundingClientRect();W=b.width;H=b.height;layout()});ro.observe(stage);
  const b=stage.getBoundingClientRect();W=b.width;H=b.height;layout()}
+
+/* big slow gear in the top right, same drawing as the crew-hours page background */
+const QSGEAR=(()=>{const M=26,P=2*Math.PI,N=30,c="#2AAFCF",R=M*N/2,ro=R+M*.85,ri=R-M*1.05,z=Math.ceil(ro+3),q=(r,a)=>(r*Math.cos(a)).toFixed(1)+" "+(r*Math.sin(a)).toFixed(1),s=P/N;let d="";
+ for(let i=0;i<N;i++){const a=i*s;d+=(i?"L":"M")+q(ri,a-s*.3)+"L"+q(ro,a-s*.15)+"L"+q(ro,a+s*.15)+"L"+q(ri,a+s*.3)}d+="Z";
+ const hole=(cx,cy,r)=>`M${(cx-r).toFixed(1)} ${cy.toFixed(1)}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`,n=6,hr=+(R*.19).toFixed(1);for(let i=0;i<n;i++)d+=hole(R*.56*Math.cos(i*P/n),R*.56*Math.sin(i*P/n),hr);d+=hole(0,0,+(R*.14).toFixed(1));
+ return`<div class="qs-gset"><svg viewBox="${-z} ${-z} ${2*z} ${2*z}" width="${2*z}" height="${2*z}" style="left:${-60-z}px;top:${60-z}px"><path d="${d}" fill="${c}" fill-opacity=".5" fill-rule="evenodd" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/></svg></div>`})();
 
 /* start any Quick scan the page has drawn */
 let scanSoon=0;
@@ -7055,6 +7071,16 @@ const __fvCss=document.createElement("style");__fvCss.textContent=`/* ===== File
 @media(pointer:fine){.qs-foot .hint-t{display:none}}
 @media(max-width:640px){.fv-vb .l{display:none}.fv-vb.on .l{display:inline}.fv-vb{padding:0 9px}.fv-vb .tg{display:none}.fv-vb.on .tg{display:inline}.fv-search{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.fv-im,.fv-im .dc-ico img,.fv-ov{transition:none;animation:none}}
+
+.qs{position:relative;overflow:hidden;background:radial-gradient(75% 60% at 100% 0%,color-mix(in srgb,var(--accent) 26%,var(--bg)) 0,transparent 70%),var(--bg)}
+.qs>:not(.qs-gears){position:relative;z-index:1}
+.qs-gears{position:absolute!important;inset:0;overflow:hidden;pointer-events:none;opacity:.2;z-index:0}
+.qs-gset{position:absolute;left:100%;top:0;width:0;height:0}
+.qs-gset svg{position:absolute;display:block;will-change:transform;animation:qsgspin 78s linear infinite}
+@keyframes qsgspin{to{transform:rotate(360deg)}}
+.qs-gset{transform:scale(.55);transform-origin:0 0}
+@media(max-width:640px){.qs-gset{transform:scale(.38)}.qs-ty b{font-size:10px;letter-spacing:-.2px}.qs-ty i{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.qs-gset svg{animation:none}}
 `;document.head.appendChild(__fvCss);
 /*FV-END*/
 document.addEventListener("toggle",e=>{const d=e.target;d&&d.classList&&d.classList.contains("dc-prj")&&(Fx.openP[d.dataset.own]=d.open)},!0);
