@@ -6797,13 +6797,13 @@ function qsHtml(e){
  if(!cols.length)return`<div class="fv-none">${svg("search")}<b>No files match</b><span>Try a different word.</span></div>`;
  const n=cols.length;
  return`<div class="qs" data-qs tabindex="0" aria-label="Quick scan: drag, scroll or use the sliders to move through your files"><div class="qs-gears" aria-hidden="true">${QSGEAR}</div><div class="qs-hbar"><div class="qs-hwrap">${cols.map((c,i)=>`<button type="button" class="qs-ty" data-fv="qs-col" data-c="${i}" style="--p:${n>1?i/(n-1):.5}"><b>${c.l}</b><i>${c.rows.length}</i></button>`).join("")}<div class="qs-h" data-qs-s="h" aria-label="File type"><span class="qs-rail"></span><span class="qs-thumb"></span></div></div><div class="qs-zoom"><span>Show</span><button type="button" class="qs-zb" data-fv="qs-zout" aria-label="Show more files at once" title="Show more files">${svg("minus")}</button><button type="button" class="qs-zb" data-fv="qs-zin" aria-label="Show fewer files at once" title="Show fewer, bigger">${svg("plus")}</button></div></div>
- <div class="qs-mid"><div class="qs-stage" tabindex="-1">${cols.map((c,ci)=>c.rows.map((r,ri)=>`<button type="button" class="qs-t" tabindex="-1" data-c="${ci}" data-r="${ri}" aria-label="${p(r.d.name)}"><span class="qs-im">${Fx.badge(r.d)}</span><span class="qs-cap"><b>${p(r.d.name)}</b><small>${meta(r)}</small><small>${[r.d.byName?p(r.d.byName):"",r.src?p(r.src):""].filter(Boolean).join(" · ")||"&nbsp;"}</small></span></button>`).join("")).join("")}</div><div class="qs-vbar"><div class="qs-v" data-qs-s="v" aria-label="Move through files"><span class="qs-rail"></span><span class="qs-thumb"></span></div><div class="qs-pos"></div></div></div>
+ <div class="qs-mid"><div class="qs-stage" tabindex="-1">${cols.map((c,ci)=>c.rows.map((r,ri)=>`<button type="button" class="qs-tile" tabindex="-1" data-c="${ci}" data-r="${ri}" aria-label="${p(r.d.name)}"><span class="qs-im">${Fx.badge(r.d)}</span><span class="qs-cap"><b>${p(r.d.name)}</b><small>${meta(r)}</small><small>${[r.d.byName?p(r.d.byName):"",r.src?p(r.src):""].filter(Boolean).join(" · ")||"&nbsp;"}</small></span></button>`).join("")).join("")}</div><div class="qs-vbar"><div class="qs-v" data-qs-s="v" aria-label="Move through files"><span class="qs-rail"></span><span class="qs-thumb"></span></div><div class="qs-pos"></div></div></div>
  <div class="qs-foot"><span class="hint-d">Drag, use the mouse wheel to zoom, or the sliders. Roll the wheel over the middle file to go through them, or over the sides to zoom. Click to bring forward, double-click to open.</span><span class="hint-t">Drag to move · pinch to zoom · tap to bring one forward · double-tap or press and hold to open it.</span></div></div>`}
 
 function mountQS(el){
  el.dataset.ready="1";
  const stage=el.querySelector(".qs-stage"),pos=el.querySelector(".qs-pos"),ty=[...el.querySelectorAll(".qs-ty")],hS=el.querySelector('[data-qs-s="h"]'),vS=el.querySelector('[data-qs-s="v"]');
- const T=[...stage.querySelectorAll(".qs-t")].map(n=>({n,c:+n.dataset.c,r:+n.dataset.r,vis:null}));
+ const T=[...stage.querySelectorAll(".qs-tile")].map(n=>({n,c:+n.dataset.c,r:+n.dataset.r,vis:null}));
  const lens=[];T.forEach(t=>lens[t.c]=Math.max(lens[t.c]||0,t.r+1));const nC=lens.length,S=st.qs,cols=cur.cols;
  const lenAt=c=>lens[clamp(Math.round(c),0,nC-1)]||1,reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
  S.tx=clamp(Math.round(S.tx||0),0,nC-1);S.ty=clamp(Math.round(S.ty||0),0,lens[S.tx]-1);S.fx=S.tx;S.fy=S.ty;S.z=clamp(S.z||1,.5,2.4);
@@ -6847,7 +6847,7 @@ function mountQS(el){
  const dist=()=>{const a=[...ptr.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
  stage.addEventListener("pointerdown",ev=>{if(ev.pointerType==="mouse"&&ev.button!==0)return;stage.setPointerCapture(ev.pointerId);ptr.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
   clearTimeout(lp);if(ptr.size===2){pinch={d:dist(),z:S.z};drag=null}else if(ptr.size===1){drag={x:ev.clientX,y:ev.clientY,fx:S.fx,fy:S.fy,moved:false};
-  if(ev.pointerType!=="mouse"){const px=ev.clientX,py=ev.clientY;lp=setTimeout(()=>{if(!drag||drag.moved||pinch)return;const t=document.elementFromPoint(px,py),b=t&&t.closest(".qs-t");if(b){drag.long=true;lastTap=null;if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}openAt(+b.dataset.c,+b.dataset.r)}},520)}}});
+  if(ev.pointerType!=="mouse"){const px=ev.clientX,py=ev.clientY;lp=setTimeout(()=>{if(!drag||drag.moved||pinch)return;const t=document.elementFromPoint(px,py),b=t&&t.closest(".qs-tile");if(b){drag.long=true;lastTap=null;if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}openAt(+b.dataset.c,+b.dataset.r)}},520)}}});
  stage.addEventListener("pointermove",ev=>{if(!ptr.has(ev.pointerId))return;ptr.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
   if(pinch&&ptr.size>=2){S.z=clamp(pinch.z*dist()/pinch.d,.5,2.4);kick();return}
   if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;
@@ -6857,7 +6857,7 @@ function mountQS(el){
  const up=ev=>{if(!ptr.has(ev.pointerId))return;clearTimeout(lp);ptr.delete(ev.pointerId);stage.classList.remove("drag");
   if(pinch){if(ptr.size<2)pinch=null;if(ptr.size===0)drag=null;return}
   if(drag){const d=drag;drag=null;dragging=false;
-   if(d.moved)snap();else if(d.long){}else if(ev.type==="pointerup"){const t=document.elementFromPoint(ev.clientX,ev.clientY),b=t&&t.closest(".qs-t"),now=Date.now();
+   if(d.moved)snap();else if(d.long){}else if(ev.type==="pointerup"){const t=document.elementFromPoint(ev.clientX,ev.clientY),b=t&&t.closest(".qs-tile"),now=Date.now();
     /* one tap only brings a file forward; a second tap on the same spot opens it */
     if(lastTap&&now-lastTap.t<400&&Math.hypot(ev.clientX-lastTap.x,ev.clientY-lastTap.y)<32){const l=lastTap;lastTap=null;openAt(l.c,l.r)}
     else if(b){const c=+b.dataset.c,r=+b.dataset.r;lastTap={c,r,x:ev.clientX,y:ev.clientY,t:now};if(c!==S.tx||r!==S.ty)move(c,r)}else lastTap=null}}};
@@ -7051,7 +7051,7 @@ const __fvCss=document.createElement("style");__fvCss.textContent=`/* ===== File
 .qs-mid{flex:1;display:flex;min-height:0}
 .qs-stage{position:relative;flex:1;min-width:0;overflow:hidden;perspective:900px;touch-action:none;cursor:grab;outline:0}
 .qs-stage.drag{cursor:grabbing}
-.qs-t{position:absolute;left:0;top:0;width:200px;height:262px;display:flex;flex-direction:column;gap:7px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;will-change:transform,opacity;transform-style:preserve-3d;-webkit-tap-highlight-color:transparent;outline:0}
+.qs-tile{position:absolute;left:0;top:0;width:200px;height:262px;display:flex;flex-direction:column;gap:7px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;will-change:transform,opacity;transform-style:preserve-3d;-webkit-tap-highlight-color:transparent;outline:0}
 .qs-im{display:block;width:200px;height:200px;border-radius:16px;overflow:hidden;border:1px solid var(--line-2);background:var(--surface-2);box-shadow:0 14px 34px rgba(0,0,0,.38);transition:box-shadow .2s}
 .qs-im .dc-ico{width:100%;height:100%;border:0;border-radius:0}
 .qs-im .dc-ico b{font-size:34px}
