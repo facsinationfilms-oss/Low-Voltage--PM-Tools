@@ -10864,35 +10864,48 @@ body.qfse-splitting .tg-item.qfse-target,body.qfse-splitting .tg-item.qfse-targe
     doGap(S, mid, mid + 30, "Added lunch break to \u201C" + titleOf(r).slice(0, 26) + "\u201D");
   }
 
-  /* the middle slice falls away backwards, rippling like cloth in a soft wind, and fades out */
+  /* the middle slice breaks into tiles that spiral into a glowing point, then vanishes */
   function playFall(S, lo, hi) {
     if (reduce() || !S.it || !S.col || !S.ge) return;
     const g = S.ge, cr = S.col.getBoundingClientRect(), ir = S.it.getBoundingClientRect();
     const r = h.sched[S.id], s = toMin(r.start);
-    const top = cr.top + (lo - g.start) * g.ppm, H1 = (hi - lo) * g.ppm;
+    const top = cr.top + (lo - g.start) * g.ppm, H1 = (hi - lo) * g.ppm, W1 = ir.width;
+    if (H1 < 4 || W1 < 4) return;
     const layer = D.createElement("div"); layer.className = "qfse-layer"; D.body.appendChild(layer);
-    const piece = D.createElement("div"); piece.className = "qfse-piece";
-    piece.style.left = ir.left + "px"; piece.style.top = top + "px"; piece.style.width = ir.width + "px"; piece.style.height = H1 + "px";
-    const inner = S.it.cloneNode(!0);
-    inner.querySelectorAll(".qfse-rz").forEach(n => n.remove());
-    inner.classList.remove("qfse-target", "qfse-on", "qfse-restore", "qfse-settle", "qfse-born"); inner.removeAttribute("data-qfse");
-    inner.querySelectorAll("[draggable]").forEach(n => n.setAttribute("draggable", "false"));
-    inner.style.cssText = "position:absolute;left:0;top:" + (-(lo - s) * g.ppm) + "px;width:100%;height:" + ir.height + "px;margin:0;";
-    piece.appendChild(inner); layer.appendChild(piece);
-    const dur = 1500, T = D.getElementById("qfse-clothT"), Dd = D.getElementById("qfse-clothD"), t0 = performance.now(), fl = Math.min(60, Math.max(14, H1 * .4));
-    piece.animate([
-      { transform: "perspective(700px) translateZ(0) rotateX(0deg) translateY(0) skewX(0deg)", opacity: 1, offset: 0 },
-      { transform: "perspective(700px) translateZ(-50px) rotateX(14deg) translateY(4px) skewX(1.6deg)", opacity: 1, offset: .22 },
-      { transform: "perspective(700px) translateZ(-170px) rotateX(34deg) translateY(" + (fl * .5) + "px) skewX(-2.4deg) scale(.97)", opacity: .85, offset: .55 },
-      { transform: "perspective(700px) translateZ(-380px) rotateX(58deg) translateY(" + fl + "px) skewX(3deg) scale(.88)", opacity: 0, offset: 1 }
-    ], { duration: dur, easing: "cubic-bezier(.35,.05,.5,1)", fill: "forwards" });
-    (function tick(now) {
-      const t = Math.min(1, (now - t0) / dur), amp = Math.sin(Math.min(1, t * 1.15) * Math.PI) * 34 + 4;
-      Dd.setAttribute("scale", amp.toFixed(1));
-      T.setAttribute("baseFrequency", (0.005 + 0.004 * Math.sin(t * 7)) + " " + (0.035 + 0.02 * Math.cos(t * 5 + 1)));
-      piece.style.filter = "url(#qfse-cloth) blur(" + (t * t * 4.5).toFixed(2) + "px)";
-      if (t < 1) requestAnimationFrame(tick); else { layer.remove(); Dd.setAttribute("scale", "0") }
-    })(performance.now());
+    layer.style.clipPath = "inset(" + top + "px calc(100% - " + (ir.left + W1) + "px) calc(100% - " + (top + H1) + "px) " + ir.left + "px)";
+    const base = S.it.cloneNode(!0);
+    base.querySelectorAll(".qfse-rz").forEach(n => n.remove());
+    base.classList.remove("qfse-target", "qfse-on", "qfse-restore", "qfse-settle", "qfse-born"); base.removeAttribute("data-qfse");
+    base.querySelectorAll("[draggable]").forEach(n => n.setAttribute("draggable", "false"));
+    const C = 12, Rw = Math.max(6, Math.min(14, Math.round(H1 / 8))), tw = W1 / C, th = H1 / Rw;
+    const cx = ir.left + W1 / 2, cy = top + H1 / 2, rmax = Math.hypot(W1 / 2, H1 / 2);
+    const E1 = "cubic-bezier(.4,0,.2,1)", glow = "var(--signal, #5fb2ff)";
+    const ring = D.createElement("div");
+    ring.style.cssText = "position:fixed;left:" + (cx - 70) + "px;top:" + (cy - 70) + "px;width:140px;height:140px;border-radius:50%;border:2px solid #5fb2ff;box-shadow:0 0 22px #5fb2ff88,inset 0 0 22px #5fb2ff55;opacity:0;pointer-events:none";
+    layer.appendChild(ring);
+    ring.animate([{ transform: "scale(1.6)", opacity: 0, offset: 0 }, { transform: "scale(1.2)", opacity: .9, offset: .25 }, { transform: "scale(.05)", opacity: 0, offset: 1 }], { duration: 267, easing: "cubic-bezier(.5,0,.8,.5)", fill: "forwards" });
+    const ps = [];
+    for (let rr_ = 0; rr_ < Rw; rr_++) for (let c = 0; c < C; c++) {
+      const x = c * tw, y = rr_ * th, tx = ir.left + x + tw / 2, ty = top + y + th / 2, dx = tx - cx, dy = ty - cy;
+      const r0 = Math.hypot(dx, dy), a0 = Math.atan2(dy, dx), n = r0 / rmax;
+      const el = D.createElement("div");
+      el.style.cssText = "position:fixed;overflow:hidden;pointer-events:none;will-change:transform;left:" + (ir.left + x) + "px;top:" + (top + y) + "px;width:" + (tw + .8) + "px;height:" + (th + .8) + "px";
+      const inn = base.cloneNode(!0);
+      inn.style.cssText = "position:absolute;margin:0;left:" + (-x) + "px;top:" + (-(lo - s) * g.ppm - y) + "px;width:" + W1 + "px;height:" + ir.height + "px";
+      el.appendChild(inn); layer.appendChild(el);
+      const sw = 2.4 + n * 2.2, kf = [];
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12, e = Math.pow(t, 1.9), q = Math.pow(t, .5), rr = r0 * (1 - q), a = a0 + sw * e;
+        kf.push({ transform: "translate(" + (cx + rr * Math.cos(a) - tx) + "px," + (cy + rr * Math.sin(a) - ty) + "px) rotate(" + (sw * e * 57.3) + "deg) scale(" + (1 - .9 * q) + ")", opacity: t > .8 ? (1 - t) / .2 : 1, filter: "brightness(" + (1 + .9 * e) + ") blur(" + (e * 2.5).toFixed(1) + "px)", offset: t });
+      }
+      ps.push(el.animate(kf, { duration: 250, delay: (1 - n) * 47, easing: "linear", fill: "forwards" }).finished);
+    }
+    const dot = D.createElement("div");
+    dot.style.cssText = "position:fixed;left:" + (cx - 10) + "px;top:" + (cy - 10) + "px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 26px 10px #5fb2ff;opacity:0;pointer-events:none";
+    layer.appendChild(dot);
+    dot.animate([{ transform: "scale(0)", opacity: 0, offset: 0 }, { transform: "scale(1)", opacity: 1, offset: .4 }, { transform: "scale(3)", opacity: 0, offset: 1 }], { duration: 133, delay: 267, easing: E1, fill: "forwards" });
+    Promise.all(ps).then(() => setTimeout(() => layer.remove(), 130)).catch(() => layer.remove());
+    setTimeout(() => { try { layer.remove() } catch {} }, 2500);
   }
 
   /* ---------- drag an edge to resize ---------- */
