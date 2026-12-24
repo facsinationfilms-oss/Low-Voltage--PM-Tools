@@ -6798,7 +6798,7 @@ function qsHtml(e){
  const n=cols.length;
  return`<div class="qs" data-qs tabindex="0" aria-label="Quick scan: drag, scroll or use the sliders to move through your files"><div class="qs-gears" aria-hidden="true">${QSGEAR}</div><div class="qs-hbar"><div class="qs-hwrap">${cols.map((c,i)=>`<button type="button" class="qs-ty" data-fv="qs-col" data-c="${i}" style="--p:${n>1?i/(n-1):.5}"><b>${c.l}</b><i>${c.rows.length}</i></button>`).join("")}<div class="qs-h" data-qs-s="h" aria-label="File type"><span class="qs-rail"></span><span class="qs-thumb"></span></div></div><div class="qs-zoom"><span>Show</span><button type="button" class="qs-zb" data-fv="qs-zout" aria-label="Show more files at once" title="Show more files">${svg("minus")}</button><button type="button" class="qs-zb" data-fv="qs-zin" aria-label="Show fewer files at once" title="Show fewer, bigger">${svg("plus")}</button></div></div>
  <div class="qs-mid"><div class="qs-stage" tabindex="-1">${cols.map((c,ci)=>c.rows.map((r,ri)=>`<button type="button" class="qs-tile" tabindex="-1" data-c="${ci}" data-r="${ri}" aria-label="${p(r.d.name)}"><span class="qs-im">${Fx.badge(r.d)}</span><span class="qs-cap"><b>${p(r.d.name)}</b><small>${meta(r)}</small><small>${[r.d.byName?p(r.d.byName):"",r.src?p(r.src):""].filter(Boolean).join(" · ")||"&nbsp;"}</small></span></button>`).join("")).join("")}</div><div class="qs-vbar"><div class="qs-v" data-qs-s="v" aria-label="Move through files"><span class="qs-rail"></span><span class="qs-thumb"></span></div><div class="qs-pos"></div></div></div>
- <div class="qs-foot"><span class="hint-d">Drag, use the mouse wheel to zoom, or the sliders. Click the box first, then roll the wheel over the middle file to go through them, or over the sides to zoom. Click to bring forward, double-click to open.</span><span class="hint-t">Drag to move · pinch to zoom · tap to bring one forward · double-tap or press and hold to open it.</span></div></div>`}
+ <div class="qs-foot"><span class="hint-d">Drag, use the mouse wheel to zoom, or the sliders. Click inside the box once, then roll the wheel over the middle file to go through them, or over the sides to zoom. Click to bring forward, double-click to open.</span><span class="hint-t">Drag to move · pinch to zoom · tap to bring one forward · double-tap or press and hold to open it.</span></div></div>`}
 
 function mountQS(el){
  el.dataset.ready="1";
@@ -6862,8 +6862,8 @@ function mountQS(el){
     if(lastTap&&now-lastTap.t<400&&Math.hypot(ev.clientX-lastTap.x,ev.clientY-lastTap.y)<32){const l=lastTap;lastTap=null;openAt(l.c,l.r)}
     else if(b){const c=+b.dataset.c,r=+b.dataset.r;lastTap={c,r,x:ev.clientX,y:ev.clientY,t:now};if(c!==S.tx||r!==S.ty)move(c,r)}else lastTap=null}}};
  stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
- let wacc=0,wlast=0,engaged=false;const gated=()=>!(y&&y.jobTab==="files");stage.addEventListener("pointerdown",()=>{engaged=true});stage.addEventListener("pointerleave",ev=>{if(ev.pointerType==="mouse")engaged=false});
- stage.addEventListener("wheel",ev=>{if(gated()&&!engaged&&!ev.ctrlKey)return;ev.preventDefault();
+ let wacc=0,wlast=0,engaged=false;const away=ev=>{if(!el.isConnected){document.removeEventListener("pointerdown",away,true);return}engaged=el.contains(ev.target)};document.addEventListener("pointerdown",away,true);
+ stage.addEventListener("wheel",ev=>{if(!engaged&&!ev.ctrlKey)return;ev.preventDefault();
   /* over the selected column: the wheel steps through its files; anywhere else (or with Ctrl / pinch) it zooms */
   const f=T.find(t=>t.c===S.tx&&t.r===S.ty),fb=f&&f.n.getBoundingClientRect();
   if(!ev.ctrlKey&&fb&&Math.abs(ev.clientX-(fb.left+fb.width/2))<Math.max(fb.width*.7,60)){
