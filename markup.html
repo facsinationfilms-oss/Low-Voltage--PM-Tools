@@ -14847,12 +14847,57 @@ const LayoutUI = {
     const lk = Lock.lockedKeys(plan);
     if (lk.size) keys = new Set([...keys].filter(k => !lk.has(k)));   // corners of locked walls and rooms stay put
     for (const w of plan.layout.walls) for (const e of ['a', 'b']) {
-      if (keys.has(Layout.key(w[e]))) { const orig = [...w[e]]; refs.push({ orig, set: (p) => { w[e] = [round1(p[0]), round1(p[1])]; } }); }
+      if (keys.has(Layout.key(w[e]))) { const orig = [...w[e]]; refs.push({ orig, wall: w, end: e, set: (p) => { w[e] = [round1(p[0]), round1(p[1])]; } }); }
     }
     for (const r of plan.layout.rooms) r.pts.forEach((pt, i) => {
-      if (keys.has(Layout.key(pt))) { const orig = [...pt]; refs.push({ orig, set: (p) => { r.pts[i] = [round1(p[0]), round1(p[1])]; } }); }
+      if (keys.has(Layout.key(pt))) { const orig = [...pt]; refs.push({ orig, room: r, set: (p) => { r.pts[i] = [round1(p[0]), round1(p[1])]; } }); }
     });
     return refs;
+  },
+
+  /* For a wall that is slid sideways: at each of its two ends, find the wall it is attached to
+     (a wall that ends at the same corner, or one that this end touches in the middle). The corner then
+     slides ALONG that wall instead of being pulled sideways, so the other walls stay straight.
+     If a wall in line with the moving one also ends at that corner (two rooms sharing one straight line),
+     that wall stays where it is and a short joining wall is added, so nothing gets pulled into an angle. */
+  wallRails(plan, w) {
+    const f = Layout.wallFrame(w), out = [];
+    const sameEdge = r => r.pts.some((p, i) => { const q = r.pts[(i + 1) % r.pts.length], a = Layout.key(p), b = Layout.key(q), wa = Layout.key(w.a), wb = Layout.key(w.b); return (a === wa && b === wb) || (a === wb && b === wa); });
+    for (const end of ['a', 'b']) {
+      const P = w[end], pk = Layout.key(P);
+      let best = null, par = false;
+      for (const o of plan.layout.walls) {
+        if (o === w || o.id === w.id) continue;
+        const L = Layout.wallLen(o); if (!(L > 0.5)) continue;
+        const touchesEnd = Layout.key(o.a) === pk || Layout.key(o.b) === pk;
+        if (!touchesEnd) { const r = Layout.projSeg(P, o.a, o.b); if (!(r.d <= 1)) continue; }
+        const dx = (o.b[0] - o.a[0]) / L, dy = (o.b[1] - o.a[1]) / L;
+        const across = Math.abs(dx * f.nx + dy * f.ny);            // 0 = runs the same way as the moving wall
+        if (across < 0.26) { if (touchesEnd) par = true; continue; }
+        if (!best || across > best.across) best = { across, dx, dy };
+      }
+      const refs = this.pointRefs(plan, new Set([pk]));
+      for (const r of refs) {
+        if (r.wall) { r.self = r.wall === w || r.wall.id === w.id; const far = r.wall[r.end === 'a' ? 'b' : 'a']; r.side = (far[0] - P[0]) * f.nx + (far[1] - P[1]) * f.ny; }
+        else r.inW = sameEdge(r.room);
+      }
+      out.push({ key: pk, P: [...P], rail: best, par, refs });
+    }
+    // walls that start or end in the middle of this wall (T-junctions) ride along with it, stretching along their own direction
+    const ends = new Set([Layout.key(w.a), Layout.key(w.b)]), seen = new Set();
+    for (const o of plan.layout.walls) {
+      if (o === w || o.id === w.id) continue;
+      const L = Layout.wallLen(o); if (!(L > 0.5)) continue;
+      for (const [e, far] of [['a', 'b'], ['b', 'a']]) {
+        const P = o[e], pk = Layout.key(P);
+        if (ends.has(pk) || seen.has(pk)) continue;
+        if (!(Layout.projSeg(P, w.a, w.b).d <= 1)) continue;
+        const dx = (o[far][0] - P[0]) / L, dy = (o[far][1] - P[1]) / L;
+        if (Math.abs(dx * f.nx + dy * f.ny) < 0.26) continue;
+        seen.add(pk); out.push({ key: pk, P: [...P], rail: { dx, dy }, par: false, rider: true, refs: this.pointRefs(plan, new Set([pk])) });
+      }
+    }
+    return out;
   },
 
   /* ---------- moving selections ---------- */
@@ -14870,9 +14915,10 @@ const LayoutUI = {
     }
     const only = sel.size === 1 ? [...sel][0] : null;
     return {
-      refs: this.pointRefs(plan, keys), items, opens,
+      refs: this.pointRefs(plan, (only && walls.length === 1) ? new Set([...keys, ...this.wallRails(plan, walls[0]).filter(r => r.rider).map(r => r.key)]) : keys), items, opens,
       singleWall: only && walls.length === 1 ? walls[0] : null,
       wallOrig: only && walls.length === 1 ? { a: [...walls[0].a], b: [...walls[0].b] } : null,
+      wallRails: only && walls.length === 1 ? this.wallRails(plan, walls[0]) : null,
       singleItem: only && items.length === 1 ? items[0] : null,
       singleOpen: only && opens.length === 1 ? opens[0] : null,
       roomLabel: only && rooms.length === 1 ? { r: rooms[0], lx: rooms[0].lx || 0, ly: rooms[0].ly || 0 } : null,
@@ -14908,7 +14954,27 @@ const LayoutUI = {
       const dn = snapD(dx * f.nx + dy * f.ny);
       mx = f.nx * dn; my = f.ny * dn;
     }
-    for (const r of s.refs) r.set([r.orig[0] + mx, r.orig[1] + my]);
+    if (s.singleWall && !shift && s.wallRails) {
+      // each corner of the moving wall slides along the wall it is attached to, so those walls just get longer or shorter
+      const f = Layout.wallFrame({ a: s.wallOrig.a, b: s.wallOrig.b, type: 'interior' });
+      const dn = mx * f.nx + my * f.ny;
+      s.jogs = s.jogs || {};
+      for (const e of s.wallRails) {
+        let q = [e.P[0] + f.nx * dn, e.P[1] + f.ny * dn];
+        if (e.rail) { const t = dn / (e.rail.dx * f.nx + e.rail.dy * f.ny); q = [e.P[0] + e.rail.dx * t, e.P[1] + e.rail.dy * t]; }
+        for (const r of e.refs) {
+          const goes = !e.par || (r.wall ? (r.self || r.side * dn > 0) : r.inW);
+          r.set(goes ? q : e.P);
+        }
+        if (e.par) {   // a wall in line with this one stays put: join the two lines with a short wall
+          const jog = s.jogs[e.key];
+          if (Math.abs(dn) >= 0.5) {
+            if (!jog) s.jogs[e.key] = Layout.addWall(plan, e.P, q, s.singleWall.type);
+            else { jog.a = [round1(e.P[0]), round1(e.P[1])]; jog.b = [round1(q[0]), round1(q[1])]; }
+          } else if (jog) { const k = plan.layout.walls.indexOf(jog); if (k >= 0) plan.layout.walls.splice(k, 1); delete s.jogs[e.key]; }
+        }
+      }
+    } else for (const r of s.refs) r.set([r.orig[0] + mx, r.orig[1] + my]);
     for (const it of s.items) { it.e.x = it.x + mx; it.e.y = it.y + my; }
     for (const o of s.opens) if (!o.e.wall) { o.e.x = o.x + mx; o.e.y = o.y + my; }
   },
