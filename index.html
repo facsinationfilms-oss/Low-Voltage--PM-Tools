@@ -6832,7 +6832,7 @@ function mountQS(el){
  const move=(c,r)=>{S.tx=clamp(c,0,nC-1);S.ty=clamp(r,0,lens[S.tx]-1);kick()};
  const zoom=f=>{S.z=clamp(S.z*f,.5,2.4);kick()};
  const openAt=(c,r)=>{const col=cols[c],row=col&&col.rows[r];if(!row)return;
-  if(row.c==="img")V.open(col.rows,r);else Fx.open(row.o,row.d.id)};
+  if(row.c==="img"){const im=col.rows.filter(q=>q.c==="img");V.open(im,Math.max(0,im.indexOf(row)))}else Fx.open(row.o,row.d.id)};
  el._qs={move,zoom,snap,S,openAt,layout,lens};
  /* sliders */
  const slide=(box,axis)=>{let on=false;const val=ev=>{const b=box.getBoundingClientRect(),pad=18;
@@ -7006,10 +7006,10 @@ const __fvCss=document.createElement("style");__fvCss.textContent=`/* ===== File
 .fv-ob:active{transform:scale(.94)}
 .fv-ob:disabled{opacity:.3;cursor:default}
 .fv-ob svg{width:22px;height:22px}
-.fv-stage{position:relative;flex:1;min-height:0;overflow:hidden;display:grid;place-items:center;cursor:grab}
+.fv-stage{position:relative;flex:1;min-height:0;min-width:0;overflow:hidden;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;cursor:grab}
 .fv-stage.pan{cursor:grabbing}
-.fv-pic{max-width:100%;max-height:100%;object-fit:contain;will-change:transform;transition:filter .3s,opacity .2s;-webkit-user-drag:none;pointer-events:none}
-.fv-pic.lo{filter:blur(6px) saturate(.9)}
+.fv-pic{max-width:100%;max-height:100%;min-width:0;min-height:0;width:auto;height:auto;object-fit:contain;will-change:transform;transition:filter .3s,opacity .2s;-webkit-user-drag:none;pointer-events:none}
+.fv-pic.lo{filter:blur(6px) saturate(.9);width:100%;height:100%}
 .fv-pic.anim{transition:transform .22s cubic-bezier(.2,.8,.2,1),filter .3s}
 .fv-spin{position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:fvSpin .8s linear infinite;pointer-events:none}
 @keyframes fvSpin{to{transform:rotate(360deg)}}
