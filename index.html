@@ -7083,6 +7083,322 @@ const __fvCss=document.createElement("style");__fvCss.textContent=`/* ===== File
 @media(prefers-reduced-motion:reduce){.qs-gset svg{animation:none}}
 `;document.head.appendChild(__fvCss);
 /*FV-END*/
+/*MG-BEGIN*/
+/* ===== Merge two Customer Profiles (injected right after the Files views) =====
+   More menu on a Customer Profile -> Merge -> pick the other profile -> choose what to keep line by line
+   -> choose which linked records come along -> confirm -> Complete Merge (Q animation).
+   The profile you started from is the one that survives (same link, same place in the lists). */
+const MG=(()=>{
+const esc=s=>p(String(s==null?"":s)),norm=s=>String(s||"").trim().toLowerCase();
+const empty=v=>v==null||v===""||v===0||(Array.isArray(v)&&!v.length);
+const plain=s=>String(s||"").replace(/<\s*br\s*\/?>/gi," ").replace(/<\/(p|div|li|h\d)>/gi," ").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\s+/g," ").trim();
+const allowed=()=>{try{return!(F.team()&&!(F.mgr()&&Perm.can("customers.edit")))}catch{return true}};
+const sysName=k=>{const r=bo.find(t=>t[0]===k);return r?r[1]:k};
+const FIELDS=[
+ {k:"name",l:"Profile name",ic:"building"},
+ {k:"client",l:"Client / company",ic:"building"},
+ {k:"contact",l:"Contact",ic:"user",both:1},
+ {k:"phone",l:"Phone",ic:"phone",both:1},
+ {k:"email",l:"Email",ic:"mail",both:1},
+ {k:"address",l:"Address",ic:"place",both:1},
+ {k:"status",l:"Status",ic:"board",show:v=>{const r=Ln.find(t=>t[0]===v);return r?r[1]:v}},
+ {k:"start",l:"Start date",ic:"cal"},
+ {k:"end",l:"End date",ic:"cal"},
+ {k:"po",l:"PO / job #",ic:"tag"},
+ {k:"contract",l:"Contract",ic:"money",show:v=>v?"$"+Number(v).toFixed(2):""},
+ {k:"systems",l:"Systems",ic:"sliders",both:1,show:v=>(v||[]).map(sysName).join(", ")},
+ {k:"color",l:"Color",ic:"drop",swatch:1},
+ {k:"notes",l:"Notes",ic:"text",both:1,show:v=>plain(v),long:1}
+];
+const KEEPA=["status","color"];const showVal=(f_,j)=>{const v=j[f_.k];if(empty(v))return"";return f_.show?f_.show(v):String(v)};
+/* ---- everything linked to a profile ---- */
+const linkedBy=(r,j)=>r.jobId===j.id||r.projectId===j.id||(r.job&&norm(r.job)===norm(j.name));
+const CATS=[
+ {id:"sched",l:"Schedule & visits",ic:"sched",get:j=>Object.values(h.sched||{}).filter(r=>linkedBy(r,j)).map(r=>({c:"sched",r}))},
+ {id:"tasks",l:"Tasks",ic:"done",get:j=>Object.values(h.tasks||{}).filter(r=>r.job&&norm(r.job)===norm(j.name)).map(r=>({c:"tasks",r}))},
+ {id:"jobs",l:"Jobs & phases",ic:"job",get:j=>Object.values(h.jobs).filter(r=>r.id!==j.id&&r.projectId===j.id).map(r=>({c:"jobs",r}))},
+ {id:"projects",l:"Projects",ic:"project",get:j=>(j.projects||[]).map(r=>({c:"@projects",r}))},
+ {id:"quotes",l:"Quotes",ic:"money",get:j=>Object.values(h.quotes||{}).filter(r=>r.jobId===j.id).map(r=>({c:"quotes",r}))},
+ {id:"invoices",l:"Invoices & payments",ic:"invoice",get:j=>[...Object.values(h.invoices||{}).filter(r=>r.jobId===j.id).map(r=>({c:"invoices",r})),...Object.values(h.payments||{}).filter(r=>r.jobId===j.id).map(r=>({c:"payments",r}))]},
+ {id:"expenses",l:"Expenses",ic:"money",get:j=>Object.values(h.expenses||{}).filter(r=>r.jobId===j.id).map(r=>({c:"expenses",r}))},
+ {id:"porders",l:"Purchase orders",ic:"tag",get:j=>Object.values(h.porders||{}).filter(r=>r.jobId===j.id).map(r=>({c:"porders",r}))},
+ {id:"items",l:"Materials",ic:"tag",get:j=>Object.values(h.items||{}).filter(r=>r.jobId===j.id).map(r=>({c:"items",r}))},
+ {id:"maps",l:"Maps & markups",ic:"map",get:j=>Object.values(h.maps||{}).filter(r=>r.jobId===j.id).map(r=>({c:"maps",r}))},
+ {id:"visitlog",l:"Visit logs",ic:"sched",get:j=>Object.values(h.visitlog||{}).filter(r=>r.jobId===j.id).map(r=>({c:"visitlog",r}))},
+ {id:"moves",l:"Stock moves",ic:"move",get:j=>Object.values(h.moves||{}).filter(r=>r.job&&norm(r.job)===norm(j.name)).map(r=>({c:"moves",r}))},
+ {id:"notes",l:"Notes",ic:"text",get:j=>Object.values(h.notes||{}).filter(r=>linkedBy(r,j)).map(r=>({c:"notes",r}))},
+ {id:"contacts",l:"Contacts",ic:"user",get:j=>[...new Set([...(j.contactIds||[]),...Object.values(h.contacts||{}).filter(r=>r.projectId===j.id).map(r=>r.id)])].filter(i=>h.contacts&&h.contacts[i]).map(i=>({c:"contacts",r:h.contacts[i]}))},
+ {id:"docs",l:"Files",ic:"attach",get:j=>(j.docs||[]).map(r=>({c:"@docs",r}))}
+];
+const linked=j=>{const o={};for(const c of CATS)o[c.id]=c.get(j);return o};
+const clone=o=>JSON.parse(JSON.stringify(o));
+/* ---- state ---- */
+let S=null,root=null;
+const similar=(a,b)=>{const w=s=>new Set(norm(s).replace(/[^a-z0-9 ]+/g," ").split(/\s+/).filter(t=>t.length>2&&!/^(the|and|inc|llc|church|school|of)$/.test(t)));const A=w(a.name+" "+a.client),B=w(b.name+" "+b.client);let n=0;for(const t of A)B.has(t)&&n++;return n};
+function open(id){
+ const a=h.jobs[id];if(!a)return;
+ if(!allowed()){x("Only managers can merge customer profiles");return}
+ close(true);
+ S={a:id,b:"",step:1,q:"",sel:{},err:{},rec:{},busy:false};
+ root=document.createElement("div");root.className="mg-ov";root.innerHTML='<div class="mg-box" role="dialog" aria-modal="true" aria-label="Merge customer profiles"></div>';
+ document.body.appendChild(root);requestAnimationFrame(()=>root.classList.add("on"));
+ root.addEventListener("mousedown",e=>{if(e.target===root&&!S.busy&&S.step===1)close()});
+ root.addEventListener("click",onClick);root.addEventListener("input",onInput);
+ document.addEventListener("keydown",onKey,true);draw();
+}
+function close(silent){if(root){root.remove();root=null}document.removeEventListener("keydown",onKey,true);S=null}
+function onKey(e){if(!S||S.busy)return;if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}}
+const A_=()=>h.jobs[S.a],B_=()=>h.jobs[S.b];
+function defaults(){
+ const a=A_(),b=B_();S.sel={};S.err={};
+ for(const f_ of FIELDS){const ea=empty(a[f_.k]),eb=empty(b[f_.k]);if(ea&&eb)continue;
+  S.sel[f_.k]={a:false,b:false}}
+ S.la=linked(a);S.lb=linked(b);S.rec={};
+ for(const c of CATS)if(S.la[c.id].length||S.lb[c.id].length)S.rec[c.id]={a:true,b:true};
+}
+/* ---- drawing ---- */
+const steps=["Choose profile","Details","Records","Confirm"];
+function head(){return`<div class="mg-head"><div class="mg-title"><span class="mg-ico">${f("move")}</span><div><b>Merge customer profiles</b><small>${S.step===1?"Pick the profile to merge into "+esc(A_().name):esc(A_().name)+" + "+esc(B_().name)}</small></div></div><div class="mg-dots" aria-label="Step ${S.step} of 4">${steps.map((t,i)=>`<span class="${i+1===S.step?"on":i+1<S.step?"done":""}"><i>${i+1<S.step?"\u2713":i+1}</i><em>${t}</em></span>`).join("")}</div><button type="button" class="mg-x" data-mg="close" aria-label="Close">${f("close")}</button></div>`}
+function foot(next,nextLabel,back=true){return`<div class="mg-foot"><div class="mg-foot-l">${back&&S.step>1?`<button type="button" class="mg-btn" data-mg="back">${f("back")}Back</button>`:`<button type="button" class="mg-btn ghost" data-mg="close">Cancel</button>`}</div><div class="mg-foot-r">${next}</div></div>`}
+let __lastStep=0;
+function draw(){const box=root.querySelector(".mg-box");const ob=box.querySelector(".mg-body"),keepTop=ob&&__lastStep===S.step?ob.scrollTop:0;__lastStep=S.step;
+ box.innerHTML=head()+`<div class="mg-body" data-step="${S.step}">${S.step===1?s1():S.step===2?s2():S.step===3?s3():s4()}</div>`+(S.step===1?foot("","",false):S.step===2?foot(`<button type="button" class="mg-btn pri" data-mg="next">Next${f("back")}</button>`):S.step===3?foot(`<button type="button" class="mg-btn pri" data-mg="next">Next${f("back")}</button>`):foot(`<button type="button" class="mg-btn go" data-mg="complete">Complete Merge</button>`));
+ const nb=box.querySelector(".mg-body");if(nb&&keepTop)nb.scrollTop=keepTop;
+ const inp=box.querySelector(".mg-search input");if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}
+}
+function s1(){const a=A_(),q=norm(S.q);
+ let list=Ka("project").filter(j=>j.id!==a.id);
+ const sc=new Map(list.map(j=>[j.id,similar(a,j)]));
+ if(q)list=list.filter(j=>[j.name,j.client,j.contact,j.address,j.phone,j.email].some(v=>norm(v).includes(q)));
+ list.sort((x_,y_)=>(sc.get(y_.id)-sc.get(x_.id))||x_.name.localeCompare(y_.name));
+ const rows=list.map(j=>{const n=Object.values(h.sched||{}).filter(r=>linkedBy(r,j)).length,jobs=Object.values(h.jobs).filter(r=>r.projectId===j.id).length;
+  return`<button type="button" class="mg-row" data-mg="pick" data-id="${j.id}"><span class="mg-av" style="--c:${esc(j.color||"var(--accent)")}">${esc((j.name||"?").trim().charAt(0).toUpperCase())}</span><span class="mg-rt"><b>${esc(j.name)}</b><small>${[j.client,j.contact,j.address].filter(Boolean).map(esc).join(" \u00B7 ")||"No details yet"}</small></span><span class="mg-rm">${sc.get(j.id)>0&&!q?'<em class="mg-tag">Possible match</em>':""}<small>${n} visit${n===1?"":"s"} \u00B7 ${jobs} job${jobs===1?"":"s"}</small></span></button>`}).join("");
+ return`<div class="mg-s1"><label class="mg-search">${f("search")}<input type="text" data-qfs-off="1" enterkeyhint="search" placeholder="Search customer profiles\u2026" value="${esc(S.q)}" aria-label="Search customer profiles" autocomplete="off"></label><div class="mg-list" role="listbox">${rows||`<div class="mg-none">${q?"No customer profiles match that.":"There are no other customer profiles to merge with."}</div>`}</div></div>`}
+function cell(f_,side,j){const v=showVal(f_,j),sel=S.sel[f_.k],on=!!sel[side],dim=!f_.both&&(sel.a||sel.b)&&!on,isE=empty(j[f_.k]);
+ const body=isE?'<span class="mg-empty">Empty</span>':f_.swatch?`<span class="mg-sw" style="background:${esc(j[f_.k])}"></span>${esc(j[f_.k])}`:`<span class="mg-v ${f_.long?"long":""}">${esc(v)}</span>`;
+ return`<button type="button" class="mg-cell ${on?"on":""} ${dim?"dim":""} ${isE?"isempty":""}" data-mg="line" data-k="${f_.k}" data-side="${side}" aria-pressed="${on}" ${isE?'aria-disabled="true"':""}><span class="mg-radio ${f_.both?"sq":""}" aria-hidden="true"></span>${body}</button>`}
+function s2(){const a=A_(),b=B_();
+ const rows=FIELDS.filter(f_=>S.sel[f_.k]).map(f_=>{const er=S.err&&S.err[f_.k];
+  const same=showVal(f_,a)===showVal(f_,b);
+  return`<div class="mg-line ${same?"same":""} ${er?"err":""}"><div class="mg-lab">${f(f_.ic)}<span>${f_.l}</span>${same?'<em class="mg-tag">Same</em>':""}${er?`<em class="mg-tag bad">${esc(er)}</em>`:""}</div>${cell(f_,"a",a)}<span class="mg-bothgap"></span>${cell(f_,"b",b)}</div>`}).join("");
+ return`<div class="mg-s2"><div class="mg-cols"><div class="mg-colh a"><small>Keeping this profile</small><b>${esc(a.name)}</b></div><div class="mg-colh mid"></div><div class="mg-colh b"><small>Merging in</small><b>${esc(b.name)}</b></div></div>${S.err&&Object.keys(S.err).length?`<p class="mg-warn bad">${f("close")}<span><b>Check the marked lines.</b> If the same information is ticked on both sides, pick just one. A profile name is also needed.</span></p>`:""}<div class="mg-quick"><span>Nothing is kept until you tick it. Circles keep one side; squares (contact, phone, email, address, systems, notes) can keep both. Lines you leave unticked are left out.</span><button type="button" data-mg="all" data-side="a">Use everything from ${esc(a.name)}</button><button type="button" data-mg="all" data-side="b">Use everything from ${esc(b.name)}</button></div><div class="mg-lines">${rows||'<div class="mg-none">Neither profile has details filled in.</div>'}</div></div>`}
+function recCell(c,side){const list=(side==="a"?S.la:S.lb)[c.id],on=S.rec[c.id][side],n=list.length;
+ return`<button type="button" class="mg-cell rc ${on?"on":"dim"} ${n?"":"isempty"}" data-mg="rec" data-id="${c.id}" data-side="${side}" aria-pressed="${on}" ${n?"":'aria-disabled="true"'}><span class="mg-radio sq" aria-hidden="true"></span>${n?`<span class="mg-v"><b>${n}</b> ${n===1?"item":"items"}</span>`:'<span class="mg-empty">None</span>'}</button>`}
+function s3(){const a=A_(),b=B_(),cs=CATS.filter(c=>S.rec[c.id]);
+ const rows=cs.map(c=>`<div class="mg-line"><div class="mg-lab">${f(c.ic)}<span>${c.l}</span></div>${recCell(c,"a")}<span class="mg-bothgap"></span>${recCell(c,"b")}</div>`).join("");
+ return`<div class="mg-s2"><div class="mg-cols"><div class="mg-colh a"><small>Records on</small><b>${esc(a.name)}</b></div><div class="mg-colh mid"></div><div class="mg-colh b"><small>Records on</small><b>${esc(b.name)}</b></div></div><div class="mg-quick"><span>Everything is kept and moved onto ${esc(a.name)} unless you turn a circle off. <b>Records you turn off are removed.</b></span></div><div class="mg-lines">${rows||'<div class="mg-none">Nothing else is linked to either profile.</div>'}</div></div>`}
+/* ---- the merged result (also used by the confirm screen) ---- */
+function plan(){
+ const a=A_(),b=B_(),patch={};
+ for(const f_ of FIELDS){const s=S.sel[f_.k];if(!s)continue;
+  if(s.a&&!s.b)patch[f_.k]=a[f_.k];else if(s.b&&!s.a)patch[f_.k]=b[f_.k];else if(!s.a&&!s.b){if(!KEEPA.includes(f_.k))patch[f_.k]=Array.isArray(a[f_.k])?[]:""}
+  else if(f_.k==="systems")patch.systems=[...new Set([...(a.systems||[]),...(b.systems||[])])];
+  else if(f_.k==="notes")patch.notes=(a.notes||"")+(empty(a.notes)||empty(b.notes)?"":"<p><br></p><p><b>From "+esc(b.name)+":</b></p>")+(b.notes||"");
+  else{const va=showVal(f_,a),vb=showVal(f_,b);patch[f_.k]=norm(va)===norm(vb)?a[f_.k]:String(a[f_.k]).trim()+" / "+String(b[f_.k]).trim()}}
+ const keep=[],drop=[];
+ for(const c of CATS){const r=S.rec[c.id];if(!r)continue;
+  const na=S.la[c.id].length,nb=S.lb[c.id].length;
+  keep.push({c,a:r.a?na:0,b:r.b?nb:0});drop.push({c,a:r.a?0:na,b:r.b?0:nb})}
+ return{patch,keep,drop}}
+function s4(){const a=A_(),b=B_(),{patch,keep,drop}=plan();
+ const rows=FIELDS.filter(f_=>S.sel[f_.k]).map(f_=>{const t={...a,...patch},ss=S.sel[f_.k],sel=ss.a&&ss.b?"both":ss.a?"a":ss.b?"b":KEEPA.includes(f_.k)?"ok":"bad",v=showVal(f_,t),from=sel==="both"?"Both":sel==="a"?a.name:sel==="b"?b.name:sel==="ok"?"Unchanged":"Not kept";
+  return`<div class="mg-crow"><span class="mg-lab">${f(f_.ic)}<span>${f_.l}</span></span><span class="mg-cv">${empty(t[f_.k])?'<span class="mg-empty">Empty</span>':f_.swatch?`<span class="mg-sw" style="background:${esc(t[f_.k])}"></span>`:`<span class="mg-v ${f_.long?"long":""}">${esc(v)}</span>`}</span><span class="mg-from ${sel}">${esc(from)}</span></div>`}).join("");
+ const kept=keep.filter(k=>k.a+k.b>0),lost=drop.filter(k=>k.a+k.b>0);
+ const kr=kept.map(k=>`<div class="mg-crow"><span class="mg-lab">${f(k.c.ic)}<span>${k.c.l}</span></span><span class="mg-cv"><b>${k.a+k.b}</b> ${k.a&&k.b?`<small>(${k.a} + ${k.b})</small>`:""}</span><span class="mg-from ok">Kept</span></div>`).join(""),
+ lr=lost.map(k=>`<div class="mg-crow bad"><span class="mg-lab">${f(k.c.ic)}<span>${k.c.l}</span></span><span class="mg-cv"><b>${k.a+k.b}</b></span><span class="mg-from bad">Removed</span></div>`).join("");
+ return`<div class="mg-s4"><div class="mg-result"><div class="mg-av big" style="--c:${esc((patch.color||a.color)||"var(--accent)")}">${esc(((patch.name||a.name)||"?").trim().charAt(0).toUpperCase())}</div><div><small>This will be the one customer profile</small><h3>${esc(patch.name||a.name)}</h3></div></div>
+ <h4>Details</h4><div class="mg-sum">${rows||'<div class="mg-none">No details.</div>'}</div>
+ <h4>Records</h4><div class="mg-sum">${kr||'<div class="mg-none">No linked records.</div>'}${lr}</div>
+ <p class="mg-warn">${f("trash")}<span><b>${esc(b.name)}</b> will be removed once its details and records are moved over. You can undo for a short time right after.</span></p></div>`}
+function validate(){const a=A_(),b=B_(),er={};for(const f_ of FIELDS){const s=S.sel[f_.k];if(!s)continue;if(s.a&&s.b){if(!f_.both)er[f_.k]="Pick one";else if(norm(showVal(f_,a))===norm(showVal(f_,b)))er[f_.k]="Same on both \u2014 pick one"}else if(f_.k==="name"&&!s.a&&!s.b)er.name="Pick a name"}return er}
+/* ---- clicks ---- */
+function onInput(e){if(S&&S.step===1&&e.target.matches(".mg-search input")){S.q=e.target.value;const l=root.querySelector(".mg-s1"),pos=e.target.selectionStart;draw();const i=root.querySelector(".mg-search input");i&&i.setSelectionRange(pos,pos)}}
+function onClick(e){if(!S||S.busy)return;const t=e.target.closest("[data-mg]");if(!t)return;const a=t.dataset.mg;
+ if(a==="close"){close();return}
+ if(a==="pick"){S.b=t.dataset.id;defaults();S.step=2;draw();return}
+ if(a==="back"){S.step--;draw();return}
+ if(a==="next"){if(S.step===2){const er=validate();if(Object.keys(er).length){S.err=er;draw();const el=root.querySelector(".mg-line.err");el&&el.scrollIntoView({block:"center",behavior:"smooth"});x("Pick one where the same information is ticked on both sides");return}}S.step++;draw();return}
+ if(a==="line"){const k=t.dataset.k,side=t.dataset.side,f_=FIELDS.find(z=>z.k===k),j=side==="a"?A_():B_();if(empty(j[k]))return;const s=S.sel[k],o=side==="a"?"b":"a";s[side]=!s[side];if(s[side]&&!f_.both)s[o]=false;S.err&&delete S.err[k];draw();return}
+ 
+ if(a==="all"){const side=t.dataset.side;for(const f_ of FIELDS){if(!S.sel[f_.k])continue;const j=side==="a"?A_():B_(),o=side==="a"?B_():A_();const use=!empty(j[f_.k])?side:(side==="a"?"b":"a");S.sel[f_.k]={a:use==="a",b:use==="b"}}S.err={};draw();return}
+ if(a==="rec"){const id=t.dataset.id,side=t.dataset.side,n=(side==="a"?S.la:S.lb)[id].length;if(!n)return;S.rec[id][side]=!S.rec[id][side];draw();return}
+ if(a==="complete"){complete();return}}
+/* ---- the actual merge, with a full undo snapshot ---- */
+function apply(){
+ const a=A_(),b=B_(),{patch}=plan(),snap=new Map(),oldName=a.name;
+ const keyOf=(c,id)=>c+":"+id,save=(c,r)=>{const k=keyOf(c,r.id);if(!snap.has(k))snap.set(k,{c,r:clone(r)})};
+ save("jobs",a);save("jobs",b);
+ const newName=(patch.name||a.name).trim()||a.name;
+ const put=(c,r,pt)=>{save(c,r);N(c,r.id,pt)};
+ const del=(c,r)=>{save(c,r);E.del(c,r.id)};
+ const repoint=(c,r,side)=>{const pt={};if(r.jobId===(side==="b"?b.id:a.id))pt.jobId=a.id;if(r.projectId===(side==="b"?b.id:a.id)&&c!=="contacts")pt.projectId=a.id;if(c==="contacts"&&r.projectId===(side==="b"?b.id:a.id))pt.projectId=a.id;if(r.job&&norm(r.job)===norm(side==="b"?b.name:a.name))pt.job=newName;Object.keys(pt).length&&put(c,r,pt)};
+ const docs=[],projects=[],cids=[];
+ for(const side of["a","b"]){const j=side==="a"?a:b,L=side==="a"?S.la:S.lb;
+  for(const c of CATS){const st=S.rec[c.id];if(!st)continue;const kept=st[side];
+   for(const it of L[c.id]){
+    if(it.c==="@docs"){kept&&docs.push(it.r);continue}
+    if(it.c==="@projects"){kept&&projects.push(it.r);continue}
+    if(it.c==="contacts"){if(kept){cids.push(it.r.id);side==="b"&&it.r.projectId===b.id&&put("contacts",it.r,{projectId:a.id})}else if(it.r.projectId===j.id)del("contacts",it.r);continue}
+    if(kept)repoint(it.c,it.r,side);else del(it.c,it.r)}}}
+ const finalPatch={...patch};
+ if(S.rec.docs){const seen=new Set();finalPatch.docs=docs.filter(d=>d.id&&!seen.has(d.id)&&seen.add(d.id))}
+ if(S.rec.projects)finalPatch.projects=projects;
+ if(S.rec.contacts)finalPatch.contactIds=[...new Set(cids)];
+ /* a's own name-linked records follow a's new name */
+ if(norm(newName)!==norm(oldName))for(const c of["tasks","sched","moves","notes"])for(const r of Object.values(h[c]||{}))if(r.job&&norm(r.job)===norm(oldName)&&!snap.has(keyOf(c,r.id)))put(c,r,{job:newName});
+ /* b's name-linked records that stayed (kept) were already repointed; now join the profile */
+ finalPatch.updatedAt=Date.now();
+ N("jobs",a.id,finalPatch);
+ try{if(Pins.has("jobs",b.id))Pins.set("jobs",b.id,false)}catch{}
+ E.del("jobs",b.id);
+ return{snap,aid:a.id,bname:b.name,aname:newName}}
+function undo(m){for(const{c,r}of m.snap.values())E.put(c,clone(r));I();x("Merge undone")}
+/* ---- Complete Merge: Q halves slide in, bang, fly at you, then the box shuts off like a TV ---- */
+const QL='<svg viewBox="0 0 50 100" overflow="visible"><g fill="#F39A1E"><path d="M50 14 A36 36 0 0 0 50 86 L50 75 A25 25 0 0 1 50 25 Z"/><g transform="translate(50 50)"><rect x="-6" y="-44" width="12" height="11" rx="2" transform="rotate(-20)"/><rect x="-6" y="-44" width="12" height="11" rx="2" transform="rotate(-55)"/><rect x="-6" y="-44" width="12" height="11" rx="2" transform="rotate(-90)"/><rect x="-6" y="-44" width="12" height="11" rx="2" transform="rotate(-125)"/><rect x="-6" y="-44" width="12" height="11" rx="2" transform="rotate(-160)"/></g><path d="M50 30 A20 20 0 0 0 50 70 L50 66 A16 16 0 0 1 50 34 Z" opacity=".55"/></g></svg>';
+const QR='<svg viewBox="50 0 50 100" overflow="visible"><path fill="#2AAFCF" d="M52 8 A42 42 0 0 1 82 76 L74 70 A32 32 0 0 0 52 18 Z"/><g stroke="#2AAFCF" stroke-width="2.2" stroke-linecap="round"><line x1="52" y1="23" x2="52" y2="28"/><line x1="64" y1="26" x2="62" y2="30"/><line x1="73" y1="34" x2="69" y2="37"/><line x1="77" y1="46" x2="72" y2="47"/><line x1="76" y1="58" x2="71" y2="57"/></g><line x1="50" y1="50" x2="80" y2="84" stroke="#2AAFCF" stroke-width="3.4" stroke-linecap="round"/><path fill="#2AAFCF" d="M92 98 L73.5 88 L86 76.5 Z"/><line x1="50" y1="44" x2="50" y2="33" stroke="#2AAFCF" stroke-width="3.4" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="#0B1428" stroke="#2AAFCF" stroke-width="2.6"/></svg>';
+const reduce=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
+async function complete(){
+ let m;S.busy=true;
+ try{m=apply()}catch(err){console.error(err);S.busy=false;x("Couldn\u2019t merge: "+(err.message||err));return}
+ const box=root.querySelector(".mg-box"),aid=m.aid;
+ const finish=()=>{close();try{y.item&&y.item.id===aid?I():Bt("jobs",aid)}catch{I()}x(`Merged ${m.bname} into ${m.aname}`,{action:()=>undo(m),ms:20000})};
+ if(reduce()){root.classList.remove("on");setTimeout(finish,200);return}
+ const W=box.clientWidth,Hh=box.clientHeight,qs=Math.min(250,Math.round(Math.min(W,Hh)*.5));
+ box.querySelectorAll(".mg-head,.mg-body,.mg-foot").forEach(n=>n.animate([{opacity:1},{opacity:0}],{duration:240,fill:"forwards"}));
+ const stage=document.createElement("div");stage.className="mg-stage";
+ stage.innerHTML=`<div class="mg-q" style="width:${qs}px;height:${qs}px"><div class="mg-qh l">${QL}</div><div class="mg-qh r">${QR}</div></div><div class="mg-flash"></div><div class="mg-ring"></div>`;
+ box.appendChild(stage);
+ const q=stage.querySelector(".mg-q"),L=stage.querySelector(".mg-qh.l"),R=stage.querySelector(".mg-qh.r"),fl=stage.querySelector(".mg-flash"),ring=stage.querySelector(".mg-ring");
+ const dx=W/2-qs/4;
+ L.style.transformOrigin="100% 50%";
+ const fin=a=>a.finished.catch(()=>{});
+ await new Promise(r=>setTimeout(r,200));
+ /* 1 - the halves come in fast from each edge */
+ await Promise.all([fin(L.animate([{transform:`translateX(${-dx}px) rotate(-260deg)`,opacity:.2},{opacity:1,offset:.25},{transform:"translateX(0) rotate(0deg)",opacity:1}],{duration:620,easing:"cubic-bezier(.6,0,.9,.55)",fill:"forwards"})),
+  fin(R.animate([{transform:`translateX(${dx}px)`,opacity:.2},{opacity:1,offset:.25},{transform:"translateX(0)",opacity:1}],{duration:620,easing:"cubic-bezier(.6,0,.9,.55)",fill:"forwards"}))]);
+ /* 2 - the bang: shake, flash, the gold and the blue light up */
+ box.animate([{transform:"translate(0,0)"},{transform:"translate(-9px,5px)"},{transform:"translate(8px,-6px)"},{transform:"translate(-5px,-3px)"},{transform:"translate(3px,2px)"},{transform:"translate(0,0)"}],{duration:260,easing:"ease-out"});
+ fl.animate([{opacity:0},{opacity:.95,offset:.15},{opacity:0}],{duration:420,easing:"ease-out"});
+ ring.animate([{transform:"translate(-50%,-50%) scale(.2)",opacity:.9},{transform:"translate(-50%,-50%) scale(5)",opacity:0}],{duration:620,easing:"cubic-bezier(.1,.7,.3,1)"});
+ L.animate([{filter:"brightness(1) drop-shadow(0 0 0 rgba(255,192,46,0))"},{filter:"brightness(2.2) drop-shadow(0 0 26px #FFC02E)",offset:.2},{filter:"brightness(1.4) drop-shadow(0 0 16px #FFC02E)"}],{duration:560,fill:"forwards"});
+ R.animate([{filter:"brightness(1) drop-shadow(0 0 0 rgba(42,175,207,0))"},{filter:"brightness(2.2) drop-shadow(0 0 26px #38D4FF)",offset:.2},{filter:"brightness(1.4) drop-shadow(0 0 16px #38D4FF)"}],{duration:560,fill:"forwards"});
+ q.animate([{transform:"scale(1)"},{transform:"scale(1.12)",offset:.2},{transform:"scale(1)"}],{duration:420,easing:"ease-out"});
+ await new Promise(r=>setTimeout(r,520));
+ /* 3 - the Q rushes at you */
+ const big=Math.max(W,Hh)/qs*2.6;
+ L.animate([{filter:"brightness(1.4) drop-shadow(0 0 16px #FFC02E)"},{filter:"brightness(2.4) drop-shadow(0 0 60px #FFC02E)"}],{duration:620,fill:"forwards",easing:"ease-in"});
+ R.animate([{filter:"brightness(1.4) drop-shadow(0 0 16px #38D4FF)"},{filter:"brightness(2.4) drop-shadow(0 0 60px #38D4FF)"}],{duration:620,fill:"forwards",easing:"ease-in"});
+ await fin(q.animate([{transform:"scale(1)",opacity:1},{transform:`scale(${big})`,opacity:0}],{duration:620,easing:"cubic-bezier(.5,0,1,.55)",fill:"forwards"}));
+ /* 4 - everything shuts off like an old TV */
+ root.animate([{background:"rgba(4,8,18,.62)"},{background:"rgba(4,8,18,0)"}],{duration:380,fill:"forwards",easing:"ease-in"});
+ await fin(box.animate([{transform:"scale(1,1)",filter:"brightness(1)",opacity:1},{transform:"scale(1,.012)",filter:"brightness(5)",opacity:1,offset:.62},{transform:"scale(.0,.012)",filter:"brightness(9)",opacity:1,offset:.92},{transform:"scale(0,0)",filter:"brightness(9)",opacity:0}],{duration:380,easing:"cubic-bezier(.7,0,.9,.4)",fill:"forwards"}));
+ finish()}
+/* ---- menu hook: Customer Profile "More" menu gets a Merge item ---- */
+const _c0=_c,_ft=ft;
+_c=function(e,t){const a=h.jobs[t];if(!a||a.type!=="project"||!allowed())return _c0(e,t);
+ ft=(el,items)=>{ft=_ft;const k=items.findIndex(i=>i.sep);const add=[{heading:"More"},{label:"Merge with another profile\u2026",icon:"move",act:()=>open(t)}];items.splice(k<0?items.length:k,0,...(k<0?[]:[]),...add);return _ft(el,items)};
+ try{_c0(e,t)}finally{ft=_ft}};
+return{open,close,plan:()=>S&&plan(),state:()=>S,apply:()=>S&&apply(),CATS,FIELDS,linked}})();
+window.__mg=MG;
+/*MG-END*/
+
+const __mgCss=document.createElement("style");__mgCss.textContent=`.mg-ov{position:fixed;inset:0;z-index:9200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,8,18,0);backdrop-filter:blur(0);transition:background .22s,backdrop-filter .22s}
+.mg-ov.on{background:rgba(4,8,18,.62);backdrop-filter:blur(4px)}
+.mg-box{position:relative;display:flex;flex-direction:column;width:min(980px,100%);height:min(86vh,780px);background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset;overflow:hidden;transform:translateY(14px) scale(.985);opacity:0;transition:transform .26s cubic-bezier(.2,.9,.3,1.1),opacity .2s}
+.mg-ov.on .mg-box{transform:none;opacity:1}
+.mg-head{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--raised,var(--surface)),var(--surface))}
+.mg-title{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
+.mg-title b{display:block;font-size:16px}.mg-title small{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.mg-ico{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--accent-soft);color:var(--accent);flex:none}.mg-ico svg{width:20px;height:20px}
+.mg-dots{display:flex;gap:6px;align-items:center}
+.mg-dots span{display:flex;align-items:center;gap:6px;color:var(--faint);font-size:12px}
+.mg-dots i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line-2);font-style:normal;font-size:11px;font-weight:700}
+.mg-dots em{font-style:normal;display:none}
+.mg-dots span.on{color:var(--ink)}.mg-dots span.on i{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}.mg-dots span.on em{display:inline}
+.mg-dots span.done i{border-color:var(--accent);color:var(--accent)}
+.mg-x{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}.mg-x:hover{background:var(--hover);color:var(--ink)}
+.mg-body{flex:1;min-height:0;overflow:auto;padding:16px}
+.mg-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2)}
+.mg-foot-l:empty,.mg-foot-r:empty{display:none}
+.mg-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:11px;border:1.5px solid var(--line-2);background:var(--surface);color:var(--ink);font:600 14px inherit;cursor:pointer;transition:transform .12s,background .15s,border-color .15s,box-shadow .15s}
+.mg-btn:hover{border-color:var(--accent)}.mg-btn:active{transform:scale(.97)}
+.mg-btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.mg-btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.mg-btn.pri svg{transform:rotate(180deg)}
+.mg-btn.go{background:linear-gradient(180deg,#FFAE2E,#F39A1E);border-color:#E8890F;color:#2a1700;font-weight:800;padding:0 26px;box-shadow:0 6px 22px rgba(243,154,30,.35)}
+.mg-btn.go:hover{box-shadow:0 8px 28px rgba(243,154,30,.55)}
+/* step 1 */
+.mg-s1{display:flex;flex-direction:column;gap:12px;height:100%}
+.mg-search{display:flex;align-items:center;gap:10px;height:50px;padding:0 14px;border:1.5px solid var(--line-2);border-radius:12px;background:var(--surface-2);color:var(--muted)}
+.mg-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.mg-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px inherit}
+.mg-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.mg-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,transform .12s,background .15s}
+.mg-row:hover{border-color:var(--accent);background:var(--accent-soft)}.mg-row:active{transform:scale(.99)}
+.mg-av{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--c) 24%,var(--surface));color:var(--c);font-weight:800;flex:none}.mg-av.big{width:54px;height:54px;font-size:22px;border-radius:15px}
+.mg-rt{flex:1;min-width:0}.mg-rt b{display:block}.mg-rt small,.mg-rm small{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mg-rm{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.mg-tag{display:inline-block;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.mg-none{padding:30px 14px;text-align:center;color:var(--muted);border:1px dashed var(--line-2);border-radius:12px}
+/* step 2 and 3 */
+.mg-cols,.mg-line{display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr) 56px minmax(0,1fr);gap:10px;align-items:stretch}
+.mg-cols{position:sticky;top:-16px;z-index:2;margin:-16px -16px 0;padding:14px 16px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
+.mg-colh{padding:2px 4px}.mg-colh small{display:block;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}.mg-colh b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-colh.a{grid-column:2}.mg-colh.mid{grid-column:3}.mg-colh.b{grid-column:4}
+.mg-quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 2px;color:var(--muted);font-size:13px}
+.mg-quick button{border:0;background:none;color:var(--accent);font:600 13px inherit;cursor:pointer;padding:6px 2px;text-decoration:underline;text-underline-offset:3px}
+.mg-lines{display:flex;flex-direction:column;gap:8px}
+.mg-lab{display:flex;align-items:center;gap:8px;color:var(--ink-2);font-weight:600;font-size:13.5px;min-width:0}.mg-lab svg{width:17px;height:17px;color:var(--accent);flex:none}.mg-lab span{min-width:0}
+.mg-line .mg-lab{align-self:center}
+.mg-cell{display:flex;align-items:center;gap:11px;min-height:54px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);font:500 14.5px inherit;text-align:left;cursor:pointer;min-width:0;transition:opacity .2s,filter .2s,border-color .15s,background .15s,transform .12s}
+.mg-cell:active{transform:scale(.99)}
+.mg-cell.on{border-color:var(--accent);background:var(--accent-soft)}
+.mg-cell.dim{opacity:.3;filter:grayscale(1) brightness(.7)}
+.mg-cell.isempty{cursor:default}.mg-cell.isempty.dim{opacity:.22}
+.mg-v{min-width:0;overflow-wrap:anywhere}.mg-v.long{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mg-empty{color:var(--faint);font-style:italic}
+.mg-radio{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line-2);display:grid;place-items:center;transition:border-color .15s,background .15s}
+.mg-radio.sq{border-radius:8px}
+.mg-cell.on .mg-radio{border-color:var(--accent);background:var(--accent)}
+.mg-cell.on .mg-radio::after{content:"";width:7px;height:12px;border:solid var(--accent-ink);border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.mg-both{align-self:center;height:34px;border-radius:99px;border:1.5px solid var(--line-2);background:var(--surface);color:var(--muted);font:700 11.5px inherit;cursor:pointer}
+.mg-both.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.mg-both:hover{border-color:var(--accent)}
+.mg-sw{display:inline-block;width:20px;height:20px;border-radius:6px;border:1px solid var(--line-2);vertical-align:middle;margin-right:8px}
+.mg-line.same .mg-cell:not(.on){opacity:.75}
+.mg-line.err .mg-cell{border-color:#E5484D}
+.mg-tag.bad{background:#E5484D1f;color:#E5484D}
+.mg-warn.bad{border-color:#E5484D66;background:color-mix(in srgb,#E5484D 10%,transparent);margin:0 0 10px}.mg-warn.bad svg{color:#E5484D}
+/* confirm */
+.mg-s4 h4{margin:20px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mg-result{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid var(--accent);border-radius:14px;background:var(--accent-soft)}
+.mg-result small{color:var(--muted)}.mg-result h3{margin:2px 0 0;font-size:20px}
+.mg-sum{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mg-crow{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);font-size:14px}.mg-crow:first-child{border-top:0}
+.mg-crow.bad{background:color-mix(in srgb,#E5484D 8%,transparent)}
+.mg-cv{min-width:0}.mg-cv small{color:var(--muted)}
+.mg-from{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-from.ok{color:#30A46C;border-color:#30A46C55}.mg-from.bad{color:#E5484D;border-color:#E5484D66;background:#E5484D14}.mg-from.both{color:var(--accent);border-color:var(--accent)}
+.mg-warn{display:flex;gap:10px;align-items:flex-start;margin:18px 0 4px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,#F39A1E 12%,transparent);border:1px solid #F39A1E66;color:var(--ink-2);font-size:13.5px}.mg-warn svg{width:18px;height:18px;flex:none;color:#F39A1E;margin-top:1px}
+/* Q animation */
+.mg-stage{position:absolute;inset:0;z-index:5;display:grid;place-items:center;pointer-events:none;overflow:hidden;background:radial-gradient(circle at 50% 50%,rgba(20,34,66,.9),var(--surface) 70%)}
+.mg-q{position:relative}
+.mg-qh{position:absolute;top:0;width:50%;height:100%;opacity:0;will-change:transform,filter}
+.mg-qh.l{left:0}.mg-qh.r{right:0}.mg-qh svg{width:100%;height:100%;display:block}
+.mg-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#fff,rgba(255,236,190,.7) 30%,transparent 65%);opacity:0}
+.mg-ring{position:absolute;left:50%;top:50%;width:260px;height:260px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 30px #FFC02E,inset 0 0 30px #38D4FF;opacity:0;transform:translate(-50%,-50%) scale(.2)}
+@media(max-width:700px){
+ .mg-ov{padding:8px}.mg-box{height:calc(100vh - 16px);height:calc(100dvh - 16px);border-radius:14px}
+ .mg-dots em{display:none!important}.mg-title small{max-width:50vw}
+ .mg-cols,.mg-line{grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr)}
+ .mg-cols .mg-colh.a{grid-column:1}.mg-cols .mg-colh.mid{grid-column:2}.mg-cols .mg-colh.b{grid-column:3}
+ .mg-line .mg-lab{grid-column:1/-1}.mg-line{row-gap:5px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+ .mg-cell{min-height:56px;padding:10px;font-size:14px;gap:8px}
+ .mg-crow{grid-template-columns:1fr auto}.mg-crow .mg-lab{grid-column:1/-1}
+ .mg-rm small{display:none}
+}
+@media(prefers-reduced-motion:reduce){.mg-ov,.mg-box,.mg-cell{transition:none}}
+`;document.head.appendChild(__mgCss);
+/*MG-END2*/
 document.addEventListener("toggle",e=>{const d=e.target;d&&d.classList&&d.classList.contains("dc-prj")&&(Fx.openP[d.dataset.own]=d.open)},!0);
 document.addEventListener("dragover",e=>{const z=e.target.closest&&e.target.closest(".dc-drop");if(!z)return;e.preventDefault();z.classList.add("over")});
 document.addEventListener("dragleave",e=>{const z=e.target.closest&&e.target.closest(".dc-drop");z&&!z.contains(e.relatedTarget)&&z.classList.remove("over")});
