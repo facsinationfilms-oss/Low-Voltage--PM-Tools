@@ -8892,7 +8892,16 @@ const HBI = {
   }
   return d + "Z"
  },
+ /* The main six (Dashboard, Schedule, Jobs, Finances, Planner, Tools) are the glossy blue + gold picture icons in /nav-icons/.
+    To change one later, replace its PNG there (same file name). The older two-tone vector versions are still below in vectorIcons(). */
+ IMG: ["dash", "sched", "job", "coins", "planner", "markup"],
+ img: k => `<image href="./nav-icons/${k}.png" x="0" y="0" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>`,
  icons() {
+  const o = this.vectorIcons();
+  for (const k of this.IMG) o[k] = this.img(k);
+  return o
+ },
+ vectorIcons() {
   const L = this.L, sh = this.sh;
   return {
    hours: `<circle cx="12" cy="12" r="9" fill="url(#hbi-t)" ${L}/><path d="M12 12V3a9 9 0 0 1 7.8 13.5z" fill="url(#hbi-o)" ${L}/>`,
@@ -8934,7 +8943,7 @@ const HBI = {
    const k = this.NAV[t.dataset.area], b = t.querySelector(":scope>.nav-main");
    if (!k || !b || b.querySelector("svg.hbi")) continue;
    const old = b.querySelector("svg");
-   const s = `<svg class="i hbi hbi-${k}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
+   const s = `<svg class="i hbi hbi-${k}${this.IMG.includes(k) ? " hbi-img" : ""}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
    old ? old.outerHTML = s : b.insertAdjacentHTML("afterbegin", s)
   }
  },
@@ -8959,7 +8968,7 @@ const HBI = {
    const k = this.key(b);
    if (!k || !I[k] || b.dataset.hbi === k && b.querySelector("svg.hbi")) continue;
    const old = b.querySelector("svg");
-   const s = `<svg class="i hbi hbi-${k}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
+   const s = `<svg class="i hbi hbi-${k}${this.IMG.includes(k) ? " hbi-img" : ""}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">${I[k]}</svg>`;
    old ? old.outerHTML = s : b.insertAdjacentHTML("afterbegin", s);
    b.dataset.hbi = k
   }
@@ -9003,6 +9012,11 @@ const HBI = {
 #nav .nav-main:hover svg.hbi{transform:scale(1.08)}
 #nav .nav-top.here>.nav-main svg.hbi{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent,#2AAFCF) 50%,transparent)) drop-shadow(0 1px 1px rgba(0,0,0,.3)) saturate(1.08)}
 #nav .nav-main:active svg.hbi{transform:scale(.9)}
+#hub-bottom .hb svg.hbi-img{width:30px;height:30px;filter:drop-shadow(0 1.5px 1.5px rgba(0,0,0,.34))}
+#hub-bottom .hb.on svg.hbi-img,#hub-bottom .hb.fan-open svg.hbi-img{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent,#2AAFCF) 60%,transparent)) drop-shadow(0 2px 1.5px rgba(0,0,0,.34))}
+#nav .nav-main svg.hbi{width:24px;height:24px}
+#nav .nav-main svg.hbi-img{width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+#nav .nav-top.here>.nav-main svg.hbi-img{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent,#2AAFCF) 55%,transparent)) drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 @media(prefers-reduced-motion:reduce){#nav .nav-main svg.hbi{transition:none}#hub-bottom .hb svg.hbi,#hub-bottom .hb::before{transition:none}}`, document.head.appendChild(c)
 }
 /* end HBI */
