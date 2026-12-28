@@ -2294,6 +2294,31 @@ select:not([multiple]):focus-visible{outline:none;border-color:var(--accent);box
 .dk-xframe p { flex: 1 1 100%; margin: 2px 0 0; }
 .dk-st-frame[aria-pressed="true"] { border-color: #7dd3fc; color: #7dd3fc; }
 @media (max-width: 720px) { .dk-st-frame span { display: none; } .dk-xprof { width: 100%; } }
+/* partway into the wall · cross studs */
+.dk-inwire { fill: none; stroke: #4fd1ff; stroke-width: .38; stroke-dasharray: .9 .7; stroke-linecap: round; opacity: .9; }
+.dk-blockline { fill: none; stroke: #c99a5b; stroke-width: .35; stroke-dasharray: 1.4 1; opacity: .75; }
+.dk-blocktag { fill: #e9c48f; font-weight: 700; paint-order: stroke; stroke: #0b1220; stroke-width: .35; }
+.dk-blocktag.face { fill: #8a5d27; stroke: none; opacity: .85; }
+.dk-blk .dk-bchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dk-bchip { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 4px 0 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text); font-size: 12.5px; animation: dkPop .25s cubic-bezier(.2,.8,.2,1); }
+.dk-bchip .ic { width: 14px; height: 14px; color: #c99a5b; }
+.dk-bx { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.dk-bx:hover { background: color-mix(in srgb, var(--danger, #e5484d) 16%, transparent); color: var(--text); }
+.dk-bx .ic { width: 14px; height: 14px; color: inherit; }
+.dk-badd { display: inline-flex; gap: 6px; align-items: center; }
+.dk-badd .inp { width: 128px; min-height: 36px; }
+.dk-badd .btn { min-height: 36px; }
+.dk-blk small { color: var(--muted); line-height: 1.35; }
+.dk-blkw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dk-blkw > .ic { flex: none; width: 16px; height: 16px; }
+.dk-blkw > span { flex: 1 1 180px; }
+.dk-blkfix { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.dk-blkfix .btn { flex: 1 1 140px; justify-content: center; min-height: 38px; }
+.dk-intonote { display: flex; gap: 8px; align-items: flex-start; }
+.dk-intonote .ic { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--accent); }
+@keyframes dkPop { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+.dk-intorow { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 10px; align-items: start; }
+@media (max-width: 520px) { .dk-intorow { grid-template-columns: minmax(0, 1fr); } }
 </style></head>
 <body data-view="home">
 
@@ -14890,12 +14915,57 @@ const LayoutUI = {
     const lk = Lock.lockedKeys(plan);
     if (lk.size) keys = new Set([...keys].filter(k => !lk.has(k)));   // corners of locked walls and rooms stay put
     for (const w of plan.layout.walls) for (const e of ['a', 'b']) {
-      if (keys.has(Layout.key(w[e]))) { const orig = [...w[e]]; refs.push({ orig, set: (p) => { w[e] = [round1(p[0]), round1(p[1])]; } }); }
+      if (keys.has(Layout.key(w[e]))) { const orig = [...w[e]]; refs.push({ orig, wall: w, end: e, set: (p) => { w[e] = [round1(p[0]), round1(p[1])]; } }); }
     }
     for (const r of plan.layout.rooms) r.pts.forEach((pt, i) => {
-      if (keys.has(Layout.key(pt))) { const orig = [...pt]; refs.push({ orig, set: (p) => { r.pts[i] = [round1(p[0]), round1(p[1])]; } }); }
+      if (keys.has(Layout.key(pt))) { const orig = [...pt]; refs.push({ orig, room: r, set: (p) => { r.pts[i] = [round1(p[0]), round1(p[1])]; } }); }
     });
     return refs;
+  },
+
+  /* For a wall that is slid sideways: at each of its two ends, find the wall it is attached to
+     (a wall that ends at the same corner, or one that this end touches in the middle). The corner then
+     slides ALONG that wall instead of being pulled sideways, so the other walls stay straight.
+     If a wall in line with the moving one also ends at that corner (two rooms sharing one straight line),
+     that wall stays where it is and a short joining wall is added, so nothing gets pulled into an angle. */
+  wallRails(plan, w) {
+    const f = Layout.wallFrame(w), out = [];
+    const sameEdge = r => r.pts.some((p, i) => { const q = r.pts[(i + 1) % r.pts.length], a = Layout.key(p), b = Layout.key(q), wa = Layout.key(w.a), wb = Layout.key(w.b); return (a === wa && b === wb) || (a === wb && b === wa); });
+    for (const end of ['a', 'b']) {
+      const P = w[end], pk = Layout.key(P);
+      let best = null, par = false;
+      for (const o of plan.layout.walls) {
+        if (o === w || o.id === w.id) continue;
+        const L = Layout.wallLen(o); if (!(L > 0.5)) continue;
+        const touchesEnd = Layout.key(o.a) === pk || Layout.key(o.b) === pk;
+        if (!touchesEnd) { const r = Layout.projSeg(P, o.a, o.b); if (!(r.d <= 1)) continue; }
+        const dx = (o.b[0] - o.a[0]) / L, dy = (o.b[1] - o.a[1]) / L;
+        const across = Math.abs(dx * f.nx + dy * f.ny);            // 0 = runs the same way as the moving wall
+        if (across < 0.26) { if (touchesEnd) par = true; continue; }
+        if (!best || across > best.across) best = { across, dx, dy };
+      }
+      const refs = this.pointRefs(plan, new Set([pk]));
+      for (const r of refs) {
+        if (r.wall) { r.self = r.wall === w || r.wall.id === w.id; const far = r.wall[r.end === 'a' ? 'b' : 'a']; r.side = (far[0] - P[0]) * f.nx + (far[1] - P[1]) * f.ny; }
+        else r.inW = sameEdge(r.room);
+      }
+      out.push({ key: pk, P: [...P], rail: best, par, refs });
+    }
+    // walls that start or end in the middle of this wall (T-junctions) ride along with it, stretching along their own direction
+    const ends = new Set([Layout.key(w.a), Layout.key(w.b)]), seen = new Set();
+    for (const o of plan.layout.walls) {
+      if (o === w || o.id === w.id) continue;
+      const L = Layout.wallLen(o); if (!(L > 0.5)) continue;
+      for (const [e, far] of [['a', 'b'], ['b', 'a']]) {
+        const P = o[e], pk = Layout.key(P);
+        if (ends.has(pk) || seen.has(pk)) continue;
+        if (!(Layout.projSeg(P, w.a, w.b).d <= 1)) continue;
+        const dx = (o[far][0] - P[0]) / L, dy = (o[far][1] - P[1]) / L;
+        if (Math.abs(dx * f.nx + dy * f.ny) < 0.26) continue;
+        seen.add(pk); out.push({ key: pk, P: [...P], rail: { dx, dy }, par: false, rider: true, refs: this.pointRefs(plan, new Set([pk])) });
+      }
+    }
+    return out;
   },
 
   /* ---------- moving selections ---------- */
@@ -14913,9 +14983,10 @@ const LayoutUI = {
     }
     const only = sel.size === 1 ? [...sel][0] : null;
     return {
-      refs: this.pointRefs(plan, keys), items, opens,
+      refs: this.pointRefs(plan, (only && walls.length === 1) ? new Set([...keys, ...this.wallRails(plan, walls[0]).filter(r => r.rider).map(r => r.key)]) : keys), items, opens,
       singleWall: only && walls.length === 1 ? walls[0] : null,
       wallOrig: only && walls.length === 1 ? { a: [...walls[0].a], b: [...walls[0].b] } : null,
+      wallRails: only && walls.length === 1 ? this.wallRails(plan, walls[0]) : null,
       singleItem: only && items.length === 1 ? items[0] : null,
       singleOpen: only && opens.length === 1 ? opens[0] : null,
       roomLabel: only && rooms.length === 1 ? { r: rooms[0], lx: rooms[0].lx || 0, ly: rooms[0].ly || 0 } : null,
@@ -14951,7 +15022,27 @@ const LayoutUI = {
       const dn = snapD(dx * f.nx + dy * f.ny);
       mx = f.nx * dn; my = f.ny * dn;
     }
-    for (const r of s.refs) r.set([r.orig[0] + mx, r.orig[1] + my]);
+    if (s.singleWall && !shift && s.wallRails) {
+      // each corner of the moving wall slides along the wall it is attached to, so those walls just get longer or shorter
+      const f = Layout.wallFrame({ a: s.wallOrig.a, b: s.wallOrig.b, type: 'interior' });
+      const dn = mx * f.nx + my * f.ny;
+      s.jogs = s.jogs || {};
+      for (const e of s.wallRails) {
+        let q = [e.P[0] + f.nx * dn, e.P[1] + f.ny * dn];
+        if (e.rail) { const t = dn / (e.rail.dx * f.nx + e.rail.dy * f.ny); q = [e.P[0] + e.rail.dx * t, e.P[1] + e.rail.dy * t]; }
+        for (const r of e.refs) {
+          const goes = !e.par || (r.wall ? (r.self || r.side * dn > 0) : r.inW);
+          r.set(goes ? q : e.P);
+        }
+        if (e.par) {   // a wall in line with this one stays put: join the two lines with a short wall
+          const jog = s.jogs[e.key];
+          if (Math.abs(dn) >= 0.5) {
+            if (!jog) s.jogs[e.key] = Layout.addWall(plan, e.P, q, s.singleWall.type);
+            else { jog.a = [round1(e.P[0]), round1(e.P[1])]; jog.b = [round1(q[0]), round1(q[1])]; }
+          } else if (jog) { const k = plan.layout.walls.indexOf(jog); if (k >= 0) plan.layout.walls.splice(k, 1); delete s.jogs[e.key]; }
+        }
+      }
+    } else for (const r of s.refs) r.set([r.orig[0] + mx, r.orig[1] + my]);
     for (const it of s.items) { it.e.x = it.x + mx; it.e.y = it.y + my; }
     for (const o of s.opens) if (!o.e.wall) { o.e.x = o.x + mx; o.e.y = o.y + my; }
   },
@@ -18322,6 +18413,8 @@ const DK_HANDLE = 40.3125;   /* ANSI lock / strike centerline: 40-5/16" from the
 const DK_CONTACT_STYLES = [['recessed', 'Recessed'], ['surface', 'Surface'], ['wireless', 'Wireless']];
 
 /* 45.5 -> 45 1/2", 40.3125 -> 40 5/16" */
+/* feet and inches for heights people say in feet: 84 → 7', 78 → 6' 6" */
+function dkFt(v) { const t = Math.round((+v || 0) * 4) / 4, f = Math.floor(t / 12), i = t - f * 12; return f ? (i ? `${f}' ${dkIn(i)}` : `${f}'`) : dkIn(i); }
 function dkIn(v, unit = '"') {
   const n = Math.round(Math.abs(+v || 0) * 16), w = Math.floor(n / 16), r = n % 16, neg = +v < 0 && n ? '-' : '';
   if (!r) return `${neg}${w}${unit}`;
@@ -18594,8 +18687,8 @@ const DK_FRAMES = [['hm', 'Hollow metal'], ['alum', 'Aluminum storefront'], ['wo
 /* [id, name, how wires get there by default] */
 const DK_WALLS = [
   ['studs-wood', 'Sheetrock on wood studs', 'fish'], ['studs-metal', 'Sheetrock on metal studs', 'fish'], ['plaster', 'Plaster', 'fish'],
-  ['furred', 'Sheetrock over block', 'wiremold'], ['block', 'Block / CMU', 'wiremold'], ['concrete', 'Poured concrete', 'wiremold'],
-  ['brick', 'Brick', 'wiremold'], ['storefront', 'Glass / storefront', 'wiremold'],
+  ['furred', 'Sheetrock over block', 'wiremold'], ['block', 'Block / CMU', 'conduit'], ['concrete', 'Poured concrete', 'conduit'],
+  ['brick', 'Brick', 'conduit'], ['storefront', 'Glass / storefront', 'wiremold'],
 ];
 /* the three views: [id, name, icon] */
 const DK_VIEWS = [['door', 'Door side', 'Door'], ['wall', 'Inside the wall', 'Wall'], ['other', 'Other side', 'DkOther']];
@@ -18622,7 +18715,7 @@ const DoorKit = {
 
   /* ---------- the kit on a device ---------- */
   fresh() {
-    return { v: 1, door: { type: 'door-single', glass: 'solid', frame: 'hm', w: 36, h: 84, hinge: 'L', handle: DK_HANDLE }, wall: { mat: '', ceil: 108, ceilSrc: '' }, feed: 'up',
+    return { v: 1, door: { type: 'door-single', glass: 'solid', frame: 'hm', w: 36, h: 84, hinge: 'L', handle: DK_HANDLE }, wall: { mat: '', ceil: 108, ceilSrc: '', blocks: [] }, feed: 'up',
       readerMode: 'in', readerType: 'card-reader', lock: 'strike', alarm: null, extras: [], parts: [], routes: {},
       race: { method: '', wm: 'wm700', color: 'Ivory', ctype: 'emt', size: '3/4', sup: 'strap1' }, items: [], runs: [], runsEdited: false, ctrlFt: null, confirmed: false, src: '' };
   },
@@ -18669,6 +18762,24 @@ const DoorKit = {
     return false;
   },
   /* walls with nothing inside to run wires through */
+  /* cross studs (fire blocking) across the stud bays, as heights from the floor; none on a solid wall */
+  blocks(k) {
+    if (this.solid(k)) return [];
+    const C = this.geo(k).C, a = Array.isArray(k.wall.blocks) ? k.wall.blocks : [];
+    return [...new Set(a.map(Number).filter(v => Number.isFinite(v) && v >= 6 && v <= C - 3).map(v => Math.round(v * 4) / 4))].sort((x, y) => x - y);
+  },
+  /* concrete, block and brick: wire mold won't hold, so it's always conduit */
+  masonry(k) { return ['block', 'concrete', 'brick'].includes(k.wall.mat); },
+  /* put any wire mold on a masonry wall over to conduit (choices, drawn runs) */
+  noWiremold(k) {
+    if (!this.masonry(k)) return false;
+    let ch = false;
+    if (k.race && k.race.method === 'wiremold') { k.race.method = ''; ch = true; }
+    for (const o of Object.values(k.routes || {})) if (o && o.method === 'wiremold') { delete o.method; ch = true; }
+    for (const r of Array.isArray(k.runs) ? k.runs : []) if (r.m === 'wiremold') { r.m = 'conduit'; ch = true; }
+    if (k.plus && Array.isArray(k.plus.free)) for (const r of k.plus.free) if (r.m === 'wiremold') { r.m = 'conduit'; ch = true; }
+    return ch;
+  },
   solid(k) { return ['block', 'concrete', 'brick', 'storefront'].includes(k.wall.mat) || k.door.type === 'gate'; },
   /* which side of the wall a part mounts on: 'out' (door side), 'in' (other side) or 'frame' (seen from both) */
   side(p) { return this.info(p).face || 'out'; },
@@ -18753,6 +18864,7 @@ const DoorKit = {
   },
   /* keep the parts list in step with the door: add what is missing, drop what is gone, move parts the user never dragged */
   sync(k) {
+    this.noWiremold(k);
     const want = this.roles(k).map(r => ({ role: r, kind: this.kindOf(k, r) }));
     (k.extras || []).forEach((e, i) => want.push({ role: 'x:' + e.kind + ':' + e.id, kind: e.kind, n: i }));
     const old = new Map((k.parts || []).map(p => [p.role, p]));
@@ -18988,7 +19100,7 @@ const DoorKit = {
   /* ---------- install details: every part, where it goes, and how its wire gets there (for the install guide) ---------- */
   installSpec(d) {
     const k = this.ensure(d), t = DKRoute.totals(k), byPart = new Map(t.routes.map(r => [r.part.id, r]));
-    const way = r => !r ? '' : r.method === 'fish' ? 'fished inside the wall' : r.method === 'open' ? 'run exposed' : `in ${DKRoute.raceName(k, r.method, r.part)}`;
+    const way = r => !r ? '' : r.method === 'fish' ? 'fished inside the wall' : r.method === 'open' ? 'run exposed' : r.into ? `in ${DKRoute.raceName(k, r.method, r.part)} down to ${dkFt(r.into.y)}, ${DKRuns.fitName(k, r.method, r.into.fit).toLowerCase()} into the wall, then fished inside the wall` : `in ${DKRoute.raceName(k, r.method, r.part)}`;
     return {
       door: d.label || 'Door kit', doorType: this.doorInfo(k.door.type)[1], width: k.door.w, height: k.door.h, handle: DKPlace.handle(k),
       wall: k.wall.mat ? this.wallInfo(k.wall.mat)[1] : '', feed: DKRoute.feed(k), confirmed: !!k.confirmed,
@@ -19139,10 +19251,11 @@ const DKRoute = {
   /* ---------- settings ---------- */
   method(k, p) {
     const o = k.routes[p.id];
-    if (o && o.method) return o.method;
-    if (k.race.method) return k.race.method;
+    const ms = DoorKit.masonry(k), fix = m => ms && m === 'wiremold' ? 'conduit' : m;   /* wire mold won't hold on masonry */
+    if (o && o.method) return fix(o.method);
+    if (k.race.method) return fix(k.race.method);
     const w = DoorKit.wallInfo(k.wall.mat);
-    return w ? w[2] : 'fish';
+    return w ? fix(w[2]) : 'fish';
   },
   cableType(k, p) {
     if (DKPlace.wireless(p)) return null;
@@ -19377,7 +19490,9 @@ const DKRoute = {
         prevZ = pc.zone;
       }
       const ho = holes.get(p.id); if (ho) drills.unshift({ x: p.x, y: p.y, what: ho.what, through: true });
-      out.push({ part: p, method: m, cable, pts, tail, inches: len, drills, custom: this.custom(k, p), path: this.onFrame(k, p) ? this.path(k, p) : '' });
+      const into = this.surface(m) ? DKRuns.into(k, p) : null;
+      if (into) drills.unshift({ x: into.at[0], y: into.at[1], what: `Drill into the wall behind the ${m === 'wiremold' && into.fit === 'hole' ? 'wire mold' : DKRuns.fitName(k, m, into.fit)} at ${dkFt(into.y)} (line the holes up)`, into: true });
+      out.push({ part: p, method: m, cable, pts, tail, inches: len, drills, into, custom: this.custom(k, p), path: this.onFrame(k, p) ? this.path(k, p) : '' });
     }
     return out;
   },
@@ -19430,6 +19545,16 @@ const DKRoute = {
       if (r.method === 'fish') { if (box) add(boxes, 'Low-voltage mounting ring', 1); continue; }
       if (!this.surface(r.method)) { if (box) add(boxes, 'Surface back box', 1); continue; }
       const run = DKRuns.runOf(k, r.part), e = run ? DKRuns.end(k, run) : null, sp = this.raceSpec(k, r.method, r.part);
+      if (e && e.kind === 'into') {
+        /* the raceway stops partway: a fitting into the wall there, the part itself goes in the wall like a fished one */
+        const f = e.into.fit, sz = sp.size ? Conduit.sizeLabel(sp.size) : '';
+        if (r.method === 'wiremold') { if (f === 'box') add(boxes, `${sp.short} wire mold box + blank cover`, 1); else add(boxes, `${sp.short} wire mold end caps`, 1); }
+        else if (f === 'box') add(boxes, '4" square box + blank cover (into the wall)', 1);
+        else add(boxes, `${sz} LB conduit body w/ cover & gasket`, 1);
+        add(boxes, 'Bushings / grommets (into the wall)', 1);
+        if (box) add(boxes, 'Low-voltage mounting ring', 1);
+        continue;
+      }
       if (e && e.kind === 'through') {
         /* box on the raceway side, a hole through the wall, the part on the other side (on the wall or on its own box) */
         add(boxes, sp.kind === 'wm' ? `${sp.short} wire mold box + blank cover` : '4" square box + blank cover', 1);
@@ -19530,13 +19655,70 @@ const DKRuns = {
     }
     return out;
   },
-  /* where a run ends for a part: the part's meeting point on its own face, or the part itself straight through the wall */
-  attach(k, p, face) { return face === this.faceOf(p) ? this.lead(k, p).slice(-1)[0].slice() : [p.x, p.y]; },
+  /* ---------- partway into the wall: raceway from the ceiling down to a height, a fitting, then the wire fished inside ----------
+     k.routes[p.id].into = { y: inches from the floor, fit: 'lb' | 'box' (conduit) or 'hole' | 'box' (wire mold) } */
+  FITS: { conduit: [['lb', 'LB'], ['box', 'Box']], wiremold: [['hole', 'Hole in the back'], ['box', 'Box']] },
+  fitName(k, m, fit) {
+    const sp = DKRoute.raceSpec(k, m, null), sz = sp && sp.size ? Conduit.sizeLabel(sp.size) + ' ' : '';
+    if (m === 'wiremold') return fit === 'box' ? `${sp ? sp.short + ' ' : ''}wire mold box` : 'Hole cut in the back of the wire mold';
+    return fit === 'box' ? '4" square box' : `${sz}LB`;
+  },
+  /* can this part's wire come down in raceway and go into the wall partway? (hollow wall, part on the wall itself) */
+  canInto(k, p) {
+    if (DoorKit.solid(k) || !this.isSurf(k, p)) return false;
+    const A = this.lead(k, p).slice(-1)[0];
+    return !!A && DKRoute.zone(k, A[0], A[1]) === 'wall';
+  },
+  /* the range the into-the-wall point can sit in (inches from the floor) */
+  intoRange(k, p) {
+    const A = this.lead(k, p).slice(-1)[0], g = DoorKit.geo(k);
+    return DKRoute.feed(k) === 'down' ? [6, A[1] - 4] : [A[1] + 4, g.C - 6];
+  },
+  /* the setting as it stands: { y, fit, at: [x, y], A: where the wire meets the wall face } or null */
+  into(k, p) {
+    const o = k.routes[p.id]; if (!o || !o.into || !this.canInto(k, p)) return null;
+    const [lo, hi] = this.intoRange(k, p); if (hi < lo) return null;
+    const m = DKRoute.method(k, p), fits = (this.FITS[m] || []).map(f => f[0]);
+    const y = clamp(+o.into.y || 0, lo, hi), fit = fits.includes(o.into.fit) ? o.into.fit : fits[0];
+    const A = this.lead(k, p).slice(-1)[0];
+    return { y: Math.round(y * 4) / 4, fit, at: [A[0], Math.round(y * 4) / 4], A: A.slice() };
+  },
+  /* a good spot to go in: just past the lowest cross stud above the part (or the highest below it when wires come up from the floor) */
+  intoDefault(k, p) {
+    const A = this.lead(k, p).slice(-1)[0], [lo, hi] = this.intoRange(k, p), up = DKRoute.feed(k) === 'up';
+    const bl = DoorKit.blocks(k).filter(b => up ? b > A[1] : b < A[1]);
+    const y = bl.length ? (up ? Math.min(...bl) - 6 : Math.max(...bl) + 6) : (up ? A[1] + 24 : A[1] - 24);
+    return Math.round(clamp(y, lo, hi) * 4) / 4;
+  },
+  /* where a run ends for a part: the part's meeting point on its own face (or where it goes into the wall), or the part itself straight through the wall */
+  attach(k, p, face) {
+    if (face !== this.faceOf(p)) return [p.x, p.y];
+    const I = this.into(k, p); if (I) return I.at.slice();
+    return this.lead(k, p).slice(-1)[0].slice();
+  },
+  /* after the into-the-wall point moves (or goes away): the part's drawn run ends at the new spot */
+  reend(k, p) {
+    if (!k.runsEdited) return;
+    const r = this.runOf(k, p); if (!r || r.face !== this.faceOf(p)) return;
+    const T = this.attach(k, p, r.face), P = r.pts;
+    if (this.same(P[P.length - 1], T)) return;
+    const P0 = P.map(q => q.slice());
+    const i = this.segAt(P, T);
+    if (i >= 0) r.pts = DKRoute.simplify([...P.slice(0, i + 1).map(q => q.slice()), T]);       /* shorter: cut it there */
+    else r.pts = DKRoute.simplify(DKRoute.square([...P.map(q => q.slice()), T]));              /* longer: carry on to it */
+    this.remapFits(r, P0);
+    if (this.check(k, r)) {                                                                    /* can't reach it cleanly: draw a fresh branch */
+      r.pts = P0;
+      if (!this.kids(k, r.id).length) { k.runs.splice(k.runs.indexOf(r), 1); this.attachNew(k, p); } else r.to = null;
+    }
+    this.settle(k, r.id);
+  },
   /* how a run ends: a box behind the part, the frame, straight through the wall, or nothing yet */
   end(k, r) {
     const p = r.to && k.parts.find(q => q.id === r.to);
     if (!p) return { kind: 'open', part: null };
     if (r.face !== this.faceOf(p)) return { kind: 'through', part: p };
+    const I = this.into(k, p); if (I) return { kind: 'into', part: p, into: I };
     return { kind: DoorKit.info(p).box || DKRoute.zone(k, p.x, p.y) === 'wall' ? 'box' : 'frame', part: p };
   },
   canThrough(k, p) { return !DKRoute.onFrame(k, p) && DKRoute.zone(k, p.x, p.y) === 'wall'; },
@@ -19546,14 +19728,15 @@ const DKRuns = {
     const runs = [], rootY = this.rootY(k), up = DKRoute.feed(k) === 'up';
     for (const p of k.parts) {
       if (!this.isSurf(k, p)) continue;
-      const P = DKRoute.pts(k, p), L = this.lead(k, p), a = L.length - 1;
-      /* from the meeting point out to the ceiling / floor line */
-      const W = [L[a].slice()];
+      const P = DKRoute.pts(k, p), L = this.lead(k, p), a = L.length - 1, I = this.into(k, p), S0 = I ? I.at : L[a];
+      /* from the meeting point (or where it comes out of the wall) out to the ceiling / floor line */
+      let W = [S0.slice()];
       let started = false;
       for (let i = 0; i < P.length; i++) {
-        if (!started) { if (this.same(P[i], L[a]) || (i > 0 && this.onSeg(L[a], P[i - 1], P[i]))) { started = true; if (!this.same(P[i], L[a])) W.push(P[i].slice()); } continue; }
+        if (!started) { if (this.same(P[i], S0) || (i > 0 && this.onSeg(S0, P[i - 1], P[i]))) { started = true; if (!this.same(P[i], S0)) W.push(P[i].slice()); } continue; }
         W.push(P[i].slice());
       }
+      if (!started && I) { W = [S0.slice(), [S0[0], rootY]]; started = true; }              /* above the head run: straight up */
       if (!started) continue;
       /* clip the last stretch at the ceiling (or floor) line */
       const last = W[W.length - 1];
@@ -19607,6 +19790,7 @@ const DKRuns = {
   ensure(k) {
     if (!k.runsEdited) return this.auto(k);
     if (!Array.isArray(k.runs)) k.runs = [];
+    DoorKit.noWiremold(k);
     const ids = new Set(k.runs.map(r => r.id));
     /* a branch whose parent is gone goes too; a run whose part is gone stays, open */
     let changed = true;
@@ -19765,6 +19949,7 @@ const DKRuns = {
     const r = this.runOf(k, p); if (!r) return null;
     const through = r.face !== this.faceOf(p);
     const out = through ? [[p.x, p.y]] : this.lead(k, p).map(q => q.slice());
+    const I = !through && this.into(k, p); if (I) out.push(I.at.slice());
     let cur = r, from = r.pts.length - 1, guard = 0;
     while (cur && guard++ < 40) {
       for (let i = from; i >= 0; i--) out.push(cur.pts[i].slice());
@@ -19842,15 +20027,34 @@ const DKRuns = {
       });
       const thr = this.holes(k).filter(h => h.run.face === face).map(h => `through the wall to the ${String(DoorKit.partName(h.part)).toLowerCase()} at ${dkIn(h.y)}`);
       for (const t of this.lbThrough(k)) { const pr = this.byId(k, t.run.parent); if (pr && pr.face === face) thr.push(`LB through the wall at ${dkIn(t.y)} to the ${face === 'door' ? 'other' : 'door'} side`); }
+      for (const r of this.ensure(k)) { if (r.face !== face) continue; const e = this.end(k, r); if (e.kind === 'into') thr.push(`down to ${dkFt(e.into.y)}, ${this.fitName(k, r.m, e.into.fit).toLowerCase()} into the wall, fished inside to the ${String(DoorKit.partName(e.part)).toLowerCase()}`); }
       out.push({ face, text: (face === 'door' ? 'Door side: ' : 'Other side: ') + [...bits, ...thr].join('; ') });
     }
     out.push(...DKPlus.summary(k));
     return out;
   },
+  /* wires inside the wall that a cross stud (blocking) is in the way of: [{ part, y }] */
+  blocked(k) {
+    const bl = DoorKit.blocks(k); if (!bl.length || DoorKit.solid(k)) return [];
+    const out = [];
+    for (const r of DKRoute.plan(k)) {
+      const inside = r.method === 'fish' ? r.pts : r.into ? [r.into.A, r.into.at] : null;
+      if (!inside) continue;
+      let hit = null;
+      for (let i = 1; i < inside.length && hit == null; i++) {
+        const a = inside[i - 1], c = inside[i]; if (!DKRoute.vert(a, c)) continue;
+        const lo = Math.min(a[1], c[1]), hi = Math.max(a[1], c[1]);
+        const y = bl.find(b => b > lo + 0.25 && b < hi - 0.25 && DKRoute.zone(k, a[0], b) === 'wall'); if (y != null) hit = y;
+      }
+      if (hit != null) out.push({ part: r.part, y: hit });
+    }
+    return out;
+  },
   /* problems to fix before the kit can be confirmed */
   issues(k) {
-    if (!k.runsEdited) return [];
     const out = [];
+    for (const b of this.blocked(k)) out.push({ key: 'block:' + b.part.id, part: b.part.id, text: `${DoorKit.partName(b.part)}: a cross stud at ${dkFt(b.y)} is in the way inside the wall` });
+    if (!k.runsEdited) return out;
     for (const p of k.parts) if (this.isSurf(k, p) && !this.runOf(k, p)) out.push({ key: 'run:' + p.id, part: p.id, text: `${DoorKit.partName(p)}: not connected to the raceway` });
     for (const r of this.list(k)) if (!r.to && !this.kids(k, r.id).length) out.push({ key: 'open:' + r.id, text: 'A raceway run doesn’t end at a part' });
     return out;
@@ -19929,8 +20133,26 @@ const DKArt = {
       s += stud(side * (edge - 6), H + f + 7.5, g.C - 3);
     }
     s += `<rect x="${-edge - 3}" y="${Y(H + f + 7.5)}" width="${2 * edge + 6}" height="7.5" fill="${fill}" stroke="${line}" stroke-width=".25"/><path d="M${-edge - 3} ${Y(H + f + 3.75)}h${2 * edge + 6}" stroke="${line}" stroke-width=".2"/>`;
+    /* cross studs (fire blocking) across the bays */
+    for (const y of DoorKit.blocks(k)) {
+      const spans = y > H + f + 7.5 ? [[b.x0, b.x1]] : [[b.x0, -edge - 3], [edge + 3, b.x1]];
+      for (const [x0, x1] of spans) if (x1 - x0 > 1) s += `<rect class="dk-block" x="${x0}" y="${Y(y + 0.75)}" width="${x1 - x0}" height="1.5" fill="${fill}" stroke="${line}" stroke-width=".25"/>`;
+      s += `<text x="${b.x0 + 1.5}" y="${Y(y + 2.2)}" class="dk-blocktag" font-size="1.9">Cross stud ${esc(dkFt(y))}</text>`;
+    }
     if (mat === 'plaster') s += `<rect x="${b.x0}" y="${Y(g.C)}" width="${b.x1 - b.x0}" height="${g.C}" fill="none" stroke="#c2b9a8" stroke-width=".15" stroke-dasharray=".6 1.2" opacity=".6"/>`;
     if (mat === 'furred') s = `<rect x="${b.x0}" y="${Y(g.C)}" width="${b.x1 - b.x0}" height="${g.C}" fill="url(#${P}-block)" opacity=".75"/>` + s.replace(/width="1\.5"/g, 'width="0.9"');
+    return s;
+  },
+
+  /* the cross studs, seen through the wall from either side (big view and the crew's picture) */
+  blocksFace(k, b, Y, g) {
+    const n = this.n, edge = g.half + g.f;
+    let s = '';
+    for (const y of DoorKit.blocks(k)) {
+      const spans = y > g.H + g.f + 1 ? [[b.x0, b.x1]] : [[b.x0, -edge - 1], [edge + 1, b.x1]];
+      for (const [x0, x1] of spans) if (x1 - x0 > 1) s += `<path class="dk-blockline" d="M${n(x0)} ${n(Y(y))}H${n(x1)}"/>`;
+      s += `<text x="${n(b.x0 + 1.2)}" y="${n(Y(y) - 0.9)}" class="dk-blocktag face" font-size="1.7">Cross stud inside · ${esc(dkFt(y))}</text>`;
+    }
     return s;
   },
 
@@ -20365,11 +20587,25 @@ const DKArt = {
     const ends = [];
     for (const r of DKRuns.ensure(k)) {
       const e = DKRuns.end(k, r); if (!e.part) continue;
+      if (r.face === face && e.kind === 'into') { ends.push({ p: e.part, sp: DKRoute.raceSpec(k, r.m, e.part), into: e.into, leg: r.pts[r.pts.length - 2] || null }); continue; }
       if (r.face === face && (e.kind === 'box' || e.kind === 'through')) ends.push({ p: e.part, sp: DKRoute.raceSpec(k, r.m, e.part), through: e.kind === 'through', blank: e.kind === 'through' });
       else if (e.kind === 'through' && DKRuns.faceOf(e.part) === face) ends.push({ p: e.part, sp: DKRoute.raceSpec(k, r.m, e.part), hole: true });
     }
     for (const x of ends) {
       const p = x.p, sp = x.sp;
+      if (x.into) {
+        /* the raceway stops here and the wire goes into the wall: the fitting, a hole marker, then a dashed wire inside down to the part */
+        const D = x.into.at, A = x.into.A, th = this.raceThick(sp), leg = x.leg || [D[0], D[1] + 1], col = this.raceColor(k, sp);
+        boxes += `<path class="dk-inwire" d="M${n(D[0])} ${n(Y(D[1]))}L${n(A[0])} ${n(Y(A[1]))}"><title>Fished inside the wall</title></path>`;
+        if (sp.kind === 'wm') boxes += x.into.fit === 'box'
+          ? `<g class="dk-wmbox"><rect x="${n(D[0] - 2.4)}" y="${n(Y(D[1] + 2.4))}" width="4.8" height="4.8" rx=".5" fill="${col}"/><rect x="${n(D[0] - 2.4)}" y="${n(Y(D[1] + 2.4))}" width="4.8" height="4.8" rx=".5" fill="none" stroke="#00000030" stroke-width=".15"/></g>`
+          : `<g class="dk-wmend"><rect x="${n(D[0] - th * 0.62)}" y="${n(Y(D[1]) - 0.35)}" width="${n(th * 1.24)}" height=".9" rx=".3" fill="${col}" stroke="#00000035" stroke-width=".1"/></g>`;
+        else boxes += x.into.fit === 'box'
+          ? `<g class="dk-jbox"><rect x="${n(D[0] - 2.25)}" y="${n(Y(D[1]) - 2.25)}" width="4.5" height="4.5" rx=".3" fill="url(#${P}-alum)"/><rect x="${n(D[0] - 1.9)}" y="${n(Y(D[1]) - 1.9)}" width="3.8" height="3.8" rx=".25" fill="none" stroke="#00000035" stroke-width=".12"/></g>`
+          : this.body(P, Y, D, leg, null, th, 'LB');
+        boxes += `<g class="dk-thru sm" transform="translate(${n(D[0])} ${n(Y(D[1]))}) scale(.62)"><title>Into the wall here</title><circle r="1.15"/><path d="M-.6 0h1.2M0 -.6v1.2"/></g>`;
+        continue;
+      }
       if (x.hole) {
         /* on the part's side: the hole it sits over (and its own box if it's mounted on one) */
         if (p.mountOn === 'box') boxes += `<g class="dk-cbox"><rect x="${n(p.x - 2.25)}" y="${n(Y(p.y + 2.25))}" width="4.5" height="4.5" rx=".4" fill="#c9cfd6"/></g>`;
@@ -20378,7 +20614,7 @@ const DKArt = {
       }
       if (x.through) boxes += `<g class="dk-thru" transform="translate(${n(p.x)} ${n(Y(p.y) - 3.3)})"><title>Through the wall to the ${esc(DoorKit.partName(p))}</title><circle r="1.15"/><path d="M-.6 0h1.2M0 -.6v1.2"/></g>`;
     }
-    for (const x of ends.filter(x => !x.hole)) {
+    for (const x of ends.filter(x => !x.hole && !x.into)) {
       const p = x.p, sp = x.sp;
       boxes += sp.kind === 'wm'
         ? `<g class="dk-wmbox"><rect x="${n(p.x - 2.4)}" y="${n(Y(p.y + 2.4))}" width="4.8" height="4.8" rx=".5" fill="${this.raceColor(k, sp)}"/><rect x="${n(p.x - 2.4)}" y="${n(Y(p.y + 2.4))}" width="4.8" height="4.8" rx=".5" fill="none" stroke="#00000030" stroke-width=".15"/></g>`
@@ -20464,7 +20700,7 @@ const DKArt = {
       lines += `<path class="dk-wire${DKRoute.surface(r.method) ? ' inrace' : ''}${dim}${editing === r ? ' edit' : ''}" d="${d}" stroke="${col}" style="--c:${col}" filter="url(#${P}-flow)"/>`;
       if (o.big) for (let i = 1; i < r.pts.length; i++) lines += `<path class="dk-whit" data-rw="${r.part.id}" data-seg="${i - 1}" d="M${this.n(r.pts[i - 1][0])} ${this.n(Y(r.pts[i - 1][1]))}L${this.n(r.pts[i][0])} ${this.n(Y(r.pts[i][1]))}"/>`;
       const info = DoorKit.info(r.part), p = r.part;
-      if (info.box) boxes += r.method === 'fish' ? `<rect class="dk-box" x="${p.x - 1.25}" y="${Y(p.y + 2.1)}" width="2.5" height="4.2" rx=".2"/>`
+      if (info.box) boxes += r.method === 'fish' || r.into ? `<rect class="dk-box" x="${p.x - 1.25}" y="${Y(p.y + 2.1)}" width="2.5" height="4.2" rx=".2"/>`
         : `<rect class="dk-sbox" x="${p.x - 1.5}" y="${Y(p.y + 2.5)}" width="3" height="5" rx=".4" fill="${r.method === 'wiremold' ? this.raceColor(k, DKRoute.raceSpec(k, 'wiremold')) : '#b9c0c8'}" filter="url(#${P}-soft)"/>`;
       for (const dr of r.drills) drills += `<g class="dk-drill" transform="translate(${this.n(dr.x)} ${this.n(Y(dr.y))})"><title>${esc(dr.what)}</title><circle r=".75"/><path d="M-.45 0h.9M0 -.45v.9"/></g>`;
       if (o.big && !o.lay) {
@@ -20531,6 +20767,7 @@ const DKArt = {
       <rect x="${b.x0}" y="${Y(0)}" width="${b.x1 - b.x0}" height="${below ? 1.2 : 3}" fill="url(#${P}-floor)"/>
       <g class="dk-structure">${this.structure(k, P, b, Y, g)}</g>
       <g class="dk-wallface">${this.wallFace(k, P, b, Y, g)}</g>
+      <g class="dk-blocksface">${mode !== 'wall' && o.big ? this.blocksFace(k, b, Y, g) : ''}</g>
       ${this.ceiling(k, P, b, Y, g, wall)}
       <g class="dk-doorg">${this.door(k, P, Y, g)}</g>
       <g class="dk-xf">${mode !== 'wall' ? DKPlus.under(k, P, Y, o) : ''}</g>
@@ -20919,7 +21156,7 @@ const DKPanel = {
     let route = '';
     if (DKRoute.cableType(k, p)) {
       const r = DKRoute.plan(k).find(x => x.part.id === p.id), m = r ? r.method : 'fish', surf = DKRoute.surface(m);
-      const ways = DoorKit.solid(k) ? DK_METHODS.filter(x => x[0] !== 'fish') : DK_METHODS;
+      const ways = this.ways(k);
       /* where its raceway ends, and how a part reached through the wall is mounted */
       let race = '';
       if (surf) {
@@ -20928,7 +21165,8 @@ const DKPanel = {
           : e.kind === 'through' ? `<p class="dk-note">Raceway on the <b>${side.toLowerCase()}</b>, into a box, then <b>through the wall</b> (${esc(dkIn(DKRuns.thick(k)))}) to this part.</p><div class="dk-fl"><span>Mounted on</span>${this.seg('mount:' + p.id, [['wall', 'Straight to the wall'], ['box', 'On a box']], p.mountOn === 'box' ? 'box' : 'wall')}</div>`
           : `<p class="dk-note">Raceway on the ${side.toLowerCase()}${e.kind === 'box' ? ', into a box behind it' : ''}${k.runsEdited ? ' (drawn by hand)' : ''}.</p>`;
       }
-      route = `<div class="dk-fl"><span>Gets there by</span>${this.seg('route:' + p.id, ways, m)}</div>${race}
+      if (surf && DKRuns.into(k, p)) race = '';
+      route = `${this.blockedHtml(k, p)}<div class="dk-fl"><span>Gets there by</span>${this.seg('route:' + p.id, ways, m)}</div>${race}${this.intoHtml(k, p, m)}
         ${r && r.path ? `<div class="dk-fl"><span>Wire leaves the ${p.kind === 'elock' ? 'power transfer' : 'part'}</span>${this.seg('rpath:' + p.id, [['frame', 'Up through the frame'], ['bay', surf ? 'Out the side, right here' : 'Into the wall bay, right here']], r.path)}</div>` : ''}
         <label class="dk-fl"><span>Cable</span><select class="inp sm" data-dkcable="${p.id}">${cableOptGroups(DKRoute.cableType(k, p))}</select></label>
         ${r ? `<p class="dk-note">${Math.ceil(r.inches / 12 + 1)} ft from the part to ${DKRoute.feed(k) === 'down' ? 'below the floor' : 'above the ceiling'} (with a 1 ft loop)${DoorKit.ctrl(k).ft ? ` + ${DoorKit.ctrl(k).ft} ft to the controller` : ''}.${r.drills.length ? ' ' + esc([...new Set(r.drills.map(x => x.what))].join('; ')) + '.' : ''}</p>` : ''}
@@ -20973,6 +21211,50 @@ const DKPanel = {
   /* the view to draw: Inside the wall falls back to Door side on a solid wall */
   fixView(k) { if (!DoorKit.viewOk(k, this.view)) this.view = 'door'; return this.view; },
   leaves2(k) { return DoorKit.leaves(k) === 2; },
+  /* the ways a wire can get to a part on this wall */
+  ways(k) {
+    let w = DK_METHODS;
+    if (DoorKit.solid(k)) w = w.filter(x => x[0] !== 'fish');
+    if (DoorKit.masonry(k)) w = w.filter(x => x[0] !== 'wiremold');
+    return w;
+  },
+  /* cross studs (fire blocking) in the stud bays: a wire fished from above can't get past one */
+  blocksHtml(k) {
+    if (DoorKit.solid(k)) return '';
+    const bl = DoorKit.blocks(k);
+    return `<div class="dk-fl col dk-blk"><span>Cross studs inside the wall</span>
+      <div class="dk-bchips">${bl.map(y => `<span class="dk-bchip">${ic('Wall')}<b>${esc(dkFt(y))}</b><button type="button" class="dk-bx" data-dkbdel="${y}" aria-label="Remove the cross stud at ${esc(dkFt(y))}">${ic('X')}</button></span>`).join('')}
+        <span class="dk-badd"><input class="inp sm" id="dk-badd" inputmode="decimal" placeholder="${bl.length ? 'Another, e.g. 4\'' : 'Height, e.g. 7\''}" aria-label="Cross stud height"><button type="button" class="btn sm" id="dk-badd-go">${ic('Plus')}<span>Add</span></button></span></div>
+      <small>Blocking across the stud bays. A wire fished down from the ceiling can't get past one, so it comes down in raceway first.</small></div>`;
+  },
+  /* a part's wire: raceway partway, then into the wall (hollow walls) */
+  intoHtml(k, p, m) {
+    if (!DKRoute.surface(m) || !DKRuns.canInto(k, p)) return '';
+    const I = DKRuns.into(k, p), [lo, hi] = DKRuns.intoRange(k, p);
+    if (hi < lo) return '';
+    const wseg = (name, list, cur) => this.seg(name, list, cur).replace('class="dk-seg"', 'class="dk-seg wrap"');
+    let s = `<div class="dk-fl"><span>The ${m === 'wiremold' ? 'wire mold' : 'conduit'} goes</span>${wseg('into:' + p.id, [['', 'All the way to the part'], ['on', 'Partway, then into the wall']], I ? 'on' : '')}</div>`;
+    if (!I) return s;
+    const from = DKRoute.feed(k) === 'down' ? 'floor' : 'ceiling';
+    s += `<div class="dk-intorow"><label class="dk-fl"><span>Into the wall at</span><span class="dk-step"><button type="button" class="dk-sb" data-dkinto="${p.id}:-1" aria-label="Lower">−</button><input class="inp sm" data-dkintoy="${p.id}" inputmode="decimal" value="${esc(dkFt(I.y))}" aria-label="Into the wall at"><button type="button" class="dk-sb" data-dkinto="${p.id}:1" aria-label="Higher">+</button></span><small>${esc(dkFt(lo))} to ${esc(dkFt(hi))} from the floor</small></label>
+      <div class="dk-fl"><span>${m === 'wiremold' ? 'Goes in through' : 'Fitting'}</span>${wseg('intofit:' + p.id, DKRuns.FITS[m], I.fit)}</div></div>
+      <p class="dk-note dk-intonote">${ic('Wall')}<span>${esc(DKRoute.raceName(k, m, p))} from the ${from} ${DKRoute.feed(k) === 'down' ? 'up' : 'down'} to <b>${esc(dkFt(I.y))}</b>, ${esc(DKRuns.fitName(k, m, I.fit).toLowerCase())} into the wall${m === 'wiremold' && I.fit === 'hole' ? ' with a matching hole drilled behind it' : ''}, then the wire is fished inside the wall to the part.</span></p>`;
+    return s;
+  },
+  /* a cross stud is in this part's way: one tap brings the wire down past it in raceway */
+  blockedHtml(k, p) {
+    const b = DKRuns.blocked(k).find(x => x.part.id === p.id); if (!b) return '';
+    return `<div class="dk-note warn dk-blkw">${ic('AlertTriangle')}<span>A cross stud at <b>${esc(dkFt(b.y))}</b> is in the way inside the wall.</span>
+      <div class="dk-blkfix"><button type="button" class="btn sm" data-dkunblock="${p.id}:wiremold">Wire mold down past it</button><button type="button" class="btn sm" data-dkunblock="${p.id}:conduit">Conduit down past it</button></div></div>`;
+  },
+  /* bring a part's wire down in raceway past the cross stud, then into the wall (or all the way, when the part is right under it) */
+  unblock(k, p, m) {
+    k.routes[p.id] = { ...k.routes[p.id], method: m };
+    DKRoute.reset(k, p);
+    const y = DKRuns.intoDefault(k, p), A = DKRuns.lead(k, p).slice(-1)[0];
+    if (DKRuns.canInto(k, p) && Math.abs(y - A[1]) >= 4) k.routes[p.id].into = { y, fit: DKRuns.FITS[m][0][0] }; else delete k.routes[p.id].into;
+    if (k.runsEdited) { if (DKRuns.runOf(k, p)) DKRuns.reend(k, p); else DKRuns.attachNew(k, p); }
+  },
   /* the wall on the map this door is in */
   wallNote(k) {
     const w = DoorKit.wallOf(k, Editor.plan), m = DoorKit.matOfWall(w);
@@ -20985,14 +21267,16 @@ const DKPanel = {
   wallPicker(k) {
     const m = k.race.method || '';
     return `<div class="dk-pick">
-      <div class="dk-fl col"><span>Wall around the door</span><div class="dk-wgrid">${DK_WALLS.map(([id, n, how]) => `<button class="dk-wt${k.wall.mat === id ? ' on' : ''}" data-dkwall="${id}"><i class="dk-sw sw-${id}"></i><span>${esc(n)}</span><small>${how === 'fish' ? 'Wires inside the wall' : 'Wires on the face'}</small></button>`).join('')}</div></div>
+      <div class="dk-fl col"><span>Wall around the door</span><div class="dk-wgrid">${DK_WALLS.map(([id, n, how]) => `<button class="dk-wt${k.wall.mat === id ? ' on' : ''}" data-dkwall="${id}"><i class="dk-sw sw-${id}"></i><span>${esc(n)}</span><small>${how === 'fish' ? 'Wires inside the wall' : how === 'conduit' ? 'Conduit on the face' : 'Wires on the face'}</small></button>`).join('')}</div></div>
       ${this.wallNote(k)}
+      ${this.blocksHtml(k)}
       ${k.rooms && k.rooms.length ? `<p class="dk-note">From the drawing: ${esc(k.rooms.join(' / '))}.</p>` : ''}
       <div class="dk-two"><label class="dk-fl"><span>Ceiling height</span><span class="dk-num"><input class="inp sm" id="dk-ceil" inputmode="decimal" value="${Math.round(k.wall.ceil / 12 * 100) / 100}"><em>ft</em></span></label>
         <label class="dk-fl"><span>Wall thickness</span><span class="dk-num"><input class="inp sm" id="dk-thick" inputmode="decimal" value="${esc(dkIn(DKRuns.thick(k), ''))}"><em>in</em></span></label>
         ${this.ctrlField(k)}</div>
       <div class="dk-fl"><span>Wires come from</span>${this.seg('feed', [['up', 'Above (ceiling)'], ['down', 'Below (floor / basement)']], DKRoute.feed(k))}</div>
-      <div class="dk-fl"><span>All parts get there by</span>${this.seg('method', [['', 'Best for this wall'], ...DK_METHODS], m)}</div>
+      <div class="dk-fl"><span>All parts get there by</span>${this.seg('method', [['', 'Best for this wall'], ...this.ways(k)], m)}</div>
+      ${DoorKit.masonry(k) ? `<p class="dk-note">${ic('AlertTriangle')} Wire mold won't hold on ${esc(DoorKit.wallInfo(k.wall.mat)[1].toLowerCase())}, so this door uses conduit.</p>` : ''}
       ${this.racePicker(k)}
       ${this.totalsHtml(k)}
     </div>`;
@@ -21115,7 +21399,15 @@ const DKPanel = {
     hero.querySelectorAll('[data-dkset]').forEach(b => b.onclick = () => {
       const n = b.dataset.dkset, v = b.dataset.v;
       if (n.startsWith('mount:')) { const p = k.parts.find(q => q.id === n.slice(6)); if (p) { if (v === 'box') p.mountOn = 'box'; else delete p.mountOn; } save(); return; }
-      if (n.startsWith('route:')) { const pid = n.slice(6); k.routes[pid] = { ...k.routes[pid], method: v }; save(); return; }
+      if (n.startsWith('route:')) { const pid = n.slice(6), p = k.parts.find(q => q.id === pid); k.routes[pid] = { ...k.routes[pid], method: v }; if (p && k.routes[pid].into) { if (!DKRoute.surface(v)) delete k.routes[pid].into; else { const f = DKRuns.FITS[v].map(x => x[0]); if (!f.includes(k.routes[pid].into.fit)) k.routes[pid].into.fit = f[0]; } DKRuns.reend(k, p); } save(); return; }
+      if (n.startsWith('into:')) {
+        const pid = n.slice(5), p = k.parts.find(q => q.id === pid); if (!p) return;
+        const m = DKRoute.method(k, p);
+        if (v) k.routes[pid] = { ...k.routes[pid], into: { y: DKRuns.intoDefault(k, p), fit: (k.routes[pid] && k.routes[pid].into && k.routes[pid].into.fit) || DKRuns.FITS[m][0][0] } };
+        else if (k.routes[pid]) delete k.routes[pid].into;
+        DKRuns.reend(k, p); save(); return;
+      }
+      if (n.startsWith('intofit:')) { const pid = n.slice(8); if (k.routes[pid] && k.routes[pid].into) { k.routes[pid].into.fit = v; save(); } return; }
       if (n.startsWith('rpath:')) { const pid = n.slice(6), p = k.parts.find(q => q.id === pid); k.routes[pid] = { ...k.routes[pid], path: v }; if (p) DKRoute.reset(k, p); save(); return; }
       if (n.startsWith('style:')) { const p = k.parts.find(q => q.id === n.slice(6)); if (p) { p.style = v; p.moved = false; DKRoute.reset(k, p); } save(); toast(v === 'wireless' ? 'Wireless contact: rides the door face, no cable' : v === 'surface' ? 'Surface contact: on the frame face, magnet on the door' : 'Recessed contact: in the frame, magnet in the door'); return; }
       if (n === 'feed') { if (DKRoute.feed(k) !== v) { k.feed = v; const had = Object.values(k.routes).some(r => r.pts); DKRoute.resetAll(k); save(); toast(v === 'down' ? 'Wires now head down to below the floor' + (had ? ' (shaped wires were reset)' : '') : 'Wires now head up into the ceiling' + (had ? ' (shaped wires were reset)' : '')); } return; }
@@ -21127,6 +21419,24 @@ const DKPanel = {
     });
     const wIn = $h('#dk-w'); if (wIn) wIn.onchange = () => { const v = +wIn.value; if (v >= 18 && v <= 240) { k.door.w = v; save(); } else toast('Door width: 18" to 240"'); };
     hero.querySelectorAll('[data-dkwall]').forEach(b => b.onclick = () => { k.wall.mat = b.dataset.dkwall; k.wall.matSrc = 'user'; delete k.wall.wt; k.race.method = ''; save(); });
+    /* into the wall: height box and steps */
+    const setInto = (pid, y) => { const p = k.parts.find(q => q.id === pid), o = k.routes[pid]; if (!p || !o || !o.into) return; const [lo, hi] = DKRuns.intoRange(k, p); o.into.y = Math.round(clamp(y, lo, hi) * 4) / 4; DKRuns.reend(k, p); save(); };
+    hero.querySelectorAll('[data-dkintoy]').forEach(inp => inp.onchange = () => { const v = DoorKit.ceilIn(inp.value); if (v == null) { toast(`Type a height, like 6' 6" or 78"`); Side.renderDevice(true); return; } setInto(inp.dataset.dkintoy, v); });
+    hero.querySelectorAll('[data-dkinto]').forEach(b => b.onclick = () => { const [pid, dir] = b.dataset.dkinto.split(':'), o = k.routes[pid]; if (o && o.into) setInto(pid, (+o.into.y || 0) + (+dir) * 1); });
+    hero.querySelectorAll('[data-dkunblock]').forEach(b => b.onclick = () => { const [pid, m] = b.dataset.dkunblock.split(':'), p = k.parts.find(q => q.id === pid); if (!p) return; this.unblock(k, p, m); save(); const I = DKRuns.into(k, p); toast(I ? `${m === 'wiremold' ? 'Wire mold' : 'Conduit'} down to ${dkFt(I.y)}, then into the wall` : `${m === 'wiremold' ? 'Wire mold' : 'Conduit'} all the way to the ${DoorKit.partName(p).toLowerCase()}`); });
+    /* cross studs */
+    const addBlock = () => {
+      const inp = $h('#dk-badd'); if (!inp) return;
+      const v = DoorKit.ceilIn(inp.value), C = DoorKit.geo(k).C;
+      if (v == null || v < 6 || v > C - 3) { toast(`Cross stud height: between 6" and ${dkFt(C - 3)}, like 7'`); return; }
+      k.wall.blocks = [...DoorKit.blocks(k), v];
+      save();
+      const bl = DKRuns.blocked(k);
+      if (bl.length) toast(`${bl.length === 1 ? DoorKit.partName(bl[0].part) + ' is' : bl.length + ' wires are'} blocked by it`, { ms: 8000, action: 'Bring down past it', onAction: () => { const m = DKRoute.surface(k.race.method) ? k.race.method : 'wiremold'; for (const b of DKRuns.blocked(k)) this.unblock(k, b.part, m); save(); } });
+    };
+    const ba = $h('#dk-badd-go'); if (ba) ba.onclick = addBlock;
+    const bi = $h('#dk-badd'); if (bi) bi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addBlock(); } };
+    hero.querySelectorAll('[data-dkbdel]').forEach(b => b.onclick = () => { const y = +b.dataset.dkbdel; k.wall.blocks = DoorKit.blocks(k).filter(v => Math.abs(v - y) > 0.01); save(); });
     const uw = $h('#dk-usewall'); if (uw) uw.onclick = () => { const w = DoorKit.wallOf(k, Editor.plan); if (w && DoorKit.takeWall(k, w)) { k.race.method = ''; save(); } };
     const ce = $h('#dk-ceil'); if (ce) ce.onchange = () => { const v = DoorKit.ceilIn(ce.value.includes("'") || ce.value.includes('"') ? ce.value : ce.value + "'"); if (v && v >= 84 && v <= 360) { k.wall.ceil = v; k.wall.ceilSrc = 'user'; save(); } else toast("Ceiling height: 7 to 30 ft"); };
     const ct = $h('#dk-ctrl'); if (ct) ct.onchange = () => {
