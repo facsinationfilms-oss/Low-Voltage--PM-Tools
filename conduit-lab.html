@@ -42,7 +42,24 @@ button { font: inherit; color: inherit; }
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .tabs .n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--warn); color: #1b1203; font-size: 11px; display: grid; place-items: center; }
 .tabs .n.ok { background: rgba(52,211,153,.2); color: var(--ok); }
+@media (min-width: 861px) { .tabs { flex-wrap: wrap; overflow-x: visible; row-gap: 0; } .tabs button { padding: 0 9px; } }
 .pane { flex: 1; overflow-y: auto; padding: 14px; overscroll-behavior: contain; }
+.dd { margin: 8px 0; border: 1px solid var(--line-2); border-radius: 12px; background: rgba(255,255,255,.03); overflow: hidden; transition: border-color .15s, background .15s; }
+.dd > summary { list-style: none; min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 12px; cursor: pointer; font-weight: 700; color: var(--text); user-select: none; }
+.dd > summary::-webkit-details-marker { display: none; }
+.dd > summary:hover { background: rgba(255,255,255,.04); }
+.dd > summary .hint { margin-left: auto; text-align: right; }
+.dd > summary .chev { color: var(--muted); transition: transform .2s; }
+.dd[open] { border-color: rgba(42,175,207,.5); background: rgba(42,175,207,.05); }
+.dd[open] > summary .chev { transform: rotate(180deg); }
+.dd .opts { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 6px; border-top: 1px solid var(--line); animation: popIn .16s cubic-bezier(.2,.8,.2,1); }
+.dd .opts button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; }
+.dd .opts button:hover { background: var(--accent-soft); }
+.dd .opts button[aria-pressed="true"] { background: var(--accent-soft); color: #c9f3ff; }
+.dd .opts b { display: block; font-size: 13.5px; } .dd .opts small { color: var(--muted); font-size: 12px; }
+.dd .bxw { width: 26px; height: 26px; flex: none; display: grid; place-items: center; }
+.dd .bxs { display: block; border: 2px solid currentColor; border-radius: 3px; opacity: .8; }
+.dd .opts button[aria-pressed="true"] .bxs { border-color: var(--accent); opacity: 1; }
 .handle { display: none; }
 /* ---------- panel bits ---------- */
 h3 { margin: 0 0 2px; font-size: 16px; } .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
@@ -62,6 +79,7 @@ h3 { margin: 0 0 2px; font-size: 16px; } .sub { color: var(--muted); font-size: 
 .note { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--text-2); font-size: 12.5px; margin: 8px 0; }
 .note.warn { border-color: rgba(245,185,66,.4); background: rgba(245,185,66,.07); }
 .note.good { border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.07); color: #bff3dc; }
+input.slide { width: 100%; height: 44px; accent-color: #38bdf8; touch-action: pan-y; }
 .hint { color: var(--muted); font-size: 11.5px; line-height: 1.25; }
 .list { display: flex; flex-direction: column; gap: 6px; }
 .item { padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
@@ -279,6 +297,8 @@ function exampleProject() {
    the public side on an interior door). "Inside" is the secure side. */
 function normDoor(P) {
   const d = P.door;
+  if (typeof P.wall.shift !== 'number' || !isFinite(P.wall.shift)) P.wall.shift = 0;
+  G.sh = P.wall.shift;
   if (d.kind !== 'exterior' && d.kind !== 'interior') d.kind = P.ext === false ? 'interior' : 'exterior';
   if (d.swing !== 'out' && d.swing !== 'in') d.swing = d.kind === 'exterior' ? 'out' : 'in';   /* exterior doors open out to egress */
   P.ext = d.kind === 'exterior';
@@ -292,8 +312,11 @@ function maglockSpot(P) {
   return { x: right ? f.lx0 - w / 2 - 0.5 : f.hx1 + w / 2 + 0.5, y: f.head0 - DEVICES.maglock.h / 2 - 0.25 };
 }
 const G = {
-  cellX: k => 4 + 8 * k,                                // block cells line up in running bond: every 8″
-  cellOf: x => Math.round((x - 4) / 8),
+  /* block cells line up in running bond, every 8″. The whole block wall can slide left/right
+     behind the door (P.wall.shift, kept in G.sh) so it matches the real wall. */
+  sh: 0,
+  cellX: k => 4 + G.sh + 8 * k,
+  cellOf: x => Math.round((x - 4 - G.sh) / 8),
   frame(P) { const d = P.door; return { hx0: d.x - d.frame, hx1: d.x, lx0: d.x + d.w, lx1: d.x + d.w + d.frame, head0: d.h, head1: d.h + d.frame }; },
   /* door opening incl. frame: no block there */
   inOpening(P, x, y) { const f = G.frame(P); return x > f.hx0 && x < f.lx1 && y < f.head1; },
@@ -304,7 +327,7 @@ const G = {
     const f = G.frame(P);
     return (y <= f.head1 + 0.3 && ((x >= f.hx0 - 0.3 && x <= f.hx1 + 0.3) || (x >= f.lx0 - 0.3 && x <= f.lx1 + 0.3))) || (x >= f.hx0 - 0.3 && x <= f.lx1 + 0.3 && y >= f.head0 - 0.3 && y <= f.head1 + 0.3);
   },
-  cellCount(P) { return Math.floor((P.wall.w - 4) / 8) + 1; },
+  cellCount(P) { return Math.floor((P.wall.w - 4 - G.sh) / 8) + 1; },
 };
 
 /* ---------- items ---------- */
@@ -569,10 +592,8 @@ function boxHubs(P, b) { let n = 0; for (const r of P.runs) for (const e of ['a'
 const isReader = d => d.type === 'reader' || d.type === 'keypad';
 function wallHole(P, d) { return P.holes.find(h => h.kind === 'face' && inRect(h, devRect(d), 0.3)) || null; }
 function wallNote(P, d) {
-  const ho = wallHole(P, d), rd = isReader(d);
-  let h = `<div class="note">Straight on the wall, no box: line up ${rd ? 'the whip or terminal block' : 'the wire entry'} with ${ho ? esc(label(P, ho)) : 'the wire hole'}, mark the plate's holes, hammer-drill them (¼″ bit or smaller) and anchor the plate.${rd ? ' The reader then goes on the plate with its security screw.' : ''}${d.face === 'out' && P.ext ? ' Seal around the plate.' : ''}</div>`;
-  if (rd) h += `<div class="sec">Wire connects by</div>` + chipsOf('dev.conn', [['whip', 'Whip out the back'], ['term', 'Terminal block on the reader']], d.conn || '');
-  return h;
+  const sealed = d.face === 'out' && P.ext;
+  return `<div class="note">${esc(DEVICES[d.type].label)} back plate is secured directly to the wall${sealed ? ' and sealed with caulking to keep moisture out' : ''}.</div>`;
 }
 
 /* ---------- parts list ---------- */
@@ -691,9 +712,11 @@ function steps(P) {
     if (b && t.box) S.push({ t: `Mount the ${t.label.toLowerCase()}`, d: `On ${label(P, b)}'s cover, not the box itself: drill the cover (or use another knockout) for the wire, take the ${t.label.toLowerCase()} apart to its mounting plate, hold the plate on the cover and mark the screw holes. Drill one size under the screw, or use short self-tapping screws so nothing reaches the wires. Wire it and put it back together.` });
     else if (t.box && !t.frame) {
       const nm = t.label.toLowerCase(), ho = wallHole(P, d), rd = isReader(d), side = d.face === 'in' ? 'inside' : 'outside';
-      const lineUp = rd ? (d.conn === 'whip' ? 'the whip on the back of the reader' : d.conn === 'term' ? 'the terminal block on the reader' : 'the reader’s whip or terminal block') : 'the wire entry';
+      const lineUp = rd ? 'the reader’s whip or terminal block' : 'the wire entry';
+      const other = d.face === 'in' ? 'out' : 'in', otherSide = sideName(P, other), DH = ho ? drillPath(P, ho) : null, thru = !!(DH && DH.through), ob = thru && DH.exit ? P.boxes.find(b => b.face === other && inRect(DH.exit, boxRect(b), 0.3)) : null;
       S.push({ t: `Mount the ${nm} back plate on the wall`, d: `No box: the back plate goes straight on the ${side} face. Hold it so ${lineUp} lines up right over ${ho ? label(P, ho) : 'the wire hole'}. Once that’s confirmed, mark the plate’s 2 to 4 mounting holes and move the plate away. Drill them with a hammer drill and a ¼″ bit or smaller, push in concrete anchors, then put the plate back and screw it to the wall.` });
-      S.push({ t: `Wire and close up the ${nm}`, d: `${rd ? (d.conn === 'whip' ? 'Connect the wire to the reader’s whip.' : d.conn === 'term' ? 'Land the wire on the reader’s terminal block.' : 'Connect the wire to the reader’s whip, or land it on its terminal block, whichever this reader has.') : 'Connect the wire.'} Put the ${nm} on the back plate.${rd ? ' Put in the security screw that comes in the box (top or bottom; it’s a tiny, specific screw). It is 100% needed so the reader can’t be tampered with easily.' : ''}` });
+      S.push({ t: `Wire and close up the ${nm}`, d: `${rd ? 'Connect the wire to the reader: to its whip, or on its terminal block, whichever this reader has.' : `Connect the wire to the ${nm}.`} ${thru ? `Then, from the ${otherSide}, pull the wire back through ${label(P, ho)} so the ${nm} and its wire come up to the wall.` : `Then push the wire back into the wall so the ${nm} comes up to the wall.`} ${rd ? 'Clip the reader onto its back plate cleanly and put in the security screw that comes in the box (top or bottom; it’s a tiny, specific screw). It is 100% needed so the reader can’t be tampered with easily.' : `Put the ${nm} on the back plate.`}` });
+      if (thru) S.push({ t: `Put away the ${nm} wire slack`, d: `On the ${otherSide}, the slack pulled back from the ${nm} comes out of ${label(P, ho)}${ob ? ` into ${label(P, ob)}` : ''}. Either coil it, tape the coil so it stays coiled and leave it in ${ob ? label(P, ob) : 'the box'}, or, once the ${nm} is secured, feed the slack back into the wall so it’s hidden in the block cavity.` });
       if (d.face === 'out' && P.ext) S.push({ t: `Weatherproof the ${nm}`, d: 'Seal around the back plate where it meets the wall, filling the small gaps between the wall and the plate.' });
     }
   }
@@ -811,6 +834,32 @@ function normHole(P, h) {
   else h.depth = D.through ? 'through' : 'cell';
 }
 function normHoles(P) { normDoor(P); for (const h of P.holes) normHole(P, h); }
+
+/* ---------- sliding the block wall behind the door ----------
+   Vertical joints fall every 8″ at 8m + shift (alternating courses). On site you measure
+   from the latch-side frame edge out to the nearest vertical joint. */
+const mod8 = v => ((v % 8) + 8) % 8, wrap8 = v => mod8(v + 4) - 4;
+function latchEdge(P) { const f = G.frame(P); return P.door.latch !== 'left' ? f.lx1 : f.hx0; }
+function jointFromFrame(P) { const e = latchEdge(P), sh = P.wall.shift || 0; return r16(mod8(P.door.latch !== 'left' ? sh - e : e - sh)) % 8; }
+function shiftForJoint(P, d) { const e = latchEdge(P); return wrap8(P.door.latch !== 'left' ? e + d : e - d); }
+/* slide the blocks by delta inches: grouted cells ride along, holes aimed at a cell middle re-aim to the nearest middle */
+function slideWall(P, delta) {
+  delta = r16(delta); if (!delta) return;
+  const ends = P.holes.map(h => (h.kind === 'face' || h.kind === 'frame') && h.aimK != null ? drillPath(P, h).end : null);
+  const gx = (P.wall.grout || []).map(k => G.cellX(k) + delta);
+  P.wall.shift = r16(wrap8((P.wall.shift || 0) + delta)); G.sh = P.wall.shift;
+  P.wall.grout = [...new Set(gx.map(x => G.cellOf(x)))];
+  const th = P.wall.thick || 7.625;
+  P.holes.forEach((h, i) => {
+    const e = ends[i]; if (!e) return;
+    let k = G.cellOf(e.x);
+    if (cellAt(P, G.cellX(k), th / 2, th) < 0) {                 /* that middle is in the frame / opening: take the next one out */
+      const f = G.frame(P), out = G.cellX(k) > (f.hx0 + f.lx1) / 2 ? 1 : -1;
+      for (let n = 0; n < 3 && cellAt(P, G.cellX(k), th / 2, th) < 0; n++) k += out;
+    }
+    aimCell(P, h, k, h.aimY != null ? h.aimY : e.y);
+  });
+}
 
 /* plain words for the angles */
 function yawWords(h, yaw) {
@@ -1030,8 +1079,8 @@ function attachPoint(t, L0, u) {
 /* ---------- drawing the wall ---------- */
 function defs() {
   return `<defs>
-    <pattern id="cmuO" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#8b9097"/><rect width="16" height="8" fill="#868b92"/><path d="M0 0H16M0 8H16M0 0V8M8 8V16" stroke="#5e636a" stroke-width=".38"/></pattern>
-    <pattern id="cmuI" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#cfd2cf"/><path d="M0 0H16M0 8H16M0 0V8M8 8V16" stroke="#aeb2ae" stroke-width=".32"/></pattern>
+    <pattern id="cmuO" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="translate(${U(G.sh)} 0)"><rect width="16" height="16" fill="#8b9097"/><rect width="16" height="8" fill="#868b92"/><path d="M0 0H16M0 8H16M0 0V8M8 8V16" stroke="#5e636a" stroke-width=".38"/></pattern>
+    <pattern id="cmuI" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="translate(${U(G.sh)} 0)"><rect width="16" height="16" fill="#cfd2cf"/><path d="M0 0H16M0 8H16M0 0V8M8 8V16" stroke="#aeb2ae" stroke-width=".32"/></pattern>
     <pattern id="tile" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#0e1b30"/><path d="M0 0H24M0 0V24" stroke="#1b2c47" stroke-width=".5"/></pattern>
     <pattern id="grout" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="2" fill="#6b5a45"/><path d="M0 0V2" stroke="#8a7458" stroke-width=".7"/></pattern>
     <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f8b97"/><stop offset=".5" stop-color="#aab4be"/><stop offset="1" stop-color="#76828e"/></linearGradient>
@@ -1041,6 +1090,16 @@ function defs() {
     <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx=".25" dy=".35" stdDeviation=".35" flood-color="#000" flood-opacity=".45"/></filter>
   </defs>`;
+}
+/* the on-site measurement: latch-side frame edge to the nearest vertical joint */
+function jointDim() {
+  const P = S.P, e = latchEdge(P), d = jointFromFrame(P), right = P.door.latch !== 'left', j = right ? e + d : e - d, y = 30;
+  const a = U(e), b = U(j), lo = Math.min(a, b), hi = Math.max(a, b), k = ipp();
+  let s = `<g pointer-events="none"><path d="M${b} ${V(0)}V${V(P.wall.ceiling)}" stroke="#38bdf8" stroke-width="${k * 2.5}" stroke-dasharray="${k * 8} ${k * 5}"/>`;
+  s += `<path d="M${lo} ${V(y)}H${hi}M${a} ${V(y) - 1.4}v2.8M${b} ${V(y) - 1.4}v2.8" stroke="#38bdf8" stroke-width="${k * 2}"/>`;
+  const away = U(j) >= U(e);                                      /* label sits past the joint, away from the door */
+  s += `<text x="${away ? hi + 1 : lo - 1}" y="${V(y) + 0.8}" class="lbl" text-anchor="${away ? 'start' : 'end'}" fill="#7dd3fc">${esc(d < 0.03 ? 'joint at the frame' : fmtIn(d) + ' to the joint')}</text></g>`;
+  return s;
 }
 function wallSvg() {
   const P = S.P, w = W(), c = C(), f = G.frame(P), d = P.door;
@@ -1052,6 +1111,7 @@ function wallSvg() {
   s += `<rect x="${x0}" y="${V(c)}" width="${w}" height="${c}" fill="url(#${S.face === 'out' ? 'cmuO' : 'cmuI'})"/>`;
   s += `<rect x="${x0}" y="${V(c) - 0.6}" width="${w}" height="1.2" fill="#e8edf3" opacity=".9"/>`;
   s += `<rect x="${x0}" y="0" width="${w}" height="5" fill="#1a2433"/><path d="M${x0} 0H${x0 + w}" stroke="#4b5c75" stroke-width=".4"/>`;
+  if (S.slide || (S.showJoint && !S.sel)) S.knobs = (S.knobs || '') + jointDim();   /* on top of the door and frame */
   /* cells */
   if (S.showCells || S.tool === 'drill') {
     const n = G.cellCount(P);
@@ -1562,7 +1622,7 @@ const TOOLS2 = [['select', 'Select', 'select'], ['newrun', 'New run', 'newrun'],
 function setTool(t) {
   if (S.draw && t !== 'draw') S.draw = null;
   if (S.bend) cancelBend();
-  S.target = null; S.tool = t; closePop(); S.guides = [];
+  S.target = null; S.tool = t; closePop(); S.guides = []; S.slide = false; S.showJoint = false;
   if (elev() === false && !['select', 'drill'].includes(t)) { S.face = 'in'; }
   renderAll();
 }
@@ -1574,7 +1634,8 @@ function renderTools() {
 function hud() {
   let t = '';
   const d1 = S.design === '1';
-  if (S.bend) t = 'Drag the gold knob to set the bend · it snaps to 90°, 45°, 30°, 22½°, 10° · tap Done';
+  if (S.slide) t = `Drag the wall left or right · ${jointFromFrame(S.P) < 0.03 ? 'joint right at the frame' : fmtIn(jointFromFrame(S.P)) + ' from the latch-side frame to the nearest joint'} · tap Done sliding when it matches`;
+  else if (S.bend) t = 'Drag the gold knob to set the bend · it snaps to 90°, 45°, 30°, 22½°, 10° · tap Done';
   else if (S.target) t = 'Tap a box, LB, device or the ceiling to finish with a straight shot';
   else if (S.tool === 'draw') t = !S.draw || !S.draw.pts.length ? 'Tap where the conduit starts: the ceiling, a box, an LB, or anywhere on the wall' : 'Tap to add a corner · tap a box, LB or device to finish · double-tap to stop';
   else if (S.tool === 'newrun') t = 'Tap where the run starts: the ceiling, a box, an LB, or the end of a run';
@@ -1773,6 +1834,7 @@ function drawCursor(w) {
 function startDrag(D, w) {
   const P = S.P, h = D.hit;
   if (S.bend && h && (h.k === 'knob' || h.k === 'legknob')) { S.drag = { kind: h.k }; return; }
+  if (S.slide && elev()) { begin(); S.drag = { kind: 'slide', x0: toWorld(D.x, D.y).x, base: JSON.stringify({ shift: P.wall.shift || 0, grout: P.wall.grout || [], holes: P.holes }) }; return; }
   if (h && h.k === 'dend') { const it = byId(P, h.id); if (it) { begin(); S.sel = it.id; S.drag = { kind: 'dend', it, exit: h.i === 1 }; return; } }
   if (S.tool === 'select' || S.tool === 'drill' || S.tool === 'draw' || S.tool === 'newrun') {
     if (h && ['box', 'fit', 'dev', 'hole'].includes(h.k) && S.tool !== 'draw') {
@@ -1793,6 +1855,14 @@ function startDrag(D, w) {
 }
 function dragTo(w, e) {
   const P = S.P, Dg = S.drag;
+  if (Dg.kind === 'slide') {
+    /* start from the wall as it was, then slide by the whole distance (snaps to ⅛″) */
+    const b = JSON.parse(Dg.base); P.wall.shift = b.shift; P.wall.grout = b.grout; P.holes = b.holes; G.sh = b.shift;
+    let dx = Math.round((w.x - Dg.x0) * 8) / 8;
+    const after = mod8(jointFromFrame(P) + (P.door.latch !== 'left' ? dx : -dx));      /* snap the measurement to 0″ / 4″ (joint at the frame / half block) */
+    for (const t of [0, 4, 8]) if (Math.abs(after - t) < 0.3) dx += (P.door.latch !== 'left' ? 1 : -1) * (t - after);
+    slideWall(P, dx); renderAll(true); hudSlide(); return;
+  }
   if (Dg.kind === 'dend') { dragDrill(P, Dg.it, w, Dg.exit); renderAll(true); return; }
   if (Dg.kind === 'pan') { const v = view(), k = ipp(); v.u0 -= (e.clientX - Dg.x) * k; v.v0 -= (e.clientY - Dg.y) * k; Dg.x = e.clientX; Dg.y = e.clientY; applyView(); return; }
   if (Dg.kind === 'knob') {
@@ -2058,6 +2128,14 @@ function dragDrill(P, h, w, exit) {
   h.len = r16(clamp(lead + Math.hypot(side, dy, into), Math.max(DRILL.minLen, lead), DRILL.maxLen)); h.aimK = null;
 }
 
+/* slide mode: drag anywhere on the wall to move the blocks behind the door */
+function hudSlide() { hud(); }
+function setSlide(on) {
+  S.slide = !!on;
+  if (on) { S.tool = 'select'; S.sel = null; if (!elev()) S.face = 'out'; toast('Drag the wall left or right · match the real joints'); }
+  renderAll(); if (on) hudSlide();
+}
+
 /* ===================================================================
    Conduit designer (test) · side panel, wiring up, boot
    =================================================================== */
@@ -2088,6 +2166,21 @@ function drillLineHtml(P, h, D) {
     <div class="chips"><button class="chip" data-act="drstraight">Straight (0° · 0°)</button><button class="chip" data-act="drzoom">Zoom to the drill line</button><button class="chip" data-act="drcut">See it from above</button></div>
     <div class="note">Drag the drill's end in the Cut-through view to swing it sideways${fr ? ', or on the outside view to tip it up or down' : ''}. It snaps to the middle of a cell.</div>`;
 }
+/* back box picker: a dropdown, shown when a device could go on a box */
+const BB_OPTS = [['1g:h', 'Single gang, on its side', '4″ wide × 2¼″ tall'], ['1g:v', 'Single gang, upright', '2¼″ wide × 4″ tall'], ['2g:v', '2-gang / 4×4', '4″ square'], ['411:v', '4-11/16″ square', 'Deep square, more room for wire'], ['3g:h', '3-gang', '5¾″ wide × 4″ tall']];
+function bbMenu(b) {
+  const cur = b ? BOXES[b.type] : null;
+  const opts = BB_OPTS.map(([k, name, sz]) => {
+    const [ty, or] = k.split(':'), t = BOXES[ty], sq = Math.abs(t.w - t.h) < 0.01, on = !!b && b.type === ty && (sq || b.orient === or);
+    const w = or === 'v' ? t.w : t.h, h = or === 'v' ? t.h : t.w;
+    return `<button data-${b ? 'bbset' : 'bb'}="${k}" aria-pressed="${on}"><span class="bxw"><span class="bxs" style="width:${Math.round(w * 4)}px;height:${Math.round(h * 4)}px"></span></span><span><b>${name}</b><small>${sz}</small></span></button>`;
+  }).join('');
+  const head = b ? `Back box · ${esc(cur.label)}${cur.w !== cur.h ? (b.orient === 'h' ? ', on its side' : ', upright') : ''}` : 'Add a back box';
+  return `<details class="dd"><summary>${ic('box')}<span>${head}</span><span class="hint">${b ? 'Change' : 'If it’s fed by conduit'}</span><svg class="ic chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="opts">${opts}</div></details>`;
+}
+/* distance from the nearest door frame edge to an item's center */
+function frameDist(P, x) { const f = G.frame(P), right = x >= (f.hx0 + f.lx1) / 2; return { v: right ? x - f.lx1 : f.hx0 - x, right, latch: right === (P.door.latch !== 'left') }; }
+function whereRows(P, it, hl) { const fd = frameDist(P, it.x); return `<div class="sec">Where</div><div class="row"><label>${hl}</label>${stepper('f.y', it.y)}</div><div class="row"><label>From door frame</label>${stepper('f.fx', fd.v)}<small class="hint">${fd.latch ? 'latch' : 'hinge'} side, to the center</small></div>`; }
 const chipsOf = (name, list, cur) => `<div class="chips">${list.map(([v, t]) => `<button class="chip" data-set="${name}" data-v="${esc(v)}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
 
 function renderPanel() {
@@ -2128,22 +2221,22 @@ function selPanel() {
       ${sq ? '' : `<div class="sec">Turned</div>${chipsOf('box.orient', [['h', 'On its side (wide)'], ['v', 'Upright (tall)']], it.orient)}`}
       <div class="sec">Kind</div>${chipsOf('box.grade', [['indoor', 'Indoor · galvanized, knockouts'], ['exterior', 'Exterior · coated, hubs']], it.grade)}
       ${it.grade === 'exterior' ? `<div class="note">Exterior boxes come with a set number of threaded hubs (2 to ${t.extMax} for this size). This one needs ${Math.max(2, hubs)}.</div>` : '<div class="note">Knock out only the sides the conduit comes in.</div>'}
-      <div class="sec">Where</div><div class="row"><label>Height (center)</label>${stepper('f.y', it.y)}</div><div class="row"><label>From the left</label>${stepper('f.x', it.x)}</div>
+      ${whereRows(P, it, 'Height (center)')}
       <div class="row" style="margin-top:14px"><button class="chip danger" data-act="del">${ic('trash')}Delete box</button></div>`;
   }
   if (k === 'fitting') {
     return `<h3>${esc(label(P, it))}</h3><div class="sub">${esc(FITTINGS[it.type].name)} · ${it.face === 'in' ? 'inside' : 'outside'}</div>
       <div class="sec">Kind</div>${chipsOf('fit.type', Object.entries(FITTINGS).map(([k2, v]) => [k2, v.label]), it.type)}
       <div class="sec">Turn it</div><div class="row"><button class="chip" data-act="rotl">⟲ 90°</button><button class="chip" data-act="rotr">⟳ 90°</button></div>
-      <div class="sec">Where</div><div class="row"><label>Height</label>${stepper('f.y', it.y)}</div><div class="row"><label>From the left</label>${stepper('f.x', it.x)}</div>
+      ${whereRows(P, it, 'Height')}
       <div class="row" style="margin-top:14px"><button class="chip danger" data-act="del">${ic('trash')}Delete</button></div>`;
   }
   if (k === 'device') {
     const t = DEVICES[it.type], b = boxUnder(P, it);
     return `<h3>${esc(t.label)}</h3><div class="sub">${t.frame ? 'In the door frame' : it.face === 'in' ? 'Inside' : 'Outside'} · ${esc(t.wire)}</div>
       ${t.frame ? '' : `<div class="sec">Side of the wall</div>${chipsOf('dev.face', [['out', 'Outside'], ['in', 'Inside']], it.face)}`}
-      ${t.box ? `<div class="sec">Back box</div>${b ? `<div class="note">On ${esc(label(P, b))} (${esc(BOXES[b.type].label.toLowerCase())}). It mounts to the box <b>cover</b>: drill the cover for the wire, hold the ${esc(t.label.toLowerCase())}'s plate on it, mark and drill one size under the screw (or use short self-tapping screws) so nothing reaches the wires.</div>` : `${it.face ? wallNote(P, it) : ''}<div class="note warn">Fed by conduit instead? Then it needs a back box. Pick one:</div><div class="chips"><button class="chip" data-bb="1g:h">Single gang, on its side</button><button class="chip" data-bb="1g:v">Single gang, upright</button><button class="chip" data-bb="2g:v">2-gang / 4×4</button><button class="chip" data-bb="3g:h">3-gang</button></div>`}` : it.type === 'maglock' ? `<div class="note">On the ${esc(sideName(P, 'in'))}, under the head at the latch-side corner. It can't go on the ${esc(sideName(P, 'out'))}: anyone there could reach it and pull it off. ${P.door.swing === 'in' ? 'The door swings in toward it, so it mounts on a Z bracket.' : 'The door swings away from it, so it mounts right under the head stop.'}</div>` : '<div class="note">Sits in the frame, so it doesn\'t need a back box.</div>'}
-      <div class="sec">Where</div><div class="row"><label>Height (center)</label>${stepper('f.y', it.y)}</div><div class="row"><label>From the left</label>${stepper('f.x', it.x)}</div>
+      ${t.box ? `<div class="sec">Back box</div>${b ? `<div class="note">On ${esc(label(P, b))} (${esc(BOXES[b.type].label.toLowerCase())}). It mounts to the box <b>cover</b>: drill the cover for the wire, hold the ${esc(t.label.toLowerCase())}'s plate on it, mark and drill one size under the screw (or use short self-tapping screws) so nothing reaches the wires.</div>${bbMenu(b)}` : `${it.face ? wallNote(P, it) : ''}${bbMenu(null)}`}` : it.type === 'maglock' ? `<div class="note">On the ${esc(sideName(P, 'in'))}, under the head at the latch-side corner. It can't go on the ${esc(sideName(P, 'out'))}: anyone there could reach it and pull it off. ${P.door.swing === 'in' ? 'The door swings in toward it, so it mounts on a Z bracket.' : 'The door swings away from it, so it mounts right under the head stop.'}</div>` : '<div class="note">Sits in the frame, so it doesn\'t need a back box.</div>'}
+      ${whereRows(P, it, 'Height (center)')}
       ${t.frame ? '' : `<div class="row"><button class="chip" data-act="rotdev">Turn 90°</button></div>`}
       <div class="row" style="margin-top:14px"><button class="chip danger" data-act="del">${ic('trash')}Delete</button></div>`;
   }
@@ -2184,6 +2277,11 @@ function doorPanel() {
   return `<h3>Door & wall</h3><div class="sub">${esc(P.name)}</div><div class="note">${help}</div>
     <div class="sec">Wall</div><div class="row"><label>Ceiling</label>${stepper('w.ceiling', P.wall.ceiling)}</div>
     <div class="row"><label>Block wall</label><span style="color:var(--text-2)">8″ CMU, cells every 8″ · mark grouted cells in Cut-through</span></div>
+    <div class="sec">Block layout · slide the wall</div>
+    <div class="sub" style="margin:-2px 0 8px">On site, measure from the latch-side frame edge out to the nearest vertical block joint, then set it here. The door stays put, and the blocks slide behind it.</div>
+    <div class="row"><label>Frame to joint</label>${stepper('w.joint', jointFromFrame(P))}</div>
+    <div class="row"><input type="range" class="slide" id="w.slide" min="0" max="7.875" step="0.125" value="${jointFromFrame(P)}" aria-label="Frame to joint"></div>
+    <div class="chips"><button class="chip ${jointFromFrame(P) < 0.03 ? 'on' : ''}" data-act="joint0">Joint at the frame</button><button class="chip ${Math.abs(jointFromFrame(P) - 4) < 0.03 ? 'on' : ''}" data-act="joint4">Half block (4″)</button><button class="chip ${S.slide ? 'on' : ''}" data-act="slidemode">${S.slide ? 'Done sliding' : 'Drag to slide the wall'}</button></div>
     <div class="sec">Door</div><div class="row"><label>From the left</label>${stepper('d.x', d.x)}</div>
     <div class="row"><label>Width</label>${chipsOf('door.w', [[36, '3′'], [42, '3′ 6″'], [48, '4′']], d.w)}</div>
     <div class="row"><label>Door type</label>${chipsOf('door.kind', [['exterior', 'Exterior'], ['interior', 'Interior']], d.kind)}</div>
@@ -2266,11 +2364,12 @@ function onPane(e) {
     const [id, dir] = ds.stp.split(':'), inp = $('#' + CSS.escape(id));
     if (id === 'dr.yaw' || id === 'dr.pitch') { const v = parseFloat(inp.value) || 0; inp.value = String(Math.round(v + +dir)); onPaneChange({ target: inp, type: 'change' }); return; }
     const v = parseIn(inp.value); if (v == null) return;
-    const st = id === 'dr.lead' ? 0.25 : id === 'dr.len' || id === 'dr.ex' || id === 'dr.ey' ? 0.5 : id.startsWith('w.') || id.startsWith('d.') ? 1 : id.endsWith('.h') ? 0.25 : 1;
+    const st = id === 'w.joint' ? 0.25 : id === 'dr.lead' ? 0.25 : id === 'dr.len' || id === 'dr.ex' || id === 'dr.ey' ? 0.5 : id.startsWith('w.') || id.startsWith('d.') ? 1 : id.endsWith('.h') ? 0.25 : 1;
     inp.value = fmtIn(v + (+dir) * st); onPaneChange({ target: inp, type: 'change' }); return;
   }
   if (ds.fix != null) { const c = checks(P)[+ds.fix]; if (c && c.fix) applyFix(c.fix); return; }
   if (ds.bb) { const [type, orient] = ds.bb.split(':'); return change(() => { const bx = addBackBox(it); bx.type = type; bx.orient = orient; }, 'Back box added'); }
+  if (ds.bbset) { const [type, orient] = ds.bbset.split(':'), bx = boxUnder(P, it); if (bx) return change(() => { bx.type = type; bx.orient = orient; }, 'Back box changed'); return; }
   if (ds.editbend) { startBend(it, +ds.editbend); return; }
   if (ds.delsd != null) return change(() => { it.saddles.splice(+ds.delsd, 1); }, 'Saddle removed');
   if (ds.head) return change(() => { const want = S.face === 'in' ? 180 - +ds.head : +ds.head, cur = startHeading(it), c = it.pts[0]; it.pts = it.pts.map((p, i) => i ? rot(p, c, want - cur) : p); });
@@ -2302,6 +2401,8 @@ function onPane(e) {
     while (step && G.cellX(k) > f.hx0 - 0.01 && G.cellX(k) < f.lx1 + 0.01 && k > 0 && k < G.cellCount(P) - 1) k += step;
     aimCell(P, it, k, it.aimY != null ? it.aimY : it.y);
   }, act === 'aim' ? 'Aimed at the middle' : null);
+  if (act === 'joint0' || act === 'joint4') { S.showJoint = true; const t = act === 'joint0' ? 0 : 4; return change(() => slideWall(P, (P.door.latch !== 'left' ? 1 : -1) * (t - jointFromFrame(P)) || 0), act === 'joint0' ? 'Joint lined up with the frame' : 'Half block at the frame'); }
+  if (act === 'slidemode') { setSlide(!S.slide); return; }
   if (act === 'drzoom') { zoomToHole(it); renderAll(true); return; }
   if (act === 'drcut') { S.face = 'cut'; zoomToHole(it); renderAll(); return; }
   if (act === 'drstraight') return change(() => { it.yaw = 0; it.pitch = 0; it.aimK = null; }, 'Drill line straight');
@@ -2346,15 +2447,18 @@ function onSet(name, v, it) {
 function onPaneChange(e) {
   const P = S.P, it = S.sel && byId(P, S.sel), id = e.target.id, raw = e.target.value;
   if (!id) return;
+  if (id === 'w.slide') { commit('Wall slid'); return; }
   if (id === 'ctrl') { const v = parseInt(raw, 10); if (!(v >= 0)) { toast('Feet to the controller: a number'); renderPanel(); return; } return change(() => { P.door.ctrlFt = v; }); }
   const deg = id.startsWith('bend.') || /\.ang$/.test(id) || /^row\.\d+\.a$/.test(id) || id === 'dr.yaw' || id === 'dr.pitch';
-  const v = deg ? parseFloat(raw) : parseIn(raw);
+  const neg = !deg && /^\s*[−-]/.test(raw), v0 = deg ? parseFloat(raw) : parseIn(neg ? raw.replace(/^\s*[−-]/, '') : raw), v = neg && v0 != null ? -v0 : v0;
   if (v == null || !isFinite(v)) { toast(deg ? 'Type an angle, like 45' : 'Type a length, like 3\' 6" or 42'); renderPanel(); return; }
   change(() => {
     if (id === 'w.ceiling') P.wall.ceiling = clamp(v, 90, 216);
     else if (id === 'd.x') P.door.x = clamp(v, 6, P.wall.w - P.door.w - 6);
     else if (id === 'f.x') it.x = r16(v);
+    else if (id === 'f.fx') { const fd = frameDist(P, it.x), f = G.frame(P); it.x = r16(fd.right ? f.lx1 + v : f.hx0 - v); }
     else if (id === 'f.y') it.y = r16(v);
+    else if (id === 'w.joint') { S.showJoint = true; const t = mod8(v); slideWall(P, (P.door.latch !== 'left' ? 1 : -1) * (t - jointFromFrame(P))); }
     else if (id === 'dr.yaw') { it.yaw = r1(clamp(v, -DRILL.maxYaw, DRILL.maxYaw)); it.aimK = null; }
     else if (id === 'dr.pitch') { it.pitch = r1(clamp(v, -DRILL.maxPitch, DRILL.maxPitch)); it.aimK = null; }
     else if (id === 'dr.len') { if (v > DRILL.maxLen) toast('Longest bit is 24″'); it.len = r16(clamp(v, Math.max(DRILL.minLen, it.lead || 0), DRILL.maxLen)); }
@@ -2391,6 +2495,7 @@ function sheet(state) {
 
 /* ---------- render everything ---------- */
 function renderAll(stageOnly) {
+  G.sh = S.P.wall.shift || 0;
   if (!stageOnly) { renderTools(); renderTabs(); renderPanel(); renderTray(); }
   document.querySelectorAll('#design button').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === S.design));
   document.querySelectorAll('#faces button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === S.face));
@@ -2425,6 +2530,14 @@ function boot(hot) {
     renderAll();
   });
   $('#pane').addEventListener('click', onPane); $('#pane').addEventListener('change', onPane);
+  /* the wall slider moves the blocks live; letting go saves it as one Undo step */
+  $('#pane').addEventListener('input', e => {
+    if (e.target.id !== 'w.slide') return;
+    if (snapBefore == null) begin();
+    const P = S.P, v = +e.target.value; slideWall(P, (P.door.latch !== 'left' ? 1 : -1) * (v - jointFromFrame(P)));
+    const inp = $('#w\\.joint'); if (inp) inp.value = fmtIn(jointFromFrame(P));
+    S.showJoint = true; renderAll(true);
+  });
   $('#pane').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.target.blur(); } });
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; if (S.sheet === 'min') sheet('mid'); renderAll(); });
   $('#handle').addEventListener('click', () => sheet());
@@ -2439,7 +2552,7 @@ function boot(hot) {
     if (e.target.matches('input')) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-    if (e.key === 'Escape') { if (S.bend) return cancelBend(); if (S.pop) return closePop(); if (S.draw) { S.draw = null; renderAll(); return; } if (S.target) { S.target = null; renderAll(); return; } S.sel = null; S.hl = null; renderAll(); }
+    if (e.key === 'Escape') { if (S.slide) return setSlide(false); if (S.bend) return cancelBend(); if (S.pop) return closePop(); if (S.draw) { S.draw = null; renderAll(); return; } if (S.target) { S.target = null; renderAll(); return; } S.sel = null; S.hl = null; renderAll(); }
     if (e.key === 'Enter') { if (S.bend) return doneBend(); if (S.draw && S.draw.pts.length >= 2) return finishDraw(); }
     if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) { const it = byId(S.P, S.sel); if (it) change(() => delItem(it), 'Deleted'); }
   });
