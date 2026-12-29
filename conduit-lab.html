@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0a1527">
-<title>Conduit designer · test</title>
+<title>Conduit designer test</title>
 <meta name="claude:search" content="A test tool for designing conduit runs on the wall around a door, seen from outside, inside or as a cut-through of a block wall. You draw conduit, add bends, saddles, offsets, boxes and conduit bodies, place devices and drill holes, and it traces the wires, checks the run and lists parts, bend marks and install steps. Dark blue workspace with a block wall and door in the middle. Also called a conduit bending planner or raceway editor.">
 <style>
 :root { --font: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; --bg: #0a1527; --panel: #0f1f38; --panel-2: #14284a; --line: #1e3557; --line-2: #284368; --text: #e8eef8; --text-2: #b9c6da; --muted: #8394b0; --accent: #2aafcf; --accent-soft: rgba(42,175,207,.16); --accent-text: #04141b; --warn: #f5b942; --bad: #f87171; --ok: #34d399; --r: 14px; }
@@ -61,6 +61,8 @@ h3 { margin: 0 0 2px; font-size: 16px; } .sub { color: var(--muted); font-size: 
 .step2 { display: inline-flex; align-items: center; gap: 4px; } .step2 .chip { width: 38px; padding: 0; justify-content: center; font-size: 17px; }
 .note { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--text-2); font-size: 12.5px; margin: 8px 0; }
 .note.warn { border-color: rgba(245,185,66,.4); background: rgba(245,185,66,.07); }
+.note.good { border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.07); color: #bff3dc; }
+.hint { color: var(--muted); font-size: 11.5px; line-height: 1.25; }
 .list { display: flex; flex-direction: column; gap: 6px; }
 .item { padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
 .item b { display: block; font-size: 13.5px; } .item small { color: var(--muted); }
@@ -91,7 +93,7 @@ ol.steps { padding-left: 22px; margin: 0; } ol.steps li { margin: 0 0 10px; } ol
 .tray .chip { background: rgba(10,22,42,.92); backdrop-filter: blur(8px); min-height: 42px; }
 .zoom { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .zoom .ibtn { background: rgba(10,22,42,.85); backdrop-filter: blur(8px); }
-.pop { position: absolute; z-index: 20; min-width: 210px; max-width: 290px; padding: 6px; border-radius: 14px; background: rgba(12,26,50,.97); border: 1px solid var(--line-2); box-shadow: 0 18px 40px -14px #000; backdrop-filter: blur(10px); animation: popIn .16s cubic-bezier(.2,.8,.2,1); }
+.pop { position: absolute; z-index: 20; min-width: 210px; max-width: 290px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 6px; border-radius: 14px; background: rgba(12,26,50,.97); border: 1px solid var(--line-2); box-shadow: 0 18px 40px -14px #000; backdrop-filter: blur(10px); animation: popIn .16s cubic-bezier(.2,.8,.2,1); }
 .pop .ph { padding: 6px 10px 4px; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .pop button { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; font-weight: 600; }
 .pop button:hover { background: var(--accent-soft); }
@@ -104,8 +106,9 @@ ol.steps { padding-left: 22px; margin: 0; } ol.steps li { margin: 0 0 10px; } ol
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); opacity: 0; padding: 11px 16px; border-radius: 12px; background: #0f2747; border: 1px solid var(--line-2); box-shadow: 0 12px 30px -12px #000; transition: opacity .2s, transform .2s; z-index: 50; pointer-events: none; max-width: calc(100% - 24px); }
 .toast.on { opacity: 1; transform: translateX(-50%); }
 /* svg look */
-.lbl { font: 700 2.2px var(--font); fill: #cfe7f3; paint-order: stroke; stroke: #081224; stroke-width: .5px; pointer-events: none; }
-.lbl.sm { font-size: 1.7px; }
+.lbl { font: 700 2.2px var(--font); font-size: clamp(calc(var(--ipp, .2) * 10px), 2.2px, calc(var(--ipp, .2) * 15px)); fill: #cfe7f3; paint-order: stroke; stroke: #081224; stroke-width: min(.5px, calc(var(--ipp, .2) * 3px)); pointer-events: none; }
+.lbl.sm { font-size: clamp(calc(var(--ipp, .2) * 9px), 1.7px, calc(var(--ipp, .2) * 13px)); }
+.lbl.big { font-size: clamp(calc(var(--ipp, .2) * 11px), 2.6px, calc(var(--ipp, .2) * 17px)); }
 .hit { cursor: pointer; }
 .knob { cursor: grab; }
 @media (max-width: 860px) {
@@ -241,7 +244,7 @@ function blankProject() {
   return {
     v: 1, name: 'Blank wall',
     wall: { w: 192, ceiling: 108, thick: 7.625, type: 'cmu', grout: [] },
-    door: { x: 72, w: 36, h: 84, frame: 2, latch: 'right', ctrlFt: 25 },
+    door: { x: 72, w: 36, h: 84, frame: 2, latch: 'right', ctrlFt: 25, kind: 'exterior', swing: 'out' },
     size: '3/4', ext: true,                      // default conduit size; outside face counts as exterior
     devices: [], boxes: [], fittings: [], runs: [], holes: [],
   };
@@ -271,6 +274,23 @@ function exampleProject() {
 }
 
 /* ---------- geometry of the wall ---------- */
+/* ---------- the door: exterior or interior, which way it opens ----------
+   "Outside" is always the side that isn't secure (the exterior on an exterior door,
+   the public side on an interior door). "Inside" is the secure side. */
+function normDoor(P) {
+  const d = P.door;
+  if (d.kind !== 'exterior' && d.kind !== 'interior') d.kind = P.ext === false ? 'interior' : 'exterior';
+  if (d.swing !== 'out' && d.swing !== 'in') d.swing = d.kind === 'exterior' ? 'out' : 'in';   /* exterior doors open out to egress */
+  P.ext = d.kind === 'exterior';
+  /* a mag lock always goes on the secure side: on the other side anyone could reach it and pull it off */
+  for (const m of P.devices) if (m.type === 'maglock' && m.face !== 'in') { m.face = 'in'; m.moved = true; }
+}
+const sideName = (P, face) => face === 'in' ? (P.door.kind === 'interior' ? 'secure side' : 'inside') : (P.door.kind === 'interior' ? 'public side' : 'outside');
+/* where a mag lock sits: under the head, at the latch-side corner, on the secure side */
+function maglockSpot(P) {
+  const f = G.frame(P), w = DEVICES.maglock.w, right = P.door.latch !== 'left';
+  return { x: right ? f.lx0 - w / 2 - 0.5 : f.hx1 + w / 2 + 0.5, y: f.head0 - DEVICES.maglock.h / 2 - 0.25 };
+}
 const G = {
   cellX: k => 4 + 8 * k,                                // block cells line up in running bond: every 8″
   cellOf: x => Math.round((x - 4) / 8),
@@ -386,21 +406,21 @@ function buildGraph(P) {
   };
   for (const h of P.holes) {
     if (h.kind === 'face') {
-      const k = G.cellOf(h.x), cell = 'cell:' + k, depth = (P.wall.thick || 7.625);
-      const from = h.face || 'out', other = from === 'out' ? 'in' : 'out';
+      /* follow the drill line: it opens every hollow cell it passes through, and may come out the other face */
+      const D = drillPath(P, h), from = h.face || 'out', other = from === 'out' ? 'in' : 'out';
       const nf = 'hole:' + h.id + ':' + from;
-      edge(nf, cell, 1.5, { kind: 'hole', id: h.id });
       for (const n of hit(from, h)) edge(n, nf, 0.5, { kind: 'cover' });
-      if (h.depth === 'through') {
+      for (const c of D.cells) edge(nf, 'cell:' + c.k, c.t + 1, { kind: 'hole', id: h.id });
+      if (D.through) {
         const no = 'hole:' + h.id + ':' + other;
-        edge(cell, no, 1.5, { kind: 'hole', id: h.id });
-        edge(nf, no, depth, { kind: 'through', id: h.id });
-        for (const n of hit(other, h)) edge(n, no, 0.5, { kind: 'cover' });
+        for (const c of D.cells) edge('cell:' + c.k, no, D.endT - c.t + 1, { kind: 'hole', id: h.id });
+        edge(nf, no, D.endT, { kind: 'through', id: h.id });
+        for (const n of hit(other, D.exit)) edge(n, no, 0.5, { kind: 'cover' });
       }
     } else if (h.kind === 'frame') {
-      /* drilled from the strike cutout into a block cell */
-      const k = h.col != null ? h.col : G.cellOf(h.x + (P.door.latch === 'right' ? 6 : -6));
-      edge('frame', 'cell:' + k, Math.abs(G.cellX(k) - h.x) + 2, { kind: 'framehole', id: h.id });
+      /* drilled from the strike cutout: opens every hollow cell along the drill line */
+      const D = drillPath(P, h);
+      for (const c of D.cells) edge('frame', 'cell:' + c.k, c.t + 2, { kind: 'framehole', id: h.id });
     } else if (h.kind === 'contact') {
       edge('frame', 'hole:' + h.id, 1, { kind: 'contacthole', id: h.id });
       for (const d of P.devices) if (d.type === 'contact' && Math.hypot(d.x - h.x, d.y - h.y) <= 1.6) edge('hole:' + h.id, 'device:' + d.id, 0.5, { kind: 'mount' });
@@ -413,11 +433,12 @@ function buildGraph(P) {
   /* strikes sit in their frame cutout: the frame is hollow, so wires can be fished along it */
   for (const d of P.devices) {
     const t = DEVICES[d.type];
-    if (t.frame && G.inFrame(P, d.x, d.y) && d.type !== 'contact') edge('device:' + d.id, 'frame', 1, { kind: 'cutout', id: d.id });
+    if (t.frame && G.inFrame(P, d.x, d.y) && d.type !== 'contact' && d.type !== 'maglock') edge('device:' + d.id, 'frame', 1, { kind: 'cutout', id: d.id });
+    if (d.type === 'maglock' && Math.abs(d.y - maglockSpot(P).y) < 4 && G.inOpening(P, d.x, d.y + 3)) edge('device:' + d.id, 'frame', 2, { kind: 'headhole', id: d.id });
   }
   /* frame-mounted devices anywhere else on a wall need a hole: they only connect through holes/boxes */
   for (const d of P.devices) if (!DEVICES[d.type].frame) for (const h of P.holes) {
-    if (h.kind === 'face' && (h.face === d.face || h.depth === 'through') && inRect(h, devRect(d), 0.3)) edge('device:' + d.id, 'hole:' + h.id + ':' + d.face, 0.5, { kind: 'cover' });
+    if (h.kind === 'face' && (h.face === d.face ? inRect(h, devRect(d), 0.3) : (h.depth === 'through' && drillPath(P, h).exit && inRect(drillPath(P, h).exit, devRect(d), 0.3)))) edge('device:' + d.id, 'hole:' + h.id + ':' + d.face, 0.5, { kind: 'cover' });
   }
   return E;
 }
@@ -455,7 +476,12 @@ function wires(P) {
     return { dev: d, ok: true, path, ft, text: describe(P, d, path) };
   });
 }
-function holeY(P, hop) { const id = (hop.how && hop.how.id) || ''; const h = P.holes.find(x => x.id === id); return h ? h.y : null; }
+function holeY(P, hop) {
+  const id = (hop.how && hop.how.id) || '', h = P.holes.find(x => x.id === id); if (!h) return null;
+  if (h.kind !== 'face' && h.kind !== 'frame') return h.y;
+  const D = drillPath(P, h), k = +(hop.to.startsWith('cell:') ? hop.to : hop.from).slice(5), c = D.cells.find(x => x.k === k);
+  return c ? (h.kind === 'frame' && D.endCell === k ? D.end.y : c.at.y) : h.y;
+}
 function describe(P, d, path) {
   const bits = ['from above the ceiling'];
   let lastCell = null;
@@ -464,12 +490,13 @@ function describe(P, d, path) {
     if (how.kind === 'run') { const r = byId(P, how.id), a = r.pts[0], b = r.pts[r.pts.length - 1], v = Math.abs(b.y - a.y) >= Math.abs(b.x - a.x); bits.push(`${v ? 'down' : 'along'} ${label(P, r)} (${sizeOf(P, r).label} EMT, ${r.face === 'in' ? 'inside' : 'outside'})`); }
     else if (h.to.startsWith('box:')) { const b = byId(P, h.to.slice(4)); if (b) bits.push(`into ${label(P, b)}`); }
     else if (h.to.startsWith('fitting:')) { const f = byId(P, h.to.slice(8)); if (f) bits.push(`through ${label(P, f)}`); }
-    else if (how.kind === 'through') { const ho = byId(P, how.id); bits.push(`through the wall at ${label(P, ho)}`); }
+    else if (how.kind === 'through') { const ho = byId(P, how.id); bits.push(`straight through the wall at ${label(P, ho)}`); }
     else if (how.kind === 'hole' && h.to.startsWith('cell:')) { lastCell = how.id; const ho = byId(P, how.id); bits.push(`into the block cell at ${label(P, ho)}`); }
     else if (how.kind === 'hole' && h.from.startsWith('cell:')) { const ho = byId(P, how.id); if (lastCell === how.id) { bits.pop(); bits.push(`straight through the wall at ${label(P, ho)}`); } else bits.push(`fished in the cell and out ${label(P, ho)}`); }
     else if (how.kind === 'framehole') bits.push(h.to === 'frame' ? 'snaked out of the cell into the strike cutout' : 'from the strike cutout into the block cell');
     else if (how.kind === 'contacthole') bits.push('fished up the frame to the contact hole');
     else if (how.kind === 'cutout' && h.to.startsWith('device')) bits.push('to the strike in its cutout');
+    else if (how.kind === 'headhole' && h.to.startsWith('device')) bits.push('fished up the frame and out a hole in the head to the mag lock');
   }
   return `${DEVICES[d.type].label}: ${bits.join(', ')}.`;
 }
@@ -494,15 +521,24 @@ function checks(P) {
   }
   for (const w of W) if (!w.ok) out.push({ lvl: 'warn', sel: w.dev.id, text: w.text, fix: null });
   for (const h of P.holes) {
-    if (h.kind === 'face' || h.kind === 'frame') { const k = h.kind === 'frame' ? h.col : G.cellOf(h.x); if (G.grouted(P, k)) out.push({ lvl: 'warn', sel: h.id, text: `${label(P, h)} goes into a grouted (solid) cell. Wire can't be fished there.`, fix: null }); }
+    if (h.kind === 'face' || h.kind === 'frame') {
+      const D = drillPath(P, h), gr = D.cells.filter(c => G.grouted(P, c.k));
+      if (gr.length) out.push({ lvl: 'warn', sel: h.id, text: `${label(P, h)} goes into grouted (solid) cell ${gr.map(c => c.k + 1).join(', ')}. Wire can't be fished there.`, fix: null });
+      const L = drillLanding(P, h, D);
+      if (L.lvl === 'warn') out.push({ lvl: 'warn', sel: h.id, text: `${label(P, h)}: ${L.text}`, fix: null });
+    }
   }
   for (const b of P.boxes) {
     const hubs = boxHubs(P, b);
     if (b.grade === 'exterior' && hubs > BOXES[b.type].extMax) out.push({ lvl: 'warn', sel: b.id, text: `${label(P, b)}: ${hubs} hubs needed, an exterior ${BOXES[b.type].label.toLowerCase()} box comes with up to ${BOXES[b.type].extMax}.`, fix: null });
-    if (b.face === 'out' && b.grade !== 'exterior') out.push({ lvl: 'info', sel: b.id, text: `${label(P, b)} is on the outside: use an exterior (coated, threaded hub) box.`, fix: { kind: 'exterior', id: b.id }, fixText: 'Make it exterior' });
+    if (b.face === 'out' && P.ext && b.grade !== 'exterior') out.push({ lvl: 'info', sel: b.id, text: `${label(P, b)} is on the outside: use an exterior (coated, threaded hub) box.`, fix: { kind: 'exterior', id: b.id }, fixText: 'Make it exterior' });
   }
   for (const d of P.devices) {
     const t = DEVICES[d.type];
+    if (d.type === 'maglock') {
+      if (d.moved) out.push({ lvl: 'info', sel: d.id, text: 'The mag lock was moved to the inside (secure side). On the outside anyone could reach it and pull it off.', fix: null });
+      if (P.door.swing === 'in') out.push({ lvl: 'info', sel: d.id, text: `The door swings in toward the mag lock. Mount it with a Z bracket so the armature meets the magnet.`, fix: null });
+    }
     if (t.frame && d.type !== 'maglock' && !G.inFrame(P, d.x, d.y)) out.push({ lvl: 'info', sel: d.id, text: `The ${t.label.toLowerCase()} isn't in the door frame.`, fix: null });
   }
   return out;
@@ -528,6 +564,16 @@ function pullSegments(P) {
   return out;
 }
 function boxHubs(P, b) { let n = 0; for (const r of P.runs) for (const e of ['a', 'b']) { const t = endTouch(P, r, e); if (t.kind === 'box' && t.id === b.id) n++; } return n; }
+
+/* ---------- devices mounted straight on the wall (no box) ---------- */
+const isReader = d => d.type === 'reader' || d.type === 'keypad';
+function wallHole(P, d) { return P.holes.find(h => h.kind === 'face' && inRect(h, devRect(d), 0.3)) || null; }
+function wallNote(P, d) {
+  const ho = wallHole(P, d), rd = isReader(d);
+  let h = `<div class="note">Straight on the wall, no box: line up ${rd ? 'the whip or terminal block' : 'the wire entry'} with ${ho ? esc(label(P, ho)) : 'the wire hole'}, mark the plate's holes, hammer-drill them (¼″ bit or smaller) and anchor the plate.${rd ? ' The reader then goes on the plate with its security screw.' : ''}${d.face === 'out' && P.ext ? ' Seal around the plate.' : ''}</div>`;
+  if (rd) h += `<div class="sec">Wire connects by</div>` + chipsOf('dev.conn', [['whip', 'Whip out the back'], ['term', 'Terminal block on the reader']], d.conn || '');
+  return h;
+}
 
 /* ---------- parts list ---------- */
 function parts(P) {
@@ -561,9 +607,19 @@ function parts(P) {
   }
   for (const h of P.holes) {
     if (h.kind === 'face' && h.depth === 'through' && h.face === 'out') addp('Sealing', 'Duct seal / exterior sealant (outside hole)', 1);
+    if (h.kind === 'face' || h.kind === 'frame') { const nm = `${fmtIn(h.dia || 0.75)} × ${drillPath(P, h).bit}″ ${h.kind === 'frame' ? 'bit (through the frame into the block)' : 'masonry bit'}`; if (!L.has('Drill bits|' + nm)) addp('Drill bits', nm, 1); }
   }
   for (const w of wires(P)) if (w.ok) addp('Cable', `${DEVICES[w.dev.type].wire} (${DEVICES[w.dev.type].label.toLowerCase()})`, w.ft, 'ft');
-  for (const d of P.devices) { const b = boxUnder(P, d); if (b && DEVICES[d.type].box) addp('Mounting', `#6 × ½″ self-tapping screws (${DEVICES[d.type].label.toLowerCase()} plate to box cover)`, 4); }
+  for (const d of P.devices) if (d.type === 'maglock') { addp('Mounting', 'Mag lock mounting plate, armature + hardware (in the box)', 1); if (P.door.swing === 'in') addp('Mounting', 'Mag lock Z bracket (door swings in)', 1); }
+  for (const d of P.devices) {
+    const b = boxUnder(P, d), nm = DEVICES[d.type].label.toLowerCase();
+    if (b && DEVICES[d.type].box) addp('Mounting', `#6 × ½″ self-tapping screws (${nm} plate to box cover)`, 4);
+    else if (DEVICES[d.type].box && !DEVICES[d.type].frame) {
+      addp('Mounting', `Concrete anchors + screws, ¼″ bit or smaller (${nm} back plate, 2 to 4)`, 4);
+      if (isReader(d)) addp('Mounting', `Security screw (comes in the ${nm} box)`, 1);
+      if (d.face === 'out' && P.ext) addp('Sealing', `Exterior sealant (around the ${nm} back plate)`, 1);
+    }
+  }
   const order = ['Conduit', 'Bends', 'Conduit bodies', 'Boxes', 'Support', 'Mounting', 'Sealing', 'Cable'];
   return [...L.values()].sort((a, b) => order.indexOf(a.grp) - order.indexOf(b.grp));
 }
@@ -621,10 +677,11 @@ function steps(P) {
   S.push({ t: 'Lay out', d: `Mark every device, box and conduit body on both sides of the wall (heights are from the finished floor). ${P.devices.map(d => `${DEVICES[d.type].label} at ${fmtIn(d.y)} on the ${d.face === 'in' ? 'inside' : 'outside'}`).join('; ')}.` });
   const strike = P.devices.find(d => d.type === 'strike');
   if (strike) S.push({ t: 'Strike cutout', d: `Cut the frame for the strike at ${fmtIn(strike.y)} to the center. The block shows through the cutout.` });
-  for (const h of fr) S.push({ t: `Drill ${label(P, h)} from the strike cutout`, d: `Drill through the cutout into the block, angled toward cell ${h.col + 1} (${fmtIn(G.cellX(h.col))} from the left, seen from outside). Stop when you hit the hollow. Go on to the next cell only if you need to.` });
-  for (const h of out) S.push({ t: `Drill ${label(P, h)} from the outside`, d: `${fmtIn(h.dia || 0.75)} hole at ${fmtIn(h.y)} high, ${fmtIn(h.x)} from the left. ${h.depth === 'through' ? 'Hit the cell, then keep going straight through to the inside. Drill from the outside so any blow-out is on the inside, where a box covers it.' : 'Stop when you hit the cell.'}` });
-  for (const h of inn) S.push({ t: `Drill ${label(P, h)} from the inside`, d: `${fmtIn(h.dia || 0.75)} hole at ${fmtIn(h.y)}, ${h.depth === 'through' ? 'straight through the wall.' : 'into the cell.'}` });
+  for (const h of fr) S.push({ t: `Drill ${label(P, h)} from the strike cutout`, d: `${fmtIn(h.dia || 0.75)} hole at ${fmtIn(h.y)} high, aiming for cell ${h.col + 1}. ${drillHow(P, h)}` });
+  for (const h of out) S.push({ t: `Drill ${label(P, h)} from the outside`, d: `${fmtIn(h.dia || 0.75)} hole at ${fmtIn(h.y)} high, ${fmtIn(h.x)} from the left. ${drillHow(P, h)}${h.depth === 'through' ? ' Drill from the outside so any blow-out is on the inside, where a box covers it.' : ''}` });
+  for (const h of inn) S.push({ t: `Drill ${label(P, h)} from the inside`, d: `${fmtIn(h.dia || 0.75)} hole at ${fmtIn(h.y)} high. ${drillHow(P, h)}` });
   for (const h of ct) S.push({ t: `Contact hole ${label(P, h)}`, d: `Drill the frame for the contact at ${fmtIn(h.y)} high (${fmtIn(Math.abs(h.x - G.latchX(P)))} from the latch jamb).` });
+  for (const m of P.devices.filter(x => x.type === 'maglock')) S.push({ t: 'Mount the mag lock', d: `On the ${sideName(P, 'in')} (never the ${sideName(P, 'out')}, where it could be pulled off), under the head at the latch-side corner. ${P.door.swing === 'in' ? 'The door swings in toward it, so mount the magnet on a Z bracket and set the armature on the door so they meet flat.' : 'The door swings away from it, so the magnet goes right under the head stop and the armature on the door face.'} Drill the frame head for the wire and put a grommet in the hole.` });
   for (const b of P.boxes) { const t = BOXES[b.type]; const devOn = P.devices.find(d => boxUnder(P, d) === b); S.push({ t: `Mount ${label(P, b)}`, d: `${b.grade === 'exterior' ? 'Exterior' : 'Galvanized'} ${t.label.toLowerCase()} box ${b.orient === 'h' && b.type === '1g' ? 'turned on its side (wide and short) ' : ''}on the ${b.face === 'in' ? 'inside' : 'outside'}, centered ${fmtIn(b.y)} high. ${devOn ? `It carries the ${DEVICES[devOn.type].label.toLowerCase()}.` : ''} ${P.holes.some(h => h.kind === 'face' && inRect(h, boxRect(b), 0.3)) ? 'It sits over the wall hole; put a grommet in the hole.' : ''} Knock out only the sides the conduit comes in.` }); }
   for (const f of P.fittings) if (f.type !== 'CPL') S.push({ t: `Set ${label(P, f)}`, d: `${FITTINGS[f.type].name} at ${fmtIn(f.y)} high on the ${f.face === 'in' ? 'inside' : 'outside'}.${f.type === 'T' ? ' Line the branch up with the device it feeds.' : ''}` });
   for (const bs of bendSheet(P)) S.push({ t: `Bend and run ${label(P, bs.run)}`, d: `${bs.size.label} EMT, ${fmtIn(bs.len)} developed (${bs.sticks.length} stick${bs.sticks.length > 1 ? 's' : ''}).${bs.rows.length ? ' ' + bs.rows.map(x => x.text).join('; ') + '.' : ' Straight.'} Strap within 3′ of each box.` });
@@ -632,9 +689,160 @@ function steps(P) {
   for (const d of P.devices) {
     const b = boxUnder(P, d), t = DEVICES[d.type];
     if (b && t.box) S.push({ t: `Mount the ${t.label.toLowerCase()}`, d: `On ${label(P, b)}'s cover, not the box itself: drill the cover (or use another knockout) for the wire, take the ${t.label.toLowerCase()} apart to its mounting plate, hold the plate on the cover and mark the screw holes. Drill one size under the screw, or use short self-tapping screws so nothing reaches the wires. Wire it and put it back together.` });
+    else if (t.box && !t.frame) {
+      const nm = t.label.toLowerCase(), ho = wallHole(P, d), rd = isReader(d), side = d.face === 'in' ? 'inside' : 'outside';
+      const lineUp = rd ? (d.conn === 'whip' ? 'the whip on the back of the reader' : d.conn === 'term' ? 'the terminal block on the reader' : 'the reader’s whip or terminal block') : 'the wire entry';
+      S.push({ t: `Mount the ${nm} back plate on the wall`, d: `No box: the back plate goes straight on the ${side} face. Hold it so ${lineUp} lines up right over ${ho ? label(P, ho) : 'the wire hole'}. Once that’s confirmed, mark the plate’s 2 to 4 mounting holes and move the plate away. Drill them with a hammer drill and a ¼″ bit or smaller, push in concrete anchors, then put the plate back and screw it to the wall.` });
+      S.push({ t: `Wire and close up the ${nm}`, d: `${rd ? (d.conn === 'whip' ? 'Connect the wire to the reader’s whip.' : d.conn === 'term' ? 'Land the wire on the reader’s terminal block.' : 'Connect the wire to the reader’s whip, or land it on its terminal block, whichever this reader has.') : 'Connect the wire.'} Put the ${nm} on the back plate.${rd ? ' Put in the security screw that comes in the box (top or bottom; it’s a tiny, specific screw). It is 100% needed so the reader can’t be tampered with easily.' : ''}` });
+      if (d.face === 'out' && P.ext) S.push({ t: `Weatherproof the ${nm}`, d: 'Seal around the back plate where it meets the wall, filling the small gaps between the wall and the plate.' });
+    }
   }
   S.push({ t: 'Test', d: 'Power up, badge the reader, open the door with the REX, check the contact shows open/closed.' });
   return S;
+}
+
+/* ===================================================================
+   Drilled holes: a real drill line.
+   Every hole has a start, a straight lead-in (so the bit bites), then a
+   sideways angle, an up/down angle and a total length (bits up to 24″).
+   Plan coordinates: x along the wall (as seen from outside), z into the
+   wall from the outside face (0) to the inside face (thick), y = height.
+   =================================================================== */
+const DRILL = { maxLen: 24, minLen: 0.5, maxLead: 3, maxYaw: 80, maxPitch: 60, shell: 1.25, bits: [6, 12, 18, 24] };
+const rad = a => a * Math.PI / 180, deg = a => a * 180 / Math.PI;
+
+/* where a hole starts, which way "straight in" is, and which way a + sideways angle turns it */
+function drillBase(P, h) {
+  const th = P.wall.thick || 7.625;
+  if (h.kind === 'frame') {
+    /* starts on the face of the strike cutout (the door side of the latch jamb) and goes away from the opening */
+    const f = G.frame(P), right = P.door.latch !== 'left';
+    return { th, s: { x: right ? f.lx0 : f.hx1, y: h.y, z: h.z != null ? h.z : th / 2 }, b: { x: right ? 1 : -1, z: 0 }, side: { x: 0, z: 1 } };
+  }
+  const out = (h.face || 'out') === 'out';
+  /* + sideways = to the right as you face that side of the wall */
+  return { th, s: { x: h.x, y: h.y, z: out ? 0 : th }, b: { x: 0, z: out ? 1 : -1 }, side: { x: out ? 1 : -1, z: 0 } };
+}
+function drillDir(B, yaw, pitch) {
+  const c = Math.cos(rad(pitch)), cy = Math.cos(rad(yaw)), sy = Math.sin(rad(yaw));
+  return { x: c * (cy * B.b.x + sy * B.side.x), y: Math.sin(rad(pitch)), z: c * (cy * B.b.z + sy * B.side.z) };
+}
+const p3 = (a, d, t) => ({ x: a.x + d.x * t, y: a.y + d.y * t, z: a.z + d.z * t });
+
+/* is a plan point in a hollow, open block cell? returns the cell number or -1 */
+function cellAt(P, x, z, th) {
+  if (z < DRILL.shell || z > th - DRILL.shell) return -1;
+  const k = G.cellOf(x), cx = G.cellX(k), f = G.frame(P);
+  if (k < 0 || k >= G.cellCount(P) || Math.abs(x - cx) > 3) return -1;
+  if (cx > f.hx0 - 0.01 && cx < f.lx1 + 0.01) return -1;            /* no block in the door opening */
+  return k;
+}
+
+/* the whole drill line, worked out */
+function drillPath(P, h) {
+  const B = drillBase(P, h), th = B.th;
+  const yaw = h.yaw || 0, pitch = h.pitch || 0, len = clamp(h.len != null ? h.len : th, DRILL.minLen, DRILL.maxLen), lead = clamp(h.lead || 0, 0, Math.min(DRILL.maxLead, len));
+  const d0 = { x: B.b.x, y: 0, z: B.b.z }, d = drillDir(B, yaw, pitch);
+  const s = B.s, p1 = p3(s, d0, lead);
+  const at = t => t <= lead ? p3(s, d0, t) : p3(p1, d, t - lead);
+  const cells = [], seen = new Set();
+  let end = at(len), exit = null, breakout = null, endT = len;
+  const startZ = s.z, face = h.kind === 'face';
+  for (let t = 0; t <= len + 1e-6; t += 0.1) {
+    const q = at(Math.min(t, len));
+    if (face) {
+      const far = (h.face || 'out') === 'out' ? q.z >= th : q.z <= 0;
+      if (far) { exit = { x: q.x, y: q.y, z: (h.face || 'out') === 'out' ? th : 0 }; end = exit; endT = t; break; }
+      if (t > 0.3 && ((h.face || 'out') === 'out' ? q.z < 0 : q.z > th)) { breakout = { ...q, t }; end = q; endT = t; break; }
+    } else if (q.z <= 0 || q.z >= th) { breakout = { ...q, t, side: q.z <= 0 ? 'out' : 'in' }; end = q; endT = t; break; }
+    const k = cellAt(P, q.x, q.z, th);
+    if (k >= 0 && !seen.has(k)) { seen.add(k); cells.push({ k, at: q, t }); }
+  }
+  const endCell = cellAt(P, end.x, end.z, th);
+  const mid = endCell >= 0 ? { x: G.cellX(endCell), z: th / 2 } : null;
+  const offMid = mid ? Math.hypot(end.x - mid.x, end.z - mid.z) : null;
+  const bit = DRILL.bits.find(b => b >= endT) || DRILL.bits[DRILL.bits.length - 1];
+  return { B, s, p1, end, len, endT, lead, yaw, pitch, d, cells, endCell, offMid, exit, breakout, bit, through: !!exit, th };
+}
+
+/* point the drill at a spot (after the lead-in). Keeps the lead-in. */
+function aimDrill(P, h, target) {
+  const B = drillBase(P, h), lead = h.lead || 0, p1 = p3(B.s, { x: B.b.x, y: 0, z: B.b.z }, lead);
+  const v = { x: target.x - p1.x, y: target.y - p1.y, z: target.z - p1.z };
+  const fwd = v.x * B.b.x + v.z * B.b.z, side = v.x * B.side.x + v.z * B.side.z, flat = Math.hypot(fwd, side);
+  h.yaw = r1(clamp(deg(Math.atan2(side, Math.max(0.01, fwd))), -DRILL.maxYaw, DRILL.maxYaw));
+  h.pitch = r1(clamp(deg(Math.atan2(v.y, flat)), -DRILL.maxPitch, DRILL.maxPitch));
+  h.len = r16(clamp(lead + Math.hypot(flat, v.y), DRILL.minLen, DRILL.maxLen));
+}
+const r1 = v => Math.round(v * 10) / 10;
+
+/* aim at the middle of a cell (at height y, or the hole's own height) */
+function aimCell(P, h, k, y) {
+  const th = P.wall.thick || 7.625;
+  aimDrill(P, h, { x: G.cellX(k), y: y != null ? y : h.y, z: th / 2 });
+  h.aimK = k; h.aimY = y != null ? y : h.y;
+}
+/* aim a through-hole at a spot on the other face */
+function aimExit(P, h, x, y) {
+  const th = P.wall.thick || 7.625, out = (h.face || 'out') === 'out';
+  aimDrill(P, h, { x, y, z: out ? th : 0 });
+  h.len = r16(clamp(h.len + 0.25, DRILL.minLen, DRILL.maxLen));     /* a hair past the face so it comes out */
+  h.ex = x; h.ey = y;
+}
+
+/* the first cell straight out from the frame on the latch side */
+function firstCellOut(P) {
+  const f = G.frame(P), right = P.door.latch !== 'left', start = right ? f.lx1 : f.hx0;
+  let col = G.cellOf(start + (right ? 6 : -6));
+  while (G.cellX(col) > f.hx0 - 3 && G.cellX(col) < f.lx1 + 3) col += right ? 1 : -1;
+  return col;
+}
+
+/* older drawings had no drill line: give every hole one, and keep the plain fields in step */
+function normHole(P, h) {
+  if (h.kind !== 'face' && h.kind !== 'frame') return;
+  if (h.len == null) {
+    if (h.kind === 'frame') { h.lead = 1; aimCell(P, h, h.col != null ? h.col : firstCellOut(P)); }
+    else if (h.depth === 'through') { h.lead = 0; h.yaw = 0; h.pitch = 0; h.len = r16((P.wall.thick || 7.625) + 0.25); }
+    else { h.lead = 0; aimCell(P, h, G.cellOf(h.x)); }
+  }
+  const D = drillPath(P, h);
+  if (h.kind === 'frame') { h.x = D.s.x; if (D.endCell >= 0) h.col = D.endCell; else if (D.cells.length) h.col = D.cells[D.cells.length - 1].k; }
+  else h.depth = D.through ? 'through' : 'cell';
+}
+function normHoles(P) { normDoor(P); for (const h of P.holes) normHole(P, h); }
+
+/* plain words for the angles */
+function yawWords(h, yaw) {
+  if (Math.abs(yaw) < 0.05) return '';
+  const a = `${fmtDeg(Math.abs(yaw))}`;
+  if (h.kind === 'frame') return `${a} toward the ${yaw > 0 ? 'inside' : 'outside'} face`;
+  return `${a} to the ${yaw > 0 ? 'right' : 'left'}`;
+}
+function pitchWords(pitch) { return Math.abs(pitch) < 0.05 ? '' : `${fmtDeg(Math.abs(pitch))} ${pitch > 0 ? 'up' : 'down'}`; }
+const fmtDeg = a => `${Math.round(a * 10) / 10}°`;
+
+/* readout for the panel / steps: how the hole lands */
+function drillLanding(P, h, D = drillPath(P, h)) {
+  if (D.breakout) return { lvl: 'warn', text: `Breaks out of the ${D.breakout.side === 'in' || (h.kind === 'face' && (h.face || 'out') === 'in') ? 'inside' : 'outside'} face about ${fmtIn(D.breakout.t)} in. Angle it back toward the middle of the wall.` };
+  if (D.through) {
+    const ex = D.exit; return { lvl: 'ok', text: `Comes out on the ${(h.face || 'out') === 'out' ? 'inside' : 'outside'} at ${fmtIn(ex.y)} high, ${fmtIn(ex.x)} from the left (seen from outside)${D.cells.length ? `, through cell ${D.cells.map(c => c.k + 1).join(' and ')}` : ''}.` };
+  }
+  if (D.endCell < 0) {
+    const last = D.cells[D.cells.length - 1];
+    return { lvl: 'warn', text: last ? `Goes through cell ${last.k + 1} and stops in solid block. Shorten it to land in the middle of the cell.` : `Stops in solid block, short of a hollow cell. Make it longer or change the angle.` };
+  }
+  const o = D.offMid, words = o <= 0.75 ? 'right in the middle' : o <= 1.75 ? `${fmtIn(o)} off the middle` : `${fmtIn(o)} off the middle, close to the block wall`;
+  return { lvl: o <= 1.75 ? 'ok' : 'info', text: `Ends in cell ${D.endCell + 1}, ${words}.` };
+}
+
+/* one install sentence for a hole */
+function drillHow(P, h) {
+  const D = drillPath(P, h), turn = [yawWords(h, D.yaw), pitchWords(D.pitch)].filter(Boolean).join(' and ');
+  const mark = D.through ? `Keep going until it comes out the other side, about ${fmtIn(D.endT)} (a ${D.bit}″ bit reaches)` : `Drill to ${fmtIn(D.endT)} total (tape the bit at ${fmtIn(D.endT)}; a ${D.bit}″ bit reaches)`;
+  const lead = D.lead > 0 && turn ? `Start pointing straight in and drill about ${fmtIn(D.lead)} so the bit bites, then swing the drill ${turn}.` : turn ? `Point the drill ${turn} from the start.` : 'Drill straight in.';
+  const L = drillLanding(P, h, D);
+  return `${lead} ${mark}. ${L.text}`;
 }
 
 </script>
@@ -682,12 +890,12 @@ const S = {
 };
 function load(hot) {
   /* Inside Claude, a republished version reloads the page: the snapshot brings the drawing back */
-  if (hot && hot.P && hot.P.v === 1) { S.P = hot.P; S.design = hot.design || '1'; S.face = hot.face || 'in'; return; }
+  if (hot && hot.P && hot.P.v === 1) { S.P = hot.P; S.design = hot.design || '1'; S.face = hot.face || 'in'; normHoles(S.P); return; }
   try {
     const j = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (j && j.P && j.P.v === 1) { S.P = j.P; S.design = j.design || '1'; S.face = j.face || 'in'; return; }
+    if (j && j.P && j.P.v === 1) { S.P = j.P; S.design = j.design || '1'; S.face = j.face || 'in'; normHoles(S.P); return; }
   } catch (e) { /* fresh start */ }
-  S.P = exampleProject();
+  S.P = exampleProject(); normHoles(S.P);
 }
 let saveT = 0;
 function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ P: S.P, design: S.design, face: S.face })); } catch (e) { if (!save.warned) { save.warned = true; toast('This browser won’t keep the drawing after you close it'); } } }, 250); }
@@ -696,6 +904,7 @@ try { window.claude?.hot?.snapshot(() => ({ P: S.P, design: S.design, face: S.fa
 let snapBefore = null;
 function begin() { snapBefore = JSON.stringify(S.P); }
 function commit(msg) {
+  normHoles(S.P);
   const now = JSON.stringify(S.P);
   const was = snapBefore != null ? snapBefore : (S.undo.length ? null : null);
   if (was != null && was !== now) { S.undo.push(was); if (S.undo.length > 120) S.undo.shift(); S.redo = []; }
@@ -734,7 +943,17 @@ function fitView() {
   if (w / h > ar) { const nh = w / ar; v0 -= (nh - h) / 2; h = nh; } else { const nw = h * ar; u0 -= (nw - w) / 2; w = nw; }
   S.views[S.face] = { u0, v0, w, h };
 }
-function applyView() { const v = view(); svg().setAttribute('viewBox', `${v.u0} ${v.v0} ${v.w} ${v.h}`); }
+/* frame one drill line so its angle is easy to see and drag */
+function zoomToHole(h) {
+  const P = S.P, D = drillPath(P, h), st = $('#stage').getBoundingClientRect(), ar = Math.max(0.3, (st.width || 800) / (st.height || 600));
+  let x0 = Math.min(D.s.x, D.end.x) - 10, x1 = Math.max(D.s.x, D.end.x) + 10, v0, h_;
+  if (elev()) { x0 -= 8; x1 += 8; const y0 = Math.min(D.s.y, D.end.y) - 20, y1 = Math.max(D.s.y, D.end.y) + 20; v0 = -y1; h_ = y1 - y0; }
+  else { v0 = -12; h_ = T() + 24; }
+  let u0 = Math.min(U(x0), U(x1)), w = Math.abs(U(x1) - U(x0));
+  if (w / h_ > ar) { const nh = w / ar; v0 -= (nh - h_) / 2; h_ = nh; } else { const nw = h_ * ar; u0 -= (nw - w) / 2; w = nw; }
+  S.views[S.face] = { u0, v0, w, h: h_ };
+}
+function applyView() { const v = view(), s = svg(); s.setAttribute('viewBox', `${v.u0} ${v.v0} ${v.w} ${v.h}`); const st = s.getBoundingClientRect(); s.style.setProperty('--ipp', (v.w / Math.max(1, st.width)).toFixed(4)); }   /* labels stay readable at any zoom */
 function ipp() { const st = svg().getBoundingClientRect(); return view().w / Math.max(1, st.width); }   // inches per screen pixel
 function toWorld(cx, cy) {
   const s = svg(), p = s.createSVGPoint(); p.x = cx; p.y = cy;
@@ -829,7 +1048,7 @@ function wallSvg() {
   let s = '';
   s += `<rect x="${x0}" y="${V(c + 24)}" width="${w}" height="24" fill="url(#tile)"/>`;
   const vl = Math.max(x0, view().u0) + 2;
-  s += `<text x="${vl}" y="${V(c + 4)}" class="lbl" fill="#7ea0c7" style="font-size:2.4px">ABOVE THE CEILING · to the controller (${d.ctrlFt || 0} ft)</text>`;
+  s += `<text x="${vl}" y="${V(c + 4)}" class="lbl big" fill="#7ea0c7">ABOVE THE CEILING · to the controller (${d.ctrlFt || 0} ft)</text>`;
   s += `<rect x="${x0}" y="${V(c)}" width="${w}" height="${c}" fill="url(#${S.face === 'out' ? 'cmuO' : 'cmuI'})"/>`;
   s += `<rect x="${x0}" y="${V(c) - 0.6}" width="${w}" height="1.2" fill="#e8edf3" opacity=".9"/>`;
   s += `<rect x="${x0}" y="0" width="${w}" height="5" fill="#1a2433"/><path d="M${x0} 0H${x0 + w}" stroke="#4b5c75" stroke-width=".4"/>`;
@@ -853,7 +1072,7 @@ function wallSvg() {
   s += `<g pointer-events="none"><circle cx="${U(lx)}" cy="${V(38)}" r="1.1" fill="#c9d1d9" stroke="#5b6470" stroke-width=".15"/><rect x="${Math.min(U(lx), U(lx + (d.latch === 'right' ? -4.5 : 4.5)))}" y="${V(38) - 0.45}" width="4.5" height=".9" rx=".45" fill="#d7dde3"/>`;
   for (const hy of [10, 42, 74]) s += `<rect x="${U(hx) - 0.4}" y="${V(hy + 2)}" width=".8" height="4" fill="#9aa5b1"/>`;
   s += `</g>`;
-  s += `<text x="${(fx0 + fx1) / 2}" y="${V(d.h / 2)}" class="lbl" text-anchor="middle" fill="#9fb6cf" style="font-size:2.6px;opacity:.7">${S.face === 'out' ? 'OUTSIDE' : 'INSIDE'}</text>`;
+  s += `<text x="${(fx0 + fx1) / 2}" y="${V(d.h / 2)}" class="lbl big" text-anchor="middle" fill="#9fb6cf" style="opacity:.7">${S.face === 'out' ? (P.door.kind === 'interior' ? 'PUBLIC SIDE' : 'OUTSIDE · EXTERIOR') : (P.door.kind === 'interior' ? 'SECURE SIDE' : 'INSIDE · SECURE')}</text><text x="${(fx0 + fx1) / 2}" y="${V(d.h / 2) + 3.4}" class="lbl" text-anchor="middle" fill="#9fb6cf" style="opacity:.6">${(P.door.swing === 'out') === (S.face === 'out') ? 'door opens toward you' : 'door opens away from you'}</text>`;
   return s;
 }
 /* ---------- conduit ---------- */
@@ -940,12 +1159,27 @@ function devSvg(d, ghost) {
   s += body + `<rect x="${u0 - 0.8}" y="${V(R.y1) - 0.8}" width="${R.w + 1.6}" height="${R.h + 1.6}" fill="transparent"/></g>`;
   return s;
 }
+/* a handle on the end of a drill line: drag it to aim */
+function dendKnob(id, x, y, i, cut) {
+  const k = ipp(), px = cut ? x : U(x), py = cut ? y : V(y);
+  S.knobs = (S.knobs || '') + `<g class="knob" data-k="dend" data-id="${id}" data-i="${i}"><circle cx="${px}" cy="${py}" r="${k * 16}" fill="rgba(251,146,60,.22)"/><circle cx="${px}" cy="${py}" r="${k * 8}" fill="#fb923c" stroke="#1b0d03" stroke-width="${k * 2}"/></g>`;
+  return '';                                       /* drawn on top of everything by renderStage */
+}
 function holeSvg(h) {
   const sel = S.sel === h.id, dia = Math.max(0.9, h.dia || 0.75), P = S.P;
   let s = '';
   if (h.kind === 'face') {
-    const mine = (h.face || 'out') === S.face, show = mine || h.depth === 'through';
+    const mine = (h.face || 'out') === S.face, D = drillPath(P, h), show = mine || D.through;
     if (!show) return `<circle cx="${U(h.x)}" cy="${V(h.y)}" r="${dia / 2 + 0.3}" fill="none" stroke="#f5b942" stroke-width=".2" stroke-dasharray=".6 .5" opacity=".5" pointer-events="none"/>`;
+    if (!mine) h = { ...h, x: D.exit.x, y: D.exit.y };                 /* the far side: where the bit comes out */
+    const angled = Math.abs(D.yaw) > 0.05 || Math.abs(D.pitch) > 0.05;
+    if (mine && (angled || sel)) {
+      /* the drill line seen through the face: from the hole to where it ends */
+      const e = D.end;
+      s += `<path d="M${U(D.s.x)} ${V(D.s.y)}L${U(D.p1.x)} ${V(D.p1.y)}L${U(e.x)} ${V(e.y)}" stroke="#f5b942" stroke-width=".3" stroke-dasharray=".8 .5" fill="none" pointer-events="none"/>`;
+      if (sel) s += dendKnob(h.id, e.x, e.y, 0);
+    }
+    if (!mine && sel) s += dendKnob(h.id, D.exit.x, D.exit.y, 1);
     const big = mine ? dia / 2 : dia / 2 + 0.25;       /* blow-out side is bigger */
     s += `<g class="hit" data-k="hole" data-id="${h.id}">`;
     if (sel) s += `<circle cx="${U(h.x)}" cy="${V(h.y)}" r="${big + 1}" fill="none" stroke="#2aafcf" stroke-width=".45" filter="url(#glow)"/>`;
@@ -954,12 +1188,17 @@ function holeSvg(h) {
     const covered = P.boxes.some(b => b.face === S.face && inRect(h, boxRect(b), 0.2)) || P.devices.some(d => d.face === S.face && !DEVICES[d.type].frame && inRect(h, devRect(d), 0.2));
     if (!covered || sel) s += `<text x="${U(h.x) + big + 0.9}" y="${V(h.y) - big - 0.4}" class="lbl sm" fill="#f5d28d">${esc(label(P, h))}${h.depth === 'through' ? ' ⇄' : ''}</text>`;
     s += '</g>';
-    if (S.showCells || S.tool === 'drill' || sel) { const cx = G.cellX(G.cellOf(h.x)); if (Math.abs(cx - h.x) > 0.3) s += `<path d="M${U(h.x)} ${V(h.y)}H${U(cx)}" stroke="#f5b942" stroke-width=".25" stroke-dasharray=".7 .5" pointer-events="none"/>`; }
   } else if (h.kind === 'frame') {
     if (S.face !== 'out') return '';
-    const tx = G.cellX(h.col);
-    s += `<g class="hit" data-k="hole" data-id="${h.id}"><path d="M${U(h.x)} ${V(h.y)}L${U(tx)} ${V(h.y)}" stroke="#fb923c" stroke-width="${sel ? 0.7 : 0.45}" stroke-dasharray="1 .6" marker-end=""/><circle cx="${U(tx)}" cy="${V(h.y)}" r=".9" fill="none" stroke="#fb923c" stroke-width=".3"/><circle cx="${U(h.x)}" cy="${V(h.y)}" r="1.8" fill="transparent"/>`;
-    s += `<text x="${(U(h.x) + U(tx)) / 2}" y="${V(h.y) - 0.9}" class="lbl sm" text-anchor="middle" fill="#fdba74">${esc(label(P, h))} → cell ${h.col + 1}</text></g>`;
+    const D = drillPath(P, h), e = D.end, tx = D.endCell >= 0 ? D.endCell : h.col;
+    const bad = drillLanding(P, h, D).lvl === 'warn', col = bad ? '#f87171' : '#fb923c';
+    s += `<g class="hit" data-k="hole" data-id="${h.id}"><path d="M${U(D.s.x)} ${V(D.s.y)}L${U(D.p1.x)} ${V(D.p1.y)}" stroke="#fdba74" stroke-width="${sel ? 0.7 : 0.45}" opacity=".7"/><path d="M${U(D.p1.x)} ${V(D.p1.y)}L${U(e.x)} ${V(e.y)}" stroke="${col}" stroke-width="${sel ? 0.7 : 0.45}" stroke-dasharray="1 .6"/><circle cx="${U(e.x)}" cy="${V(e.y)}" r=".9" fill="none" stroke="${col}" stroke-width=".3"/><path d="M${U(D.s.x)} ${V(D.s.y)}L${U(e.x)} ${V(e.y)}" stroke="transparent" stroke-width="3"/>`;
+    s += `<text x="${(U(D.s.x) + U(e.x)) / 2}" y="${Math.min(V(D.s.y), V(e.y)) - 0.9}" class="lbl sm" text-anchor="middle" fill="#fdba74">${esc(label(P, h))} → cell ${tx + 1}${sel ? ` · ${fmtIn(D.endT)}` : ''}</text></g>`;
+    if (sel) {
+      /* where the middle of the cell is, at the height it ends */
+      const mx = G.cellX(tx); s += `<path d="M${U(mx)} ${V(e.y) - 2.2}v4.4" stroke="#34d399" stroke-width=".18" stroke-dasharray=".5 .4" pointer-events="none"/>`;
+      s += dendKnob(h.id, e.x, e.y, 0);
+    }
   } else if (h.kind === 'contact') {
     s += `<g class="hit" data-k="hole" data-id="${h.id}"><circle cx="${U(h.x)}" cy="${V(h.y)}" r="${sel ? 0.9 : 0.6}" fill="#0b0f15" stroke="#34d399" stroke-width=".25"/><circle cx="${U(h.x)}" cy="${V(h.y)}" r="2" fill="transparent"/></g>`;
   }
@@ -979,7 +1218,7 @@ function wiresSvg() {
       if (how.kind === 'run') { const r = byId(P, how.id); if (r.face !== S.face) continue; const d = runShape(P, r).d; s += `<path d="${S.face === 'in' ? mirrorPath(d) : d}" transform="translate(${off} ${off})" fill="none" stroke="${col}" stroke-width=".28" stroke-dasharray="1.6 .7"/>`; }
       if (how.kind === 'hole' || how.kind === 'framehole' || how.kind === 'through') {
         const ho = byId(P, how.id); if (!ho) continue;
-        const y = ho.y, cx = how.kind === 'framehole' ? G.cellX(ho.col) : G.cellX(G.cellOf(ho.x));
+        const ck = [h.to, h.from].find(n => n.startsWith('cell:')), y = ck ? (holeY(P, h) ?? ho.y) : ho.y, cx = ck ? G.cellX(+ck.slice(5)) : G.cellX(G.cellOf(ho.x));
         if (lastHole && lastHole.cell === cx && Math.abs(lastHole.y - y) > 0.2) s += `<path d="M${U(cx) + off} ${V(lastHole.y)}V${V(y)}" stroke="${col}" stroke-width=".28" stroke-dasharray=".5 .5" opacity=".9"/>`;
         lastHole = { cell: cx, y };
       }
@@ -998,7 +1237,7 @@ function wiresSvg() {
 function renderStage() {
   applyView();
   const P = S.P;
-  let s = defs();
+  let s = defs(); S.knobs = '';
   if (elev()) {
     s += wallSvg();
     /* the other face, ghosted so holes and boxes can be lined up through the wall */
@@ -1006,17 +1245,18 @@ function renderStage() {
     s += '<g>';
     for (const r of P.runs) if (r.face === other) s += runSvg(r, { ghost: true });
     for (const b of P.boxes) if (b.face === other) s += boxSvg(b, true);
-    for (const d of P.devices) if (d.face === other && !DEVICES[d.type].frame) s += devSvg(d, true);
+    for (const d of P.devices) if (d.face === other && (!DEVICES[d.type].frame || d.type === 'maglock')) s += devSvg(d, true);
     for (const f of P.fittings) if (f.face === other) s += fitSvg(f, true);
     s += '</g>';
     for (const h of P.holes) s += holeSvg(h);
     for (const b of P.boxes) if (b.face === S.face) s += boxSvg(b);
     for (const r of P.runs) if (r.face === S.face) s += runSvg(r);
     for (const f of P.fittings) if (f.face === S.face) s += fitSvg(f);
-    for (const d of P.devices) if (d.face === S.face || (DEVICES[d.type].frame && S.face === 'out')) s += devSvg(d);
+    for (const d of P.devices) if (d.face === S.face || (DEVICES[d.type].frame && d.type !== 'maglock' && S.face === 'out')) s += devSvg(d);
     s += wiresSvg();
     s += overlays();
   } else s += cutSvg();
+  s += S.knobs;
   svg().innerHTML = s;
 }
 /* dimensions, handles, the conduit being drawn, the bend protractor */
@@ -1107,7 +1347,7 @@ function cutSvg() {
   const P = S.P, w = W(), th = T(), f = G.frame(P), n = G.cellCount(P), shell = 1.25;
   let s = '';
   const vl = Math.max(0, view().u0) + 2;
-  s += `<text x="${vl}" y="-11" class="lbl" fill="#9fb6cf" style="font-size:2.6px">OUTSIDE ↑</text><text x="${vl}" y="${th + 13.5}" class="lbl" fill="#9fb6cf" style="font-size:2.6px">INSIDE ↓ · looking down through the wall (holes at every height)</text>`;
+  s += `<text x="${vl}" y="-11" class="lbl big" fill="#9fb6cf">OUTSIDE ↑</text><text x="${vl}" y="${th + 13.5}" class="lbl big" fill="#9fb6cf">INSIDE ↓ · looking down through the wall (holes at every height)</text>`;
   s += `<rect x="0" y="-8" width="${w}" height="8" fill="#0e1b30"/><rect x="0" y="${th}" width="${w}" height="8" fill="#101e33"/>`;
   /* block: face shells and webs, cells between */
   const solid = x0 => x0 > f.hx0 - 0.01 && x0 < f.lx1 + 0.01;
@@ -1135,12 +1375,26 @@ function cutSvg() {
   /* holes */
   for (const h of P.holes) {
     const sel = S.sel === h.id;
-    if (h.kind === 'face') {
-      const cx = G.cellX(G.cellOf(h.x)), from = h.face || 'out', y0 = from === 'out' ? 0 : th, y1 = h.depth === 'through' ? (from === 'out' ? th : 0) : th / 2;
-      s += `<g class="hit" data-k="hole" data-id="${h.id}"><path d="M${h.x} ${y0 - (from === 'out' ? 0.6 : -0.6)}L${h.depth === 'through' ? h.x : cx} ${y1}" stroke="#f5b942" stroke-width="${(h.dia || 0.75) * (sel ? 1.2 : 0.9)}" stroke-linecap="round" opacity=".9"/><text x="${h.x + 1}" y="${from === 'out' ? -4.6 : th + 5.6}" class="lbl sm" fill="#f5d28d">${esc(label(P, h))} @ ${fmtIn(h.y)}</text></g>`;
-    } else if (h.kind === 'frame') {
-      const tx = G.cellX(h.col), jx = P.door.latch === 'right' ? f.lx1 : f.hx0;
-      s += `<g class="hit" data-k="hole" data-id="${h.id}"><path d="M${jx} ${th / 2}L${tx} ${th / 2}" stroke="#fb923c" stroke-width="${sel ? 0.9 : 0.65}" stroke-dasharray="1 .5"/><text x="${(jx + tx) / 2}" y="${th / 2 - 0.9}" class="lbl sm" text-anchor="middle" fill="#fdba74">${esc(label(P, h))}</text></g>`;
+    if (h.kind !== 'face' && h.kind !== 'frame') continue;
+    const D = drillPath(P, h), L = drillLanding(P, h, D), bad = L.lvl === 'warn';
+    const col = bad ? '#f87171' : h.kind === 'frame' ? '#fb923c' : '#f5b942', wdt = Math.max(0.45, (h.dia || 0.75) * (sel ? 1 : 0.8));
+    /* the cells it opens */
+    for (const c of D.cells) { const cx = G.cellX(c.k); s += `<rect x="${cx - 3}" y="${shell}" width="6" height="${th - 2 * shell}" fill="${col}" opacity="${sel ? 0.16 : 0.08}" pointer-events="none"/>`; }
+    const e = D.end, lbl = `${label(P, h)} @ ${fmtIn(h.y)}`;
+    s += `<g class="hit" data-k="hole" data-id="${h.id}">`;
+    if (D.lead > 0) s += `<path d="M${D.s.x} ${D.s.z}L${D.p1.x} ${D.p1.z}" stroke="${col}" stroke-width="${wdt}" stroke-linecap="round" opacity=".55"/>`;
+    s += `<path d="M${D.p1.x} ${D.p1.z}L${e.x} ${e.z}" stroke="${col}" stroke-width="${wdt}" stroke-linecap="round" opacity=".95"/>`;
+    s += `<path d="M${D.s.x} ${D.s.z}L${e.x} ${e.z}" stroke="transparent" stroke-width="3"/>`;
+    const ly = h.kind === 'frame' ? Math.min(D.s.z, e.z) - 1.6 : (h.face || 'out') === 'out' ? -4.6 : th + 5.6;
+    s += `<text x="${(h.kind === 'frame' ? (D.s.x + e.x) / 2 : D.s.x + 1)}" y="${ly}" class="lbl sm" ${h.kind === 'frame' ? 'text-anchor="middle"' : ''} fill="${bad ? '#fca5a5' : '#f5d28d'}">${esc(lbl)}</text></g>`;
+    if (sel) {
+      /* the middle it should aim at, the angle and length, and a handle to swing it */
+      const k = D.endCell >= 0 ? D.endCell : h.aimK != null ? h.aimK : null;
+      if (k != null) { const mx = G.cellX(k), mz = th / 2; s += `<g pointer-events="none" stroke="#34d399" stroke-width=".16"><circle cx="${mx}" cy="${mz}" r="1" fill="none"/><path d="M${mx - 1.8} ${mz}h3.6M${mx} ${mz - 1.8}v3.6"/></g>`; }
+      const ang = Math.abs(D.yaw) > 0.05 ? fmtDeg(Math.abs(D.yaw)) : 'straight';
+      const tx = e.x + (e.x >= D.s.x ? 1.6 : -1.6), anchor = e.x >= D.s.x ? 'start' : 'end';
+      s += `<text x="${tx}" y="${e.z - 1.2}" class="lbl sm" text-anchor="${anchor}" fill="#fed7aa" pointer-events="none">${esc(ang)} · ${esc(fmtIn(D.endT))}${D.offMid != null && !D.through ? ` · ${D.offMid <= 0.75 ? 'middle ✓' : fmtIn(D.offMid) + ' off'}` : ''}</text>`;
+      s += dendKnob(h.id, e.x, e.z, 0, true);
     }
   }
   /* wires that pass through a cell */
@@ -1357,7 +1611,8 @@ function popAt(x, y, html, bind) {
   closePop();
   const el = document.createElement('div'); el.className = 'pop'; el.innerHTML = html;
   $('#stage').appendChild(el);
-  const st = $('#stage').getBoundingClientRect(), r = el.getBoundingClientRect();
+  const st0 = $('#stage').getBoundingClientRect(); el.style.maxHeight = Math.max(120, st0.height - 16) + 'px';
+  const st = st0, r = el.getBoundingClientRect();
   el.style.left = clamp(x + 14, 8, st.width - r.width - 8) + 'px';
   el.style.top = clamp(y - r.height / 2, 8, st.height - r.height - 8) + 'px';
   S.pop = el;
@@ -1518,6 +1773,7 @@ function drawCursor(w) {
 function startDrag(D, w) {
   const P = S.P, h = D.hit;
   if (S.bend && h && (h.k === 'knob' || h.k === 'legknob')) { S.drag = { kind: h.k }; return; }
+  if (h && h.k === 'dend') { const it = byId(P, h.id); if (it) { begin(); S.sel = it.id; S.drag = { kind: 'dend', it, exit: h.i === 1 }; return; } }
   if (S.tool === 'select' || S.tool === 'drill' || S.tool === 'draw' || S.tool === 'newrun') {
     if (h && ['box', 'fit', 'dev', 'hole'].includes(h.k) && S.tool !== 'draw') {
       const it = byId(P, h.id); if (!it) return;
@@ -1537,6 +1793,7 @@ function startDrag(D, w) {
 }
 function dragTo(w, e) {
   const P = S.P, Dg = S.drag;
+  if (Dg.kind === 'dend') { dragDrill(P, Dg.it, w, Dg.exit); renderAll(true); return; }
   if (Dg.kind === 'pan') { const v = view(), k = ipp(); v.u0 -= (e.clientX - Dg.x) * k; v.v0 -= (e.clientY - Dg.y) * k; Dg.x = e.clientX; Dg.y = e.clientY; applyView(); return; }
   if (Dg.kind === 'knob') {
     const B = S.bend, r = byId(P, B.run), c = r.pts[B.i];
@@ -1549,10 +1806,11 @@ function dragTo(w, e) {
     if (elev() === false) return;
     const it = Dg.it, sp = snapPoint({ x: Dg.x0 + (w.x - Dg.w0.x), y: Dg.y0 + (w.y - Dg.w0.y) }, { skip: q => Math.abs(q.x - it.x) < 0.01 && Math.abs(q.y - it.y) < 0.01 });
     let nx = sp.x, ny = sp.y;
+    if (Dg.k === 'dev' && it.type === 'maglock') { const m = maglockSpot(P); if (Math.abs(ny - m.y) < 3) ny = m.y; }
     if (Dg.k === 'dev' && DEVICES[it.type].frame && it.type !== 'maglock') { const f = G.frame(P); if (Math.abs(nx - (f.lx0 + f.lx1) / 2) < 3 && ny < f.head0) nx = (f.lx0 + f.lx1) / 2; if (Math.abs(ny - (f.head0 + f.head1) / 2) < 3) ny = (f.head0 + f.head1) / 2; }
     if (Dg.k === 'box' || Dg.k === 'fit') { for (const d of P.devices) if (d.face === it.face && Math.hypot(d.x - nx, d.y - ny) < 2.5 && Dg.k === 'box') { nx = d.x; ny = d.y; } }
     const dx = nx - Dg.x0, dy = ny - Dg.y0;
-    it.x = nx; it.y = ny;
+    it.x = nx; it.y = ny; if (it.moved) delete it.moved;
     for (const c of Dg.carry) { const p = { x: r16(c.p0.x + dx), y: r16(c.p0.y + dy) }; c.r.pts[c.i] = { ...c.r.pts[c.i], ...p }; const q = { ...c.q0 }; if (Math.abs(c.p0.x - c.q0.x) < 0.01) q.x = p.x; else if (Math.abs(c.p0.y - c.q0.y) < 0.01) q.y = p.y; if (c.r.pts.length > 2 || Math.abs(c.p0.x - c.q0.x) < 0.01 || Math.abs(c.p0.y - c.q0.y) < 0.01) { if (c.r.pts.length > 2) c.r.pts[c.j] = { ...c.r.pts[c.j], x: q.x, y: q.y }; } }
     for (const rd of Dg.riders) { rd.d.x = rd.x0 + dx; rd.d.y = rd.y0 + dy; }
     S.guides = sp.guides; renderStage(); return;
@@ -1607,7 +1865,12 @@ function tap(D, e) {
   }
   if (!elev()) {
     if (h && h.k === 'cell') { const k = h.i; return change(() => { const g = new Set(P.wall.grout || []); g.has(k) ? g.delete(k) : g.add(k); P.wall.grout = [...g]; }, G.grouted(P, h.i) ? `Cell ${h.i + 1} is hollow` : `Cell ${h.i + 1} marked grouted (solid)`); }
-    if (h && h.id) { S.sel = h.id; S.tab = 'sel'; renderAll(); return; }
+    if (h && h.id) {
+      S.sel = h.id; S.tab = 'sel';
+      const it = byId(P, h.id);
+      if (it && (it.kind === 'face' || it.kind === 'frame') && view().w > 70) zoomToHole(it);   /* close enough to see the angle */
+      renderAll(); return;
+    }
     S.sel = null; renderAll(); return;
   }
   const tool = S.tool;
@@ -1733,10 +1996,12 @@ function placeDevice(w) {
   const P = S.P, type = S.pick.dev, t = DEVICES[type];
   change(() => {
     let p = snapPoint(w); const f = G.frame(P);
-    if (t.frame && type !== 'maglock') { if (type === 'strike') { p.x = (f.lx0 + f.lx1) / 2; if (P.door.latch !== 'right') p.x = (f.hx0 + f.hx1) / 2; } else if (Math.abs(p.y - f.head0) < 6) p.y = (f.head0 + f.head1) / 2; }
-    const d = { id: uid('d'), type, face: t.frame ? 'out' : S.face, x: p.x, y: p.y };
+    if (type === 'maglock') p = maglockSpot(P);
+    else if (t.frame) { if (type === 'strike') { p.x = (f.lx0 + f.lx1) / 2; if (P.door.latch !== 'right') p.x = (f.hx0 + f.hx1) / 2; } else if (Math.abs(p.y - f.head0) < 6) p.y = (f.head0 + f.head1) / 2; }
+    const d = { id: uid('d'), type, face: type === 'maglock' ? 'in' : t.frame ? 'out' : S.face, x: p.x, y: p.y };
     P.devices.push(d); S.sel = d.id; S.tool = 'select';
-  }, `${t.label} added`);
+    if (type === 'maglock' && S.face !== 'in') { S.face = 'in'; S.views.in = null; }
+  }, type === 'maglock' ? `Mag lock added on the ${sideName(P, 'in')} (it never goes on the ${sideName(P, 'out')})` : `${t.label} added`);
 }
 function drillPop(w, D) {
   const P = S.P, st = $('#stage').getBoundingClientRect(), f = G.frame(P), p = snapPoint(w, { align: false });
@@ -1744,11 +2009,11 @@ function drillPop(w, D) {
   const k = G.cellOf(p.x), gr = G.grouted(P, k);
   let html;
   if (onJamb) {
-    const right = P.door.latch === 'right', start = right ? f.lx1 : f.hx0;
-    let col = G.cellOf(start + (right ? 6 : -6)); while (G.cellX(col) > f.hx0 - 3 && G.cellX(col) < f.lx1 + 3) col += right ? 1 : -1;
+    const right = P.door.latch === 'right', start = right ? f.lx1 : f.hx0, col = firstCellOut(P);
     html = `<div class="ph">Frame · ${fmtIn(p.y)} high</div>` + pb('frame', 'drill', 'From the strike cutout into the block', `cell ${col + 1}`) + pb('contact', 'target', 'Contact hole here');
     popAt(D.x - st.left, D.y - st.top, html, act => change(() => {
-      const ho = act === 'frame' ? { id: uid('h'), kind: 'frame', x: start, y: p.y, col, dia: 0.75 } : { id: uid('h'), kind: 'contact', x: p.x, y: p.y, dia: 0.375 };
+      const ho = act === 'frame' ? { id: uid('h'), kind: 'frame', x: start, y: p.y, col, dia: 0.75, lead: 1 } : { id: uid('h'), kind: 'contact', x: p.x, y: p.y, dia: 0.375 };
+      if (act === 'frame') aimCell(P, ho, col, p.y);                 /* starts aimed straight at the middle of the next cell out */
       P.holes.push(ho); S.sel = ho.id;
     }, act === 'frame' ? 'Hole from the strike cutout added' : 'Contact hole added'));
     return;
@@ -1756,8 +2021,41 @@ function drillPop(w, D) {
   html = `<div class="ph">Drill from the ${S.face === 'in' ? 'inside' : 'outside'} · ${fmtIn(p.y)} high</div>` + pb('cell', 'drill', 'Into the block cell', `cell ${k + 1}${gr ? ' · grouted!' : ''}`) + pb('through', 'drill', 'Straight through the wall');
   popAt(D.x - st.left, D.y - st.top, html, act => change(() => {
     const ho = { id: uid('h'), kind: 'face', face: S.face, x: p.x, y: p.y, depth: act === 'through' ? 'through' : 'cell', dia: act === 'through' ? 1 : 0.75 };
-    P.holes.push(ho); S.sel = ho.id;
+    normHole(P, ho); P.holes.push(ho); S.sel = ho.id;
   }, act === 'through' ? 'Through-hole added' : 'Hole into the cell added'));
+}
+
+/* swing / stretch a drill line by dragging its end */
+function dragDrill(P, h, w, exit) {
+  const B = drillBase(P, h), lead = h.lead || 0, p1 = p3(B.s, { x: B.b.x, y: 0, z: B.b.z }, lead), th = B.th;
+  const D = drillPath(P, h), pitch = D.pitch;
+  if (w.cut) {
+    /* plan view: sideways angle and length; snap to the middle of a cell */
+    let X = w.x, Z = w.y; const k = cellAt(P, X, Z, th);
+    if (k >= 0 && Math.hypot(X - G.cellX(k), Z - th / 2) < 0.9) { X = G.cellX(k); Z = th / 2; }
+    const fwd = (X - p1.x) * B.b.x + (Z - p1.z) * B.b.z, side = (X - p1.x) * B.side.x + (Z - p1.z) * B.side.z, flat = Math.hypot(fwd, side);
+    if (fwd <= 0.05) return;
+    h.yaw = r1(clamp(deg(Math.atan2(side, fwd)), -DRILL.maxYaw, DRILL.maxYaw));
+    h.len = r16(clamp(lead + flat / Math.cos(rad(pitch)), Math.max(DRILL.minLen, lead), DRILL.maxLen));
+    h.aimK = k >= 0 && X === G.cellX(k) ? k : null; if (h.aimK != null) h.aimY = r16(p1.y + flat * Math.tan(rad(pitch)));
+    return;
+  }
+  if (exit && D.through) { aimExit(P, h, r16(w.x), r16(w.y)); return; }
+  if (h.kind === 'frame') {
+    /* outside view: how far along the wall and how high it ends; the sideways angle stays */
+    let X = w.x; const k = G.cellOf(X); if (Math.abs(X - G.cellX(k)) < 0.6) X = G.cellX(k);
+    const along = (X - p1.x) * B.b.x; if (along <= 0.05) return;
+    const flat = along / Math.max(0.2, Math.cos(rad(h.yaw || 0))), dy = w.y - p1.y;
+    h.pitch = r1(clamp(deg(Math.atan2(dy, flat)), -DRILL.maxPitch, DRILL.maxPitch));
+    h.len = r16(clamp(lead + Math.hypot(flat, dy), Math.max(DRILL.minLen, lead), DRILL.maxLen)); h.aimK = null;
+    return;
+  }
+  /* wall hole, own face: tip it sideways / up and down; how deep it goes into the wall stays */
+  const into = Math.max(0.25, (D.len - lead) * Math.cos(rad(pitch)) * Math.cos(rad(D.yaw)));
+  const side = (w.x - p1.x) * B.side.x, dy = w.y - p1.y;
+  h.yaw = r1(clamp(deg(Math.atan2(side, into)), -DRILL.maxYaw, DRILL.maxYaw));
+  h.pitch = r1(clamp(deg(Math.atan2(dy, Math.hypot(side, into))), -DRILL.maxPitch, DRILL.maxPitch));
+  h.len = r16(clamp(lead + Math.hypot(side, dy, into), Math.max(DRILL.minLen, lead), DRILL.maxLen)); h.aimK = null;
 }
 
 /* ===================================================================
@@ -1770,6 +2068,26 @@ function renderTabs() {
 }
 const inF = (id, v, w = 110) => `<input class="inp" id="${id}" value="${esc(fmtIn(v))}" style="width:${w}px">`;
 const stepper = (id, v) => `<span class="step2"><button class="chip" data-stp="${id}:-1" aria-label="Less">−</button>${inF(id, v, 104)}<button class="chip" data-stp="${id}:1" aria-label="More">+</button></span>`;
+const degF = (id, v) => `<input class="inp" id="${id}" value="${esc(fmtDeg(v || 0))}" inputmode="decimal" style="width:84px">`;
+const angStep = (id, v) => `<span class="step2"><button class="chip" data-stp="${id}:-1" aria-label="Less">−</button>${degF(id, v)}<button class="chip" data-stp="${id}:1" aria-label="More">+</button></span>`;
+/* the drill line: landing readout, aim at the middle of a cell, and the angles / length */
+function landingHtml(P, h, D) { const L = drillLanding(P, h, D); return `<div class="note ${L.lvl === 'warn' ? 'warn' : L.lvl === 'ok' ? 'good' : ''}">${esc(L.text)}</div>`; }
+function aimHtml(P, h, D) {
+  const k = h.aimK != null ? h.aimK : D.endCell >= 0 ? D.endCell : h.kind === 'frame' ? h.col : G.cellOf(h.x);
+  return `<div class="sec">Aim for the middle of</div>
+    <div class="row"><button class="chip" data-act="aimm" aria-label="Cell to the left">◀</button><b style="min-width:70px;text-align:center">Cell ${k + 1}</b><button class="chip" data-act="aimp" aria-label="Cell to the right">▶</button><button class="chip on" data-act="aim">Aim there</button></div>
+    <div class="row"><label>At height</label>${stepper('dr.ay', h.aimY != null ? h.aimY : h.y)}</div>`;
+}
+function drillLineHtml(P, h, D) {
+  const fr = h.kind === 'frame';
+  return `<div class="sec">Drill line</div>
+    <div class="row"><label>Straight in first</label>${stepper('dr.lead', D.lead)}</div>
+    <div class="row"><label>Sideways</label>${angStep('dr.yaw', D.yaw)}<small class="hint">${fr ? '+ toward inside face' : '+ to the right'}</small></div>
+    <div class="row"><label>Up / down</label>${angStep('dr.pitch', D.pitch)}<small class="hint">+ up</small></div>
+    <div class="row"><label>Total length</label>${stepper('dr.len', D.len)}<small class="hint">up to 24″ · ${D.bit}″ bit</small></div>
+    <div class="chips"><button class="chip" data-act="drstraight">Straight (0° · 0°)</button><button class="chip" data-act="drzoom">Zoom to the drill line</button><button class="chip" data-act="drcut">See it from above</button></div>
+    <div class="note">Drag the drill's end in the Cut-through view to swing it sideways${fr ? ', or on the outside view to tip it up or down' : ''}. It snaps to the middle of a cell.</div>`;
+}
 const chipsOf = (name, list, cur) => `<div class="chips">${list.map(([v, t]) => `<button class="chip" data-set="${name}" data-v="${esc(v)}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
 
 function renderPanel() {
@@ -1824,27 +2142,34 @@ function selPanel() {
     const t = DEVICES[it.type], b = boxUnder(P, it);
     return `<h3>${esc(t.label)}</h3><div class="sub">${t.frame ? 'In the door frame' : it.face === 'in' ? 'Inside' : 'Outside'} · ${esc(t.wire)}</div>
       ${t.frame ? '' : `<div class="sec">Side of the wall</div>${chipsOf('dev.face', [['out', 'Outside'], ['in', 'Inside']], it.face)}`}
-      ${t.box ? `<div class="sec">Back box</div>${b ? `<div class="note">On ${esc(label(P, b))} (${esc(BOXES[b.type].label.toLowerCase())}). It mounts to the box <b>cover</b>: drill the cover for the wire, hold the ${esc(t.label.toLowerCase())}'s plate on it, mark and drill one size under the screw (or use short self-tapping screws) so nothing reaches the wires.</div>` : `<div class="note warn">Fed by conduit? Then it needs a back box. Pick one:</div><div class="chips"><button class="chip" data-bb="1g:h">Single gang, on its side</button><button class="chip" data-bb="1g:v">Single gang, upright</button><button class="chip" data-bb="2g:v">2-gang / 4×4</button><button class="chip" data-bb="3g:h">3-gang</button></div>`}` : '<div class="note">Sits in the frame, so it doesn\'t need a back box.</div>'}
+      ${t.box ? `<div class="sec">Back box</div>${b ? `<div class="note">On ${esc(label(P, b))} (${esc(BOXES[b.type].label.toLowerCase())}). It mounts to the box <b>cover</b>: drill the cover for the wire, hold the ${esc(t.label.toLowerCase())}'s plate on it, mark and drill one size under the screw (or use short self-tapping screws) so nothing reaches the wires.</div>` : `${it.face ? wallNote(P, it) : ''}<div class="note warn">Fed by conduit instead? Then it needs a back box. Pick one:</div><div class="chips"><button class="chip" data-bb="1g:h">Single gang, on its side</button><button class="chip" data-bb="1g:v">Single gang, upright</button><button class="chip" data-bb="2g:v">2-gang / 4×4</button><button class="chip" data-bb="3g:h">3-gang</button></div>`}` : it.type === 'maglock' ? `<div class="note">On the ${esc(sideName(P, 'in'))}, under the head at the latch-side corner. It can't go on the ${esc(sideName(P, 'out'))}: anyone there could reach it and pull it off. ${P.door.swing === 'in' ? 'The door swings in toward it, so it mounts on a Z bracket.' : 'The door swings away from it, so it mounts right under the head stop.'}</div>` : '<div class="note">Sits in the frame, so it doesn\'t need a back box.</div>'}
       <div class="sec">Where</div><div class="row"><label>Height (center)</label>${stepper('f.y', it.y)}</div><div class="row"><label>From the left</label>${stepper('f.x', it.x)}</div>
       ${t.frame ? '' : `<div class="row"><button class="chip" data-act="rotdev">Turn 90°</button></div>`}
       <div class="row" style="margin-top:14px"><button class="chip danger" data-act="del">${ic('trash')}Delete</button></div>`;
   }
   if (k === 'hole') {
     if (it.kind === 'face') {
-      const c = G.cellOf(it.x), gr = G.grouted(P, c);
-      return `<h3>${esc(label(P, it))} · wall hole</h3><div class="sub">Drilled from the ${it.face === 'in' ? 'inside' : 'outside'} · hits cell ${c + 1}${gr ? ' (grouted!)' : ''}</div>
+      const D = drillPath(P, it);
+      return `<h3>${esc(label(P, it))} · wall hole</h3><div class="sub">Drilled from the ${it.face === 'in' ? 'inside' : 'outside'}${D.cells.length ? ` · opens cell ${D.cells.map(c => c.k + 1).join(' and ')}` : ''}</div>
+        ${landingHtml(P, it, D)}
         <div class="sec">Drill from</div>${chipsOf('hole.face', [['out', 'Outside (blow-out inside)'], ['in', 'Inside']], it.face || 'out')}
-        <div class="sec">How deep</div>${chipsOf('hole.depth', [['cell', 'Into the cell'], ['through', 'Straight through']], it.depth)}
+        <div class="sec">How deep</div>${chipsOf('hole.depth', [['cell', 'Into the cell'], ['through', 'Through the wall']], it.depth)}
+        ${it.depth === 'through' ? `<div class="sec">Comes out on the ${it.face === 'in' ? 'outside' : 'inside'} at</div><div class="row"><label>Height</label>${stepper('dr.ey', D.exit ? D.exit.y : it.y)}</div><div class="row"><label>From the left</label>${stepper('dr.ex', D.exit ? D.exit.x : it.x)}</div>` : aimHtml(P, it, D)}
+        ${drillLineHtml(P, it, D)}
         <div class="sec">Bit</div>${chipsOf('hole.dia', [[0.375, '⅜″'], [0.5, '½″'], [0.75, '¾″'], [1, '1″'], [1.25, '1¼″']], it.dia)}
-        <div class="sec">Where</div><div class="row"><label>Height</label>${stepper('f.y', it.y)}</div><div class="row"><label>From the left</label>${stepper('f.x', it.x)}</div>
-        ${gr ? '<div class="note warn">That cell is grouted (solid). Mark it hollow in the Cut-through view if it isn\'t.</div>' : ''}
+        <div class="sec">Where it starts</div><div class="row"><label>Height</label>${stepper('f.y', it.y)}</div><div class="row"><label>From the left</label>${stepper('f.x', it.x)}</div>
         <div class="row" style="margin-top:14px"><button class="chip danger" data-act="del">${ic('trash')}Delete hole</button></div>`;
     }
-    if (it.kind === 'frame') return `<h3>${esc(label(P, it))} · from the strike cutout</h3><div class="sub">Drilled through the cutout, angled into the block</div>
-      <div class="sec">Into cell</div><div class="row"><button class="chip" data-act="colm">◀</button><b style="min-width:70px;text-align:center">Cell ${it.col + 1}</b><button class="chip" data-act="colp">▶</button><small style="color:var(--muted)">${fmtIn(Math.abs(G.cellX(it.col) - it.x))} from the jamb</small></div>
-      <div class="sec">Height</div><div class="row">${stepper('f.y', it.y)}</div>
-      ${G.grouted(P, it.col) ? '<div class="note warn">That cell is grouted (solid).</div>' : ''}
-      <div class="row" style="margin-top:14px"><button class="chip danger" data-act="del">${ic('trash')}Delete hole</button></div>`;
+    if (it.kind === 'frame') {
+      const D = drillPath(P, it);
+      return `<h3>${esc(label(P, it))} · from the strike cutout</h3><div class="sub">Starts in the strike cutout, goes through the jamb into the block</div>
+        ${landingHtml(P, it, D)}
+        ${aimHtml(P, it, D)}
+        ${drillLineHtml(P, it, D)}
+        <div class="sec">Bit</div>${chipsOf('hole.dia', [[0.375, '⅜″'], [0.5, '½″'], [0.75, '¾″'], [1, '1″']], it.dia)}
+        <div class="sec">Starts at height</div><div class="row">${stepper('f.y', it.y)}</div>
+        <div class="row" style="margin-top:14px"><button class="chip danger" data-act="del">${ic('trash')}Delete hole</button></div>`;
+    }
     return `<h3>${esc(label(P, it))} · contact hole</h3><div class="sub">In the frame. The contact wire is fished up the frame from the strike cutout.</div>
       <div class="sec">Where</div><div class="row"><label>Height</label>${stepper('f.y', it.y)}</div><div class="row"><label>From the left</label>${stepper('f.x', it.x)}</div>
       <div class="row" style="margin-top:14px"><button class="chip danger" data-act="del">${ic('trash')}Delete hole</button></div>`;
@@ -1861,6 +2186,9 @@ function doorPanel() {
     <div class="row"><label>Block wall</label><span style="color:var(--text-2)">8″ CMU, cells every 8″ · mark grouted cells in Cut-through</span></div>
     <div class="sec">Door</div><div class="row"><label>From the left</label>${stepper('d.x', d.x)}</div>
     <div class="row"><label>Width</label>${chipsOf('door.w', [[36, '3′'], [42, '3′ 6″'], [48, '4′']], d.w)}</div>
+    <div class="row"><label>Door type</label>${chipsOf('door.kind', [['exterior', 'Exterior'], ['interior', 'Interior']], d.kind)}</div>
+    <div class="row"><label>Opens</label>${chipsOf('door.swing', [['out', d.kind === 'interior' ? 'Out (to public side)' : 'Out (to egress)'], ['in', d.kind === 'interior' ? 'In (to secure side)' : 'In']], d.swing)}</div>
+    <div class="note">${d.kind === 'interior' ? '<b>Public</b> is the side that isn\'t secure, <b>Secure</b> is the protected side.' : '<b>Outside</b> is the exterior (not secure), <b>Inside</b> is the secure side.'} A mag lock always goes on the secure side.${d.swing === 'in' ? ' This door swings in toward the lock, so it gets a Z bracket.' : ''}</div>
     <div class="row"><label>Latch side</label>${chipsOf('door.latch', [['right', 'Right (from outside)'], ['left', 'Left']], d.latch)}</div>
     <div class="row"><label>To controller</label><input class="inp" id="ctrl" value="${d.ctrlFt}" inputmode="numeric" style="width:80px"> <span style="color:var(--muted)">ft above the ceiling</span></div>
     <div class="sec">Conduit</div><div class="row"><label>New runs</label>${chipsOf('size', Object.entries(EMT).map(([k, v]) => [k, v.label + ' EMT']), P.size)}</div>
@@ -1934,7 +2262,13 @@ function onPane(e) {
   if (!b) { const row = e.target.closest('[data-row]'); if (row && it) { const rows = runToRows(it), ri = +row.dataset.row; S.hl = { run: it.id, row: ri, from: rows[ri].from, to: rows[ri].to }; renderAll(); } const sel = e.target.closest('[data-selit],[data-selrun]'); if (sel) { const id = sel.dataset.selit || sel.dataset.selrun; if (id && byId(P, id)) { S.sel = id; const o = byId(P, id); if (o.face && o.face !== S.face && elev()) S.face = o.face; S.tab = 'sel'; renderAll(); } } return; }
   const ds = b.dataset;
   if (ds.set) return onSet(ds.set, ds.v, it);
-  if (ds.stp) { const [id, dir] = ds.stp.split(':'); const inp = $('#' + CSS.escape(id)); const v = parseIn(inp.value); if (v == null) return; inp.value = fmtIn(v + (+dir) * (id.startsWith('w.') || id.startsWith('d.') ? 1 : id.endsWith('.h') ? 0.25 : 1)); onPaneChange({ target: inp, type: 'change' }); return; }
+  if (ds.stp) {
+    const [id, dir] = ds.stp.split(':'), inp = $('#' + CSS.escape(id));
+    if (id === 'dr.yaw' || id === 'dr.pitch') { const v = parseFloat(inp.value) || 0; inp.value = String(Math.round(v + +dir)); onPaneChange({ target: inp, type: 'change' }); return; }
+    const v = parseIn(inp.value); if (v == null) return;
+    const st = id === 'dr.lead' ? 0.25 : id === 'dr.len' || id === 'dr.ex' || id === 'dr.ey' ? 0.5 : id.startsWith('w.') || id.startsWith('d.') ? 1 : id.endsWith('.h') ? 0.25 : 1;
+    inp.value = fmtIn(v + (+dir) * st); onPaneChange({ target: inp, type: 'change' }); return;
+  }
   if (ds.fix != null) { const c = checks(P)[+ds.fix]; if (c && c.fix) applyFix(c.fix); return; }
   if (ds.bb) { const [type, orient] = ds.bb.split(':'); return change(() => { const bx = addBackBox(it); bx.type = type; bx.orient = orient; }, 'Back box added'); }
   if (ds.editbend) { startBend(it, +ds.editbend); return; }
@@ -1960,7 +2294,17 @@ function onPane(e) {
   if (act === 'del') return change(() => { delItem(it); }, 'Deleted');
   if (act === 'rotl' || act === 'rotr') return change(() => { it.rot = ((it.rot || 0) + (act === 'rotl' ? 90 : -90)) % 360; });
   if (act === 'rotdev') return change(() => { it.rot = it.rot === 90 ? 0 : 90; });
-  if (act === 'colm' || act === 'colp') return change(() => { it.col = clamp(it.col + (act === 'colp' ? 1 : -1), 0, G.cellCount(P) - 1); });
+  if (act === 'colm' || act === 'colp' || act === 'aimm' || act === 'aimp' || act === 'aim') return change(() => {
+    const D = drillPath(P, it), cur = it.aimK != null ? it.aimK : D.endCell >= 0 ? D.endCell : it.kind === 'frame' ? it.col : G.cellOf(it.x);
+    /* ◀ / ▶ are as you see the wall: on the inside view the cells run the other way */
+    const step = act === 'aim' ? 0 : ((act === 'aimp' || act === 'colp') ? 1 : -1) * (S.face === 'in' ? -1 : 1);
+    let k = clamp(cur + step, 0, G.cellCount(P) - 1); const f = G.frame(P);
+    while (step && G.cellX(k) > f.hx0 - 0.01 && G.cellX(k) < f.lx1 + 0.01 && k > 0 && k < G.cellCount(P) - 1) k += step;
+    aimCell(P, it, k, it.aimY != null ? it.aimY : it.y);
+  }, act === 'aim' ? 'Aimed at the middle' : null);
+  if (act === 'drzoom') { zoomToHole(it); renderAll(true); return; }
+  if (act === 'drcut') { S.face = 'cut'; zoomToHole(it); renderAll(); return; }
+  if (act === 'drstraight') return change(() => { it.yaw = 0; it.pitch = 0; it.aimK = null; }, 'Drill line straight');
   if (act === 'finishrun') { S.target = { run: it.id }; if (it.face !== S.face) S.face = it.face; renderAll(); sheet('min'); return; }
   if (act === 'revrun') return change(() => reverseRun(it), 'Flipped');
   if (act === 'example') return change(() => { S.P = exampleProject(); S.sel = null; S.views = {}; }, 'Block-wall example loaded');
@@ -1983,6 +2327,8 @@ function onSet(name, v, it) {
   change(() => {
     if (name === 'size') P.size = v;
     else if (name === 'door.w') P.door.w = +v;
+    else if (name === 'door.kind') { P.door.kind = v; P.door.swing = v === 'exterior' ? 'out' : 'in'; P.ext = v === 'exterior'; }
+    else if (name === 'door.swing') P.door.swing = v;
     else if (name === 'door.latch') { P.door.latch = v; for (const h of P.holes) if (h.kind === 'frame') h.x = G.latchX(P); }
     else if (name === 'run.size') it.size = v;
     else if (name === 'box.type') it.type = v;
@@ -1990,8 +2336,9 @@ function onSet(name, v, it) {
     else if (name === 'box.grade') it.grade = v;
     else if (name === 'fit.type') it.type = v;
     else if (name === 'dev.face') it.face = v;
-    else if (name === 'hole.face') it.face = v;
-    else if (name === 'hole.depth') it.depth = v;
+    else if (name === 'dev.conn') it.conn = v;
+    else if (name === 'hole.depth') { it.depth = v; it.lead = 0; if (v === 'through') { it.yaw = 0; it.pitch = 0; it.len = r16((P.wall.thick || 7.625) + 0.25); } else aimCell(P, it, G.cellOf(it.x)); }
+    else if (name === 'hole.face') { it.face = v; if (it.depth === 'through') { it.yaw = 0; it.pitch = 0; } else aimCell(P, it, G.cellOf(it.x)); }
     else if (name === 'hole.dia') it.dia = +v;
     else if (name.startsWith('sd.')) { const [, n, f] = name.split('.'); it.saddles[+n][f] = v; }
   });
@@ -2000,7 +2347,7 @@ function onPaneChange(e) {
   const P = S.P, it = S.sel && byId(P, S.sel), id = e.target.id, raw = e.target.value;
   if (!id) return;
   if (id === 'ctrl') { const v = parseInt(raw, 10); if (!(v >= 0)) { toast('Feet to the controller: a number'); renderPanel(); return; } return change(() => { P.door.ctrlFt = v; }); }
-  const deg = id.startsWith('bend.') || /\.ang$/.test(id) || /^row\.\d+\.a$/.test(id);
+  const deg = id.startsWith('bend.') || /\.ang$/.test(id) || /^row\.\d+\.a$/.test(id) || id === 'dr.yaw' || id === 'dr.pitch';
   const v = deg ? parseFloat(raw) : parseIn(raw);
   if (v == null || !isFinite(v)) { toast(deg ? 'Type an angle, like 45' : 'Type a length, like 3\' 6" or 42'); renderPanel(); return; }
   change(() => {
@@ -2008,6 +2355,12 @@ function onPaneChange(e) {
     else if (id === 'd.x') P.door.x = clamp(v, 6, P.wall.w - P.door.w - 6);
     else if (id === 'f.x') it.x = r16(v);
     else if (id === 'f.y') it.y = r16(v);
+    else if (id === 'dr.yaw') { it.yaw = r1(clamp(v, -DRILL.maxYaw, DRILL.maxYaw)); it.aimK = null; }
+    else if (id === 'dr.pitch') { it.pitch = r1(clamp(v, -DRILL.maxPitch, DRILL.maxPitch)); it.aimK = null; }
+    else if (id === 'dr.len') { if (v > DRILL.maxLen) toast('Longest bit is 24″'); it.len = r16(clamp(v, Math.max(DRILL.minLen, it.lead || 0), DRILL.maxLen)); }
+    else if (id === 'dr.lead') it.lead = r16(clamp(v, 0, Math.min(DRILL.maxLead, it.len || DRILL.maxLead)));
+    else if (id === 'dr.ay') { const k = it.aimK != null ? it.aimK : drillPath(P, it).endCell; aimCell(P, it, k >= 0 ? k : (it.kind === 'frame' ? it.col : G.cellOf(it.x)), r16(v)); }
+    else if (id === 'dr.ex' || id === 'dr.ey') { const D = drillPath(P, it), ex = D.exit || { x: it.x, y: it.y }; aimExit(P, it, id === 'dr.ex' ? r16(v) : ex.x, id === 'dr.ey' ? r16(v) : ex.y); }
     else if (id.startsWith('seg.')) { const i = +id.slice(4), rows = runToRows(it), ri = rows.findIndex(x => x.t === 'straight' && x.from === i); if (ri >= 0) { rows[ri].len = Math.max(0.5, v); rowsToPts(it, rows); } }
     else if (id.startsWith('bend.')) { const i = +id.slice(5), t = turnAt(it, i); setBendAt(it, i, Math.sign(t || 1) * clamp(Math.abs(v), 0, 180)); }
     else if (id.startsWith('row.')) {
@@ -2041,6 +2394,7 @@ function renderAll(stageOnly) {
   if (!stageOnly) { renderTools(); renderTabs(); renderPanel(); renderTray(); }
   document.querySelectorAll('#design button').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === S.design));
   document.querySelectorAll('#faces button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === S.face));
+  { const ib = S.P.door.kind === 'interior', fb = $('#faces'); fb.querySelector('[data-f=out]').textContent = ib ? 'Public' : 'Outside'; fb.querySelector('[data-f=in]').textContent = ib ? 'Secure' : 'Inside'; }
   $('#undo').disabled = !S.undo.length; $('#redo').disabled = !S.redo.length;
   renderStage(); renderBendBar(); hud();
 }
