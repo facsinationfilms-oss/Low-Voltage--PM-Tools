@@ -79,6 +79,30 @@ h3 { margin: 0 0 2px; font-size: 16px; } .sub { color: var(--muted); font-size: 
 .note { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--text-2); font-size: 12.5px; margin: 8px 0; }
 .note.warn { border-color: rgba(245,185,66,.4); background: rgba(245,185,66,.07); }
 .note.good { border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.07); color: #bff3dc; }
+.pl-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0 10px; }
+.pl-tiles > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.pl-tiles span { display: block; font-size: 11px; color: var(--muted); font-weight: 700; } .pl-tiles b { display: block; font-size: 20px; letter-spacing: -.01em; margin-top: 2px; } .pl-tiles small { color: var(--muted); font-size: 11.5px; }
+.pl-tiles .hl { background: linear-gradient(140deg, rgba(56,189,248,.16), rgba(56,189,248,.04)); border-color: rgba(56,189,248,.35); } .pl-tiles .hl b { color: #bdeaff; }
+.pl-acts { margin-bottom: 6px; }
+.pl-grp { margin-top: 14px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; animation: plIn .28s ease both; }
+@keyframes plIn { from { opacity: 0; transform: translateY(6px); } }
+.pl-gh { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.02); }
+.pl-gh b { font-size: 13.5px; } .pl-gh small { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.pl-gi { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(56,189,248,.12); color: #7dd3fc; flex: none; }
+.pl-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; min-height: 52px; background: none; border: 0; border-top: 1px solid rgba(255,255,255,.04); color: inherit; font: inherit; cursor: pointer; transition: background .15s; }
+.pl-row:first-of-type { border-top: 0; } .pl-row:hover { background: rgba(255,255,255,.04); } .pl-row:focus-visible { outline: 2px solid #38bdf8; outline-offset: -2px; }
+.pl-q { flex: none; min-width: 54px; text-align: right; } .pl-q b { font-size: 18px; color: #e6f7ff; } .pl-q small { display: block; font-size: 10.5px; color: var(--muted); margin-top: -2px; }
+.pl-n { flex: 1; min-width: 0; } .pl-n b { display: block; font-size: 13.5px; font-weight: 650; } .pl-n small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+.pl-h { flex: none; font-size: 11.5px; color: #9fd8f2; background: rgba(56,189,248,.1); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+#crew { position: fixed; inset: 0; z-index: 80; background: rgba(4,10,20,.72); backdrop-filter: blur(6px); display: flex; flex-direction: column; opacity: 0; transition: opacity .2s; }
+#crew.on { opacity: 1; }
+.crew-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.crew-bar b { font-size: 15px; } .crew-sp { flex: 1; }
+.crew-scroll { flex: 1; overflow: auto; padding: 22px 14px 60px; -webkit-overflow-scrolling: touch; }
+.crew-paper { max-width: 900px; margin: 0 auto; padding: 28px; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.45); transform: translateY(10px); transition: transform .25s; }
+#crew.on .crew-paper { transform: none; }
+@media (max-width: 860px) { .crew-paper { padding: 16px; } .crew-bar .chip { padding: 0 10px; } }
+@media print { body.printing > *:not(#crew) { display: none !important; } body.printing #crew { position: static; background: #fff; backdrop-filter: none; } body.printing .crew-bar { display: none; } body.printing .crew-scroll { overflow: visible; padding: 0; } body.printing .crew-paper { box-shadow: none; max-width: none; padding: 0; } }
 input.slide { width: 100%; height: 44px; accent-color: #38bdf8; touch-action: pan-y; }
 .hint { color: var(--muted); font-size: 11.5px; line-height: 1.25; }
 .list { display: flex; flex-direction: column; gap: 6px; }
@@ -203,7 +227,7 @@ const FITTINGS = {
   LBW: { label: 'LB→wall', name: 'LB into the wall', ports: 1, pull: true, intoWall: true },
   LL:  { label: 'LL',  name: 'LL conduit body', ports: 2, pull: true },
   LR:  { label: 'LR',  name: 'LR conduit body', ports: 2, pull: true },
-  T:   { label: 'T',   name: 'T conduit body', ports: 3, pull: true },
+  T:   { label: 'T',   name: 'Type T conduit body (T-shaped LB)', ports: 3, pull: true },
   C:   { label: 'C',   name: 'C conduit body (straight pull)', ports: 2, pull: true },
   CPL: { label: 'Coupling', name: 'coupling', ports: 2, pull: false },
 };
@@ -597,52 +621,92 @@ function wallNote(P, d) {
 }
 
 /* ---------- parts list ---------- */
+/* ---------- install time for the conduit work (hours). Device mounting and cable pulling are
+   counted per device type / per foot on the quote, so they are not in here. Easy to tweak. ---------- */
+const LABOR = {
+  emtFt: { '1/2': 0.04, '3/4': 0.05, '1': 0.065, '1-1/4': 0.08 },   /* run + strap EMT on block, per foot */
+  bend: 0.1,            /* each field bend (an offset is 2, a 3-bend saddle is 3) */
+  box: 0.4, boxExt: 0.5, /* anchor a box to block */
+  body: 0.3,            /* set a conduit body with cover */
+  hole: 0.15, holePerIn: 0.02,   /* drill a hole: set-up + per inch of bit */
+  seal: 0.1,            /* seal an outside hole / plate */
+  plate: 0.15,          /* anchor a back plate straight to the wall */
+};
+const GROUPS = ['Conduit & fittings', 'Conduit bodies', 'Boxes & covers', 'Support & anchors', 'Mounting', 'Cable', 'Drill bits', 'Sealing'];
+
+/* ---------- parts list: what to order / pull from stock, with what it's for and the time to put it in ---------- */
 function parts(P) {
-  const L = new Map(); const addp = (grp, name, q, unit = '') => { if (!q) return; const k = grp + '|' + name; const o = L.get(k) || { grp, name, q: 0, unit }; o.q += q; L.set(k, o); };
+  const L = new Map();
+  /* key: a stable id for the item (Part 2 matches it to the catalog); same key = one line */
+  const add = (grp, key, name, q, unit, who, hrs = 0, more = {}) => {
+    if (!(q > 0)) return;
+    const o = L.get(key) || { key, grp, name, q: 0, unit: unit || 'ea', for: new Set(), hrs: 0, ...more };
+    o.q += q; o.hrs += hrs; if (who) o.for.add(who); L.set(key, o);
+  };
   for (const r of P.runs) {
-    const s = sizeOf(P, r), sh = runShape(P, r), ext = r.face === 'out' && P.ext;
-    addp('Conduit', `${s.label} EMT`, Math.ceil(sh.len / 12), 'ft');
-    const sticks = Math.ceil(sh.len / STICK);
-    addp('Conduit', `${s.label} EMT couplings${ext ? ' (compression, rain-tight)' : ' (set-screw)'}`, Math.max(0, sticks - 1));
+    const s = sizeOf(P, r), sz = r.size || P.size, sh = runShape(P, r), ext = r.face === 'out' && P.ext, who = label(P, r);
+    const ft = Math.ceil(sh.len / 12), bends = r.pts.length - 2 + (r.saddles || []).reduce((n, x) => n + (x.kind === 'saddle4' ? 4 : 3), 0);
+    add('Conduit & fittings', `emt-${sz}`, `${s.label} EMT conduit`, ft, 'ft', who, ft * (LABOR.emtFt[sz] || 0.05) + Math.max(0, bends) * LABOR.bend, { size: sz, kind: 'emt' });
+    const sticks = Math.ceil(sh.len / STICK), cpl = ext ? 'compression, rain-tight' : 'set-screw';
+    add('Conduit & fittings', `emt-cpl-${sz}-${ext ? 'c' : 's'}`, `${s.label} EMT coupling, ${cpl}`, Math.max(0, sticks - 1), 'ea', who, 0, { size: sz, kind: 'coupling' });
     let conns = 0; for (const e of ['a', 'b']) { const t = endTouch(P, r, e); if (t.kind === 'box' || t.kind === 'fitting' || t.kind === 'device') { const f = t.kind === 'fitting' && byId(P, t.id); if (!(f && f.type === 'CPL')) conns++; } }
-    addp('Conduit', `${s.label} EMT connectors${ext ? ' (compression, rain-tight)' : ' (set-screw)'}`, conns);
-    /* straps: within 3 ft of each box / body and at least every 10 ft (EMT) — we do every 4 ft on a door, like crews do */
+    add('Conduit & fittings', `emt-con-${sz}-${ext ? 'c' : 's'}`, `${s.label} EMT connector, ${cpl}`, conns, 'ea', who, 0, { size: sz, kind: 'connector' });
+    /* straps: within 3 ft of each box / body and at least every 10 ft (EMT); crews strap every 4 ft on a door */
     const straps = Math.max(1, Math.ceil(sh.len / 48)) + (conns ? 1 : 0);
-    addp('Support', `${s.label} 1-hole straps`, straps);
-    addp('Support', 'Tapcon ¼″ × 1¾″ (straps)', straps);
-    for (const sd of r.saddles || []) addp('Bends', `${sd.kind === '4' ? '4-bend' : '3-bend'} saddle (${s.label}, over ${fmtIn(sd.h)})`, 1);
+    add('Support & anchors', `strap1-${sz}`, `${s.label} EMT 1-hole strap`, straps, 'ea', who, 0, { size: sz, kind: 'strap' });
+    add('Support & anchors', 'tapcon-14-134', 'Tapcon ¼″ × 1¾″ masonry screw', straps, 'ea', who);
   }
   for (const b of P.boxes) {
-    const t = BOXES[b.type], hubs = boxHubs(P, b), devOn = P.devices.find(d => boxUnder(P, d) === b), hole = P.holes.some(h => h.kind === 'face' && inRect(h, boxRect(b), 0.3));
-    const name = b.grade === 'exterior' ? `Exterior ${t.label.toLowerCase()} box, coated, ${Math.max(2, hubs)} hubs` : `${t.label} box, galvanized, with knockouts${t.note ? ' (' + t.note + ')' : ''}`;
-    addp('Boxes', name, 1);
-    addp('Boxes', devOn ? `${t.label} blank cover (drill for the wire; device plate screws to it)` : `${t.label} blank cover`, 1);
-    addp('Support', 'Tapcon ¼″ × 1¾″ (boxes)', 2);
-    if (hole) addp('Boxes', 'Bushing / grommet (wall hole behind the box)', 1);
+    const t = BOXES[b.type], hubs = boxHubs(P, b), devOn = P.devices.find(d => boxUnder(P, d) === b), hole = P.holes.some(h => h.kind === 'face' && inRect(h, boxRect(b), 0.3)), who = label(P, b);
+    if (b.grade === 'exterior') add('Boxes & covers', `box-${b.type}-ext-${Math.max(2, hubs)}`, `${t.label} box, exterior (coated), ${Math.max(2, hubs)} threaded hubs`, 1, 'ea', who, LABOR.boxExt, { kind: 'box' });
+    else add('Boxes & covers', `box-${b.type}`, `${t.label} box, galvanized, with knockouts${t.note ? ' (' + t.note + ')' : ''}`, 1, 'ea', who, LABOR.box, { kind: 'box' });
+    add('Boxes & covers', `cover-${b.type}${b.grade === 'exterior' ? '-ext' : ''}`, `${t.label} blank cover${b.grade === 'exterior' ? ', weatherproof' : ''}`, 1, 'ea', devOn ? `${who} (${DEVICES[devOn.type].label.toLowerCase()} mounts to it)` : who, 0, { kind: 'cover' });
+    add('Support & anchors', 'tapcon-14-134', 'Tapcon ¼″ × 1¾″ masonry screw', 2, 'ea', who);
+    if (hole) add('Boxes & covers', 'grommet', 'Bushing / grommet for the wall hole', 1, 'ea', who);
   }
   for (const f of P.fittings) {
-    const s = EMT[f.size || P.size] || EMT['3/4'];
-    if (f.type === 'CPL') { addp('Conduit', `${s.label} EMT couplings (set-screw)`, 1); continue; }
-    addp('Conduit bodies', `${s.label} ${FITTINGS[f.type].name} w/ cover & gasket`, 1);
-    if (f.type === 'LBW') { addp('Conduit bodies', `${s.label} close nipple + bushing (LB into the wall)`, 1); }
+    const sz = f.size || P.size, s = EMT[sz] || EMT['3/4'], who = label(P, f);
+    if (f.type === 'CPL') { add('Conduit & fittings', `emt-cpl-${sz}-s`, `${s.label} EMT coupling, set-screw`, 1, 'ea', who, 0, { size: sz, kind: 'coupling' }); continue; }
+    add('Conduit bodies', `body-${f.type}-${sz}`, `${s.label} ${FITTINGS[f.type].name}, with cover & gasket`, 1, 'ea', who, LABOR.body, { size: sz, kind: 'body' });
+    if (f.type === 'LBW') add('Conduit bodies', `nipple-${sz}`, `${s.label} close nipple + bushing (LB into the wall)`, 1, 'ea', who, 0, { size: sz });
   }
   for (const h of P.holes) {
-    if (h.kind === 'face' && h.depth === 'through' && h.face === 'out') addp('Sealing', 'Duct seal / exterior sealant (outside hole)', 1);
-    if (h.kind === 'face' || h.kind === 'frame') { const nm = `${fmtIn(h.dia || 0.75)} × ${drillPath(P, h).bit}″ ${h.kind === 'frame' ? 'bit (through the frame into the block)' : 'masonry bit'}`; if (!L.has('Drill bits|' + nm)) addp('Drill bits', nm, 1); }
+    const who = label(P, h);
+    if (h.kind === 'face' || h.kind === 'frame') {
+      const D = drillPath(P, h), dia = h.dia || 0.75, key = `bit-${dia}-${D.bit}`;
+      const nm = `${fmtIn(dia)} × ${D.bit}″ ${h.kind === 'frame' ? 'bit, metal + masonry (through the frame)' : 'SDS masonry bit'}`;
+      add('Drill bits', key, nm, L.has(key) ? 0.0001 : 1, 'ea', who, LABOR.hole + D.endT * LABOR.holePerIn, { kind: 'bit' });
+      if (L.get(key)) L.get(key).q = 1;                                          /* one bit does every hole that size */
+    } else add('Drill bits', 'bit-contact', `${fmtIn(h.dia || 0.375)} bit (contact hole in the frame)`, 1, 'ea', who, LABOR.hole, { kind: 'bit' });
+    if (h.kind === 'face' && h.depth === 'through' && (h.face || 'out') === 'out' && P.ext) add('Sealing', 'duct-seal', 'Duct seal / exterior sealant', 1, 'ea', who, LABOR.seal);
   }
-  for (const w of wires(P)) if (w.ok) addp('Cable', `${DEVICES[w.dev.type].wire} (${DEVICES[w.dev.type].label.toLowerCase()})`, w.ft, 'ft');
-  for (const d of P.devices) if (d.type === 'maglock') { addp('Mounting', 'Mag lock mounting plate, armature + hardware (in the box)', 1); if (P.door.swing === 'in') addp('Mounting', 'Mag lock Z bracket (door swings in)', 1); }
+  for (const w of wires(P)) if (w.ok) { const t = DEVICES[w.dev.type]; add('Cable', `cable-${t.wire}`, `${t.wire} cable`, w.ft, 'ft', label(P, w.dev), 0, { kind: 'cable', wire: t.wire }); }
+  for (const d of P.devices) if (d.type === 'maglock') { const who = label(P, d); add('Mounting', 'mag-hw', 'Mag lock mounting plate, armature + hardware (in the lock box)', 1, 'ea', who); if (P.door.swing === 'in') add('Mounting', 'mag-z', 'Mag lock Z bracket (door swings in)', 1, 'ea', who); }
   for (const d of P.devices) {
-    const b = boxUnder(P, d), nm = DEVICES[d.type].label.toLowerCase();
-    if (b && DEVICES[d.type].box) addp('Mounting', `#6 × ½″ self-tapping screws (${nm} plate to box cover)`, 4);
-    else if (DEVICES[d.type].box && !DEVICES[d.type].frame) {
-      addp('Mounting', `Concrete anchors + screws, ¼″ bit or smaller (${nm} back plate, 2 to 4)`, 4);
-      if (isReader(d)) addp('Mounting', `Security screw (comes in the ${nm} box)`, 1);
-      if (d.face === 'out' && P.ext) addp('Sealing', `Exterior sealant (around the ${nm} back plate)`, 1);
+    const b = boxUnder(P, d), t = DEVICES[d.type], who = label(P, d);
+    if (b && t.box) add('Mounting', 'selftap-6-12', '#6 × ½″ self-tapping screw (device plate to box cover)', 4, 'ea', who);
+    else if (t.box && !t.frame) {
+      add('Mounting', 'anchor-14', 'Concrete anchor + screw, ¼″ bit or smaller (back plate)', 4, 'ea', who, LABOR.plate);
+      if (d.face === 'out' && P.ext) add('Sealing', 'caulk-ext', 'Exterior caulk (around the back plate)', 1, 'ea', who, LABOR.seal);
     }
   }
-  const order = ['Conduit', 'Bends', 'Conduit bodies', 'Boxes', 'Support', 'Mounting', 'Sealing', 'Cable'];
-  return [...L.values()].sort((a, b) => order.indexOf(a.grp) - order.indexOf(b.grp));
+  return [...L.values()].map(o => ({ ...o, q: Math.round(o.q), hrs: Math.round(o.hrs * 100) / 100, for: [...o.for], order: orderHint(o) }))
+    .sort((a, b) => GROUPS.indexOf(a.grp) - GROUPS.indexOf(b.grp));     /* within a group: the order things are put in (box, then its cover) */
+}
+/* how it's bought: sticks, boxes of screws, spools */
+function orderHint(o) {
+  if (o.kind === 'emt') { const n = Math.ceil(o.q / 10); return `${n} × 10′ stick${n > 1 ? 's' : ''}`; }
+  if (o.kind === 'cable') return o.q > 500 ? '1000′ box' : o.q > 250 ? '500′ spool' : 'cut from the spool';
+  return '';
+}
+function partsSummary(P) {
+  const L = parts(P), sum = f => L.filter(f).reduce((n, x) => n + x.q, 0);
+  return {
+    lines: L, hrs: Math.round(L.reduce((n, x) => n + x.hrs, 0) * 10) / 10,
+    conduitFt: sum(x => x.kind === 'emt'), sticks: L.filter(x => x.kind === 'emt').reduce((n, x) => n + Math.ceil(x.q / 10), 0),
+    boxes: sum(x => x.kind === 'box'), bodies: sum(x => x.kind === 'body'), holes: P.holes.length,
+    cableFt: sum(x => x.kind === 'cable'),
+  };
 }
 
 /* ---------- bend sheet: what to mark on each stick ---------- */
@@ -906,6 +970,7 @@ const KEY = 'qf-conduit-lab-v1';
 
 /* ---------- icons ---------- */
 const ICONS = {
+  doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', print: '<path d="M7 9V4h10v5M7 17H5v-7h14v7h-2M8 14h8v6H8z"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   select: '<path d="M5 3l14 8-6 1.5L10 19z"/>',
   draw: '<path d="M4 20V10a6 6 0 0 1 6-6h10"/><circle cx="4" cy="20" r="1.4"/><circle cx="20" cy="4" r="1.4"/>',
   newrun: '<path d="M4 20V10a6 6 0 0 1 6-6h10"/><path d="M14 18h6M17 15v6"/>',
@@ -2188,10 +2253,7 @@ function renderPanel() {
   let h = '';
   if (S.tab === 'sel') h = selPanel();
   else if (S.tab === 'parts') {
-    const L = parts(P); let g = '';
-    h = `<h3>Parts list</h3><div class="sub">Counted from the drawing. Change the drawing and this follows.</div><button class="chip" data-act="copyparts">${ic('copy')}Copy list</button>`;
-    for (const p of L) { if (p.grp !== g) { g = p.grp; h += `<div class="sec">${esc(g)}</div>`; } h += `<div class="item"><span class="qty">${p.q}${p.unit ? ' ' + p.unit : ''}</span><b>${esc(p.name)}</b></div>`; }
-    if (!L.length) h += '<div class="note">Nothing yet. Draw some conduit.</div>';
+    h = partsPanel(P);
   } else if (S.tab === 'bends') {
     h = `<h3>Bend sheet</h3><div class="sub">Marks for each run, measured from its start (the end you drew first). 10′ sticks.</div>`;
     for (const b of bendSheet(P)) h += `<div class="item" data-selrun="${b.run.id}" style="cursor:pointer;margin-bottom:8px"><b>${esc(label(P, b.run))} · ${b.size.label} EMT · ${fmtIn(b.len)}</b><small>${b.run.face === 'in' ? 'Inside' : 'Outside'} · ${b.sticks.length} stick${b.sticks.length > 1 ? 's' : ''} · ${b.size.deduct}″ deduct · ${fmtIn(b.size.r)} radius</small><ol class="steps" style="margin-top:6px">${b.rows.length ? b.rows.map(x => `<li>${esc(x.text)}</li>`).join('') : '<li>Straight, no bends.</li>'}</ol></div>`;
@@ -2357,6 +2419,7 @@ function runPanel2(r) {
 function onPane(e) {
   const P = S.P, it = S.sel && byId(P, S.sel), b = e.target.closest('button');
   if (e.type === 'change') return onPaneChange(e);
+  if (b && b.dataset.selfor != null && !b.dataset.act) { const it2 = itemByLabel(P, b.dataset.selfor); if (it2) { S.sel = it2.id; if (it2.face && elev() && it2.face !== S.face) S.face = it2.face; S.tab = 'sel'; renderAll(); } return; }
   if (!b) { const row = e.target.closest('[data-row]'); if (row && it) { const rows = runToRows(it), ri = +row.dataset.row; S.hl = { run: it.id, row: ri, from: rows[ri].from, to: rows[ri].to }; renderAll(); } const sel = e.target.closest('[data-selit],[data-selrun]'); if (sel) { const id = sel.dataset.selit || sel.dataset.selrun; if (id && byId(P, id)) { S.sel = id; const o = byId(P, id); if (o.face && o.face !== S.face && elev()) S.face = o.face; S.tab = 'sel'; renderAll(); } } return; }
   const ds = b.dataset;
   if (ds.set) return onSet(ds.set, ds.v, it);
@@ -2410,7 +2473,9 @@ function onPane(e) {
   if (act === 'revrun') return change(() => reverseRun(it), 'Flipped');
   if (act === 'example') return change(() => { S.P = exampleProject(); S.sel = null; S.views = {}; }, 'Block-wall example loaded');
   if (act === 'blank') return change(() => { S.P = blankProject(); S.sel = null; S.views = {}; }, 'Blank wall');
-  if (act === 'copyparts') return copy(parts(P).map(p => `${p.q}${p.unit ? ' ' + p.unit : ''}  ${p.name}`).join('\n'));
+  if (act === 'copyparts') return copy(parts(P).map(p => `${p.q} ${p.unit}  ${p.name}${p.order ? ' (' + p.order + ')' : ''}${p.for.length ? '  · for ' + p.for.join(', ') : ''}`).join('\n'));
+  if (act === 'crewsheet') return openCrewSheet();
+  if (act === 'dlcsv') return saveFile(`${fileBase(P)} - parts.csv`, partsCsv(P));
   if (act === 'copysteps') return copy(steps(P).map((x, i) => `${i + 1}. ${x.t}: ${x.d}`).join('\n\n'));
 }
 function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied'), () => toast('Copy not allowed here')); }
@@ -2552,7 +2617,7 @@ function boot(hot) {
     if (e.target.matches('input')) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-    if (e.key === 'Escape') { if (S.slide) return setSlide(false); if (S.bend) return cancelBend(); if (S.pop) return closePop(); if (S.draw) { S.draw = null; renderAll(); return; } if (S.target) { S.target = null; renderAll(); return; } S.sel = null; S.hl = null; renderAll(); }
+    if (e.key === 'Escape') { if ($('#crew')) return closeCrewSheet(); if (S.slide) return setSlide(false); if (S.bend) return cancelBend(); if (S.pop) return closePop(); if (S.draw) { S.draw = null; renderAll(); return; } if (S.target) { S.target = null; renderAll(); return; } S.sel = null; S.hl = null; renderAll(); }
     if (e.key === 'Enter') { if (S.bend) return doneBend(); if (S.draw && S.draw.pts.length >= 2) return finishDraw(); }
     if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) { const it = byId(S.P, S.sel); if (it) change(() => delItem(it), 'Deleted'); }
   });
@@ -2561,6 +2626,226 @@ function boot(hot) {
   renderAll();
 }
 { const h = window.claude?.hot; if (h && h.ready) h.ready(d => boot(d || {})); else boot(window.claude?.hot?.data || {}); }
+
+/* ===================================================================
+   Parts list (redesigned) + crew sheet for the installers + downloads
+   =================================================================== */
+const GROUP_IC = { 'Conduit & fittings': 'pipe', 'Conduit bodies': 'body', 'Boxes & covers': 'box', 'Support & anchors': 'strap', 'Mounting': 'screw', 'Cable': 'cable', 'Drill bits': 'bit', 'Sealing': 'drop' };
+const GSVG = {
+  pipe: '<path d="M3 9h18v6H3z"/><path d="M7 9v6M17 9v6"/>',
+  body: '<path d="M4 8h10v8H4z"/><path d="M14 10h6v4h-6M8 8V4"/>',
+  box: '<rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  strap: '<path d="M4 15h4a4 4 0 0 0 8 0h4"/><circle cx="6" cy="15" r="1"/><circle cx="18" cy="15" r="1"/>',
+  screw: '<path d="M12 3v4M9 7h6M10 7l-1 13 3-2 3 2-1-13"/>',
+  cable: '<path d="M4 18c4 0 4-12 8-12s4 12 8 12"/>',
+  bit: '<path d="M4 12h6M10 9h4l6 3-6 3h-4z"/>',
+  drop: '<path d="M12 4c3 4 6 7 6 10a6 6 0 0 1-12 0c0-3 3-6 6-10z"/>',
+};
+const gIcon = k => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GSVG[k] || GSVG.box}</svg>`;
+const fmtH = h => h >= 1 ? `${Math.round(h * 10) / 10} h` : h > 0 ? `${Math.max(1, Math.round(h * 60))} min` : '';
+
+function partsPanel(P) {
+  const S0 = partsSummary(P), L = S0.lines;
+  let h = `<h3>Parts for this door</h3><div class="sub">Counted from the drawing. Change the drawing and this follows.</div>
+    <div class="pl-tiles">
+      <div><span>Conduit</span><b>${S0.conduitFt} ft</b><small>${S0.sticks} stick${S0.sticks === 1 ? '' : 's'} of 10′</small></div>
+      <div><span>Boxes · bodies</span><b>${S0.boxes} · ${S0.bodies}</b><small>${S0.holes} hole${S0.holes === 1 ? '' : 's'} to drill</small></div>
+      <div><span>Cable</span><b>${S0.cableFt} ft</b><small>${wires(P).filter(w => w.ok).length} wires</small></div>
+      <div class="hl"><span>Install time</span><b>${fmtH(S0.hrs) || '—'}</b><small>conduit work</small></div>
+    </div>
+    <div class="chips pl-acts"><button class="chip on" data-act="crewsheet">${ic('doc')}Crew sheet</button><button class="chip" data-act="dlcsv">${ic('dl')}Download CSV</button><button class="chip" data-act="copyparts">${ic('copy')}Copy list</button></div>`;
+  if (!L.length) return h + '<div class="note">Nothing yet. Draw some conduit, place a box or drill a hole.</div>';
+  for (const g of GROUPS) {
+    const rows = L.filter(x => x.grp === g); if (!rows.length) continue;
+    const gh = rows.reduce((n, x) => n + x.hrs, 0);
+    h += `<section class="pl-grp"><div class="pl-gh"><span class="pl-gi">${gIcon(GROUP_IC[g])}</span><b>${esc(g)}</b><small>${rows.length} item${rows.length > 1 ? 's' : ''}${gh ? ' · ' + fmtH(gh) : ''}</small></div>`;
+    for (const x of rows) {
+      const sub = [x.order, x.for.length ? 'for ' + x.for.join(', ') : ''].filter(Boolean).join(' · ');
+      h += `<button class="pl-row" data-selfor="${esc(x.for[0] || '')}"><span class="pl-q"><b>${x.q}</b><small>${esc(x.unit)}</small></span><span class="pl-n"><b>${esc(x.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${x.hrs ? `<span class="pl-h">${fmtH(x.hrs)}</span>` : ''}</button>`;
+    }
+    h += '</section>';
+  }
+  h += `<div class="note" style="margin-top:12px">Install time is the conduit work: running and strapping pipe, bends, boxes, bodies and holes. Mounting the devices and pulling the cable are counted per device on the quote.</div>`;
+  return h;
+}
+
+/* find the drawn thing a parts line is for (by its label) */
+function itemByLabel(P, lab) {
+  if (!lab) return null; const name = lab.replace(/\s*\(.*$/, '');
+  for (const it of [...P.runs, ...P.boxes, ...P.fittings, ...P.devices, ...P.holes]) if (label(P, it) === name) return it;
+  return null;
+}
+
+/* ---------- the drawing for paper: one face, no handles, sized to the door ---------- */
+function snapFace(face) {
+  const keep = { face: S.face, sel: S.sel, hl: S.hl, slide: S.slide, showJoint: S.showJoint, draw: S.draw, bend: S.bend, target: S.target, tool: S.tool, guides: S.guides, view: S.views[face] };
+  try {
+    S.face = face; S.sel = null; S.hl = null; S.slide = false; S.showJoint = false; S.draw = null; S.bend = null; S.target = null; S.tool = 'select'; S.guides = [];
+    const P = S.P, d = P.door, xs = [d.x - 30, d.x + d.w + 30];
+    for (const it of [...P.devices, ...P.boxes, ...P.fittings, ...P.holes]) if (it.face === face || it.kind === 'frame' || DEVICES[it.type]?.frame) xs.push(it.x - 8, it.x + 8);
+    for (const r of P.runs) if (r.face === face) for (const p of r.pts) xs.push(p.x - 6, p.x + 6);
+    const xa = Math.max(-4, Math.min(...xs)), xb = Math.min(W() + 4, Math.max(...xs));
+    const u0 = Math.min(U(xa), U(xb)), w = Math.abs(U(xb) - U(xa)), v0 = -(C() + 14), h = C() + 18;
+    S.views[face] = { u0, v0, w, h };
+    let s = defs(); S.knobs = '';
+    s += wallSvg();
+    for (const hh of P.holes) s += holeSvg(hh);
+    for (const b of P.boxes) if (b.face === face) s += boxSvg(b);
+    for (const r of P.runs) if (r.face === face) s += runSvg(r);
+    for (const f of P.fittings) if (f.face === face) s += fitSvg(f);
+    for (const dv of P.devices) if (dv.face === face || (DEVICES[dv.type].frame && dv.type !== 'maglock' && face === 'out')) s += devSvg(dv);
+    /* ids must be unique per picture: defs are repeated for each face */
+    const tag = 'p' + face;
+    s = s.replace(/id="([\w-]+)"/g, `id="${tag}-$1"`).replace(/url\(#([\w-]+)\)/g, `url(#${tag}-$1)`);
+    return `<svg viewBox="${u0} ${v0} ${w} ${h}" style="--ipp:${(w / 520).toFixed(4)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${face === 'out' ? sideName(P, 'out') : sideName(P, 'in')} view">${s}</svg>`;
+  } finally {
+    Object.assign(S, { face: keep.face, sel: keep.sel, hl: keep.hl, slide: keep.slide, showJoint: keep.showJoint, draw: keep.draw, bend: keep.bend, target: keep.target, tool: keep.tool, guides: keep.guides });
+    S.views[face] = keep.view;
+  }
+}
+
+/* ---------- the crew sheet (no prices: techs never see them) ---------- */
+function drillRows(P) {
+  return P.holes.map(h => {
+    const lab = label(P, h);
+    if (h.kind === 'contact') return { lab, from: 'Frame head / jamb', start: `${fmtIn(h.y)} high`, bit: `${fmtIn(h.dia || 0.375)}`, aim: 'Straight', depth: 'Through the frame', lands: 'Contact sits in the hole' };
+    const D = drillPath(P, h), fd = frameDist(P, D.s.x), L = drillLanding(P, h, D);
+    const aim = [yawWords(h, D.yaw), pitchWords(D.pitch)].filter(Boolean).join(', ') || 'Straight in';
+    return {
+      lab, from: h.kind === 'frame' ? 'Strike cutout' : (h.face || 'out') === 'out' ? `${sideName(P, 'out')[0].toUpperCase()}${sideName(P, 'out').slice(1)} face` : `${sideName(P, 'in')[0].toUpperCase()}${sideName(P, 'in').slice(1)} face`,
+      start: h.kind === 'frame' ? `${fmtIn(h.y)} high` : `${fmtIn(h.y)} high · ${fmtIn(Math.max(0, fd.v))} from the ${fd.latch ? 'latch' : 'hinge'}-side frame`,
+      bit: `${fmtIn(h.dia || 0.75)} × ${D.bit}″`, aim: (D.lead > 0 && aim !== 'Straight in' ? `Straight ${fmtIn(D.lead)}, then ` + aim : aim),
+      depth: D.through ? `Through (≈${fmtIn(D.endT)})` : fmtIn(D.endT), lands: L.text, warn: L.lvl === 'warn',
+    };
+  });
+}
+function crewSheetBody(P) {
+  const S0 = partsSummary(P), L = S0.lines, d = P.door, today = new Date();
+  const date = today.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const facts = [
+    `${d.kind === 'interior' ? 'Interior' : 'Exterior'} door, opens ${d.swing === 'out' ? (d.kind === 'interior' ? 'out to the public side' : 'out (egress)') : (d.kind === 'interior' ? 'in to the secure side' : 'in')}`,
+    `${fmtIn(d.w)} wide · latch ${d.latch === 'left' ? 'left' : 'right'} (seen from ${sideName(P, 'out')})`,
+    `8″ block wall · ceiling ${fmtIn(P.wall.ceiling)} · ${jointFromFrame(P) < 0.03 ? 'block joint at the latch-side frame' : fmtIn(jointFromFrame(P)) + ' from the latch-side frame to the nearest joint'}`,
+    `${EMT[P.size] ? EMT[P.size].label : '¾″'} EMT · about ${fmtH(S0.hrs) || '0 min'} of conduit work`,
+  ];
+  let h = `<header class="cs-top"><div><div class="cs-brand">QuaField · Door install sheet</div><h1>${esc(P.name || 'Door')}</h1><ul class="cs-facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div><div class="cs-date">${esc(date)}<br><span>Crew: ____________</span></div></header>`;
+  h += `<section class="cs-pics"><figure><figcaption>${esc(sideName(P, 'out').toUpperCase())}${P.ext ? ' · exterior' : ''}</figcaption>${snapFace('out')}</figure><figure><figcaption>${esc(sideName(P, 'in').toUpperCase())} · secure side</figcaption>${snapFace('in')}</figure></section>`;
+  /* pick list */
+  h += `<section class="cs-sec"><h2>Pick list <small>pull it all before you go</small></h2><table class="cs-t"><thead><tr><th class="ck"></th><th class="q">Qty</th><th>Item</th><th>For</th></tr></thead><tbody>`;
+  for (const g of GROUPS) {
+    const rows = L.filter(x => x.grp === g); if (!rows.length) continue;
+    h += `<tr class="cs-g"><td colspan="4">${esc(g)}</td></tr>`;
+    for (const x of rows) h += `<tr><td class="ck"><span class="box"></span></td><td class="q"><b>${x.q}</b> ${esc(x.unit)}</td><td>${esc(x.name)}${x.order ? `<small>${esc(x.order)}</small>` : ''}</td><td class="for">${esc(x.for.join(', '))}</td></tr>`;
+  }
+  h += `</tbody></table></section>`;
+  /* drill list */
+  const DR = drillRows(P);
+  if (DR.length) {
+    h += `<section class="cs-sec"><h2>Drill list <small>aim for the middle of the cell</small></h2><table class="cs-t cs-dr"><thead><tr><th class="ck"></th><th>Hole</th><th>From</th><th>Start</th><th>Bit</th><th>Aim</th><th>Depth</th></tr></thead><tbody>`;
+    for (const r of DR) h += `<tr${r.warn ? ' class="warn"' : ''}><td class="ck"><span class="box"></span></td><td><b>${esc(r.lab)}</b></td><td>${esc(r.from)}</td><td>${esc(r.start)}</td><td>${esc(r.bit)}</td><td>${esc(r.aim)}</td><td>${esc(r.depth)}</td></tr><tr class="sub"><td></td><td colspan="6">${esc(r.lands)}</td></tr>`;
+    h += `</tbody></table></section>`;
+  }
+  /* bends */
+  const BS = bendSheet(P);
+  if (BS.length) {
+    h += `<section class="cs-sec"><h2>Bend sheet <small>marks measured from the start of each run · 10′ sticks</small></h2><div class="cs-bends">`;
+    for (const b of BS) h += `<div class="cs-bend"><b>${esc(label(P, b.run))}</b> <span>${b.size.label} EMT · ${fmtIn(b.len)} · ${b.run.face === 'in' ? sideName(P, 'in') : sideName(P, 'out')} · ${b.size.deduct}″ deduct</span><ol>${b.rows.length ? b.rows.map(x => `<li>${esc(x.text)}</li>`).join('') : '<li>Straight, no bends.</li>'}</ol></div>`;
+    h += `</div></section>`;
+  }
+  /* wires */
+  const WR = wires(P);
+  if (WR.length) {
+    h += `<section class="cs-sec"><h2>Wires <small>about, with ${P.door.ctrlFt} ft to the controller and slack</small></h2><table class="cs-t"><thead><tr><th class="ck"></th><th>Device</th><th>Cable</th><th class="q">Ft</th><th>The way it goes</th></tr></thead><tbody>`;
+    for (const w of WR) h += `<tr${w.ok ? '' : ' class="warn"'}><td class="ck"><span class="box"></span></td><td><b>${esc(DEVICES[w.dev.type].label)}</b></td><td>${esc(DEVICES[w.dev.type].wire)}</td><td class="q">${w.ok ? w.ft : '—'}</td><td>${esc(w.ok ? w.text.replace(/^[^:]+:\s*/, '') : 'Not connected yet')}</td></tr>`;
+    h += `</tbody></table></section>`;
+  }
+  /* steps */
+  const ST = steps(P);
+  h += `<section class="cs-sec"><h2>Install steps <small>in order</small></h2><ol class="cs-steps">${ST.map(x => `<li><span class="box"></span><div><b>${esc(x.t)}</b><p>${esc(x.d)}</p></div></li>`).join('')}</ol></section>`;
+  h += `<footer class="cs-foot">Made from the drawing in QuaField · ${esc(date)} · Notes: ______________________________________________</footer>`;
+  return h;
+}
+const CREW_CSS = `
+.cs{--ink:#14202e;--mut:#5b6b7d;--line:#d6dde6;--soft:#f3f6f9;--acc:#0e7490;color:var(--ink);background:#fff;font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.cs *{box-sizing:border-box}.cs h1{font-size:26px;line-height:1.1;margin:2px 0 8px}.cs h2{font-size:17px;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}.cs h2 small{font-size:12px;color:var(--mut);font-weight:500}
+.cs-top{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid var(--ink);padding-bottom:12px;margin-bottom:14px}
+.cs-brand{font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--acc)}.cs-facts{margin:0;padding:0;list-style:none;color:var(--mut);font-size:13px}.cs-facts li{margin:1px 0}
+.cs-date{text-align:right;font-weight:700;white-space:nowrap}.cs-date span{display:inline-block;margin-top:14px;font-weight:500;color:var(--mut)}
+.cs-pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}.cs-pics figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0d1a2b}
+.cs-pics figcaption{font-size:11px;font-weight:800;letter-spacing:.06em;padding:6px 10px;background:var(--soft);color:var(--ink)}.cs-pics svg{display:block;width:100%;height:auto;max-height:420px}
+.cs-sec{margin:0 0 18px;break-inside:auto}.cs-t{width:100%;border-collapse:collapse;font-size:13px}.cs-t th{text-align:left;font-size:11px;color:var(--mut);font-weight:700;border-bottom:1.5px solid var(--ink);padding:5px 6px}
+.cs-t td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}.cs-t td small{display:block;color:var(--mut);font-size:11.5px}.cs-t .q{white-space:nowrap;width:64px}.cs-t .for{color:var(--mut);font-size:12px}
+.cs-t .ck{width:26px}.cs .box{display:inline-block;width:15px;height:15px;border:1.6px solid var(--ink);border-radius:3px;vertical-align:-2px;flex:none}
+.cs-g td{background:var(--soft);font-weight:800;font-size:12px;border-bottom:1px solid var(--line)}.cs-t tr.warn td{color:#9a3412}.cs-t tr.sub td{border-top:0;color:var(--mut);font-size:12px;padding-top:0}.cs-dr tr:not(.sub) td{border-bottom:0}
+.cs-bends{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.cs-bend{border:1px solid var(--line);border-radius:10px;padding:10px}.cs-bend span{color:var(--mut);font-size:12px}.cs-bend ol{margin:6px 0 0;padding-left:18px}
+.cs-steps{list-style:none;margin:0;padding:0;counter-reset:st}.cs-steps li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);counter-increment:st}.cs-steps li b::before{content:counter(st) ". "}.cs-steps p{margin:2px 0 0;color:#334155}
+.cs-foot{margin-top:18px;padding-top:10px;border-top:1px solid var(--line);color:var(--mut);font-size:12px}
+.cs .lbl{font:700 2.2px Inter,system-ui,sans-serif;font-size:clamp(calc(var(--ipp,.2)*10px),2.2px,calc(var(--ipp,.2)*15px));fill:#cfe7f3;paint-order:stroke;stroke:#081224;stroke-width:min(.5px,calc(var(--ipp,.2)*3px))}
+.cs .lbl.sm{font-size:clamp(calc(var(--ipp,.2)*9px),1.7px,calc(var(--ipp,.2)*13px))}.cs .lbl.big{font-size:clamp(calc(var(--ipp,.2)*11px),2.6px,calc(var(--ipp,.2)*17px))}
+@media (max-width:640px){.cs-pics{grid-template-columns:minmax(0,1fr)}.cs-top{flex-direction:column}.cs-date{text-align:left}.cs-t{font-size:12px}.cs-t .for{display:none}}
+@media print{.cs{font-size:11.5px}.cs-pics svg{max-height:330px}.cs-sec{break-inside:avoid-page}.cs-t tr{break-inside:avoid}@page{margin:12mm}}`;
+function crewSheetFile(P) {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(P.name || 'Door')} · install sheet</title><style>body{margin:0;padding:22px;background:#fff}${CREW_CSS}</style></head><body class="cs">${crewSheetBody(P)}</body></html>`;
+}
+
+/* ---------- CSV for ordering / the shop (no prices) ---------- */
+function partsCsv(P) {
+  const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const rows = [['Group', 'Qty', 'Unit', 'Item', 'Order as', 'For', 'Install hours', 'Item key']];
+  for (const x of parts(P)) rows.push([x.grp, x.q, x.unit, x.name, x.order || '', x.for.join('; '), x.hrs || '', x.key]);
+  return rows.map(r => r.map(q).join(',')).join('\r\n');
+}
+
+/* ---------- saving a file: inside Claude through its downloads, elsewhere a normal download ---------- */
+let dlNs = undefined;
+async function saveFile(filename, text) {
+  try {
+    if (dlNs === undefined) dlNs = window.claude && typeof window.claude.use === 'function' ? await window.claude.use('downloads') : null;
+  } catch (e) { dlNs = null; }
+  if (dlNs) {
+    try { await dlNs.save({ filename, data: text }); toast(`Saved ${filename}`); return; }
+    catch (e) {
+      if (e && e.code === 'declined') return;
+      if (e && e.code === 'rate_limited') return toast('One moment, then try again');
+      if (e && (e.code === 'host_unavailable')) return toast('This app can’t save files here. Open it in a browser to save.');
+    }
+  }
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: filename.endsWith('.csv') ? 'text/csv' : 'text/html' }));
+    a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  } catch (e) { toast('Saving files isn’t allowed here. Use Copy instead.'); }
+}
+const fileBase = P => (P.name || 'Door').replace(/[^\p{L}\p{N} _-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Door';
+
+/* ---------- the crew sheet preview (full screen) ---------- */
+function openCrewSheet() {
+  closeCrewSheet();
+  const P = S.P, el = document.createElement('div');
+  el.id = 'crew'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Crew sheet');
+  el.innerHTML = `<div class="crew-bar"><button class="chip" data-crew="close">${ic('x')}Close</button><b>Crew sheet</b><span class="crew-sp"></span><button class="chip" data-crew="copy">${ic('copy')}Copy as text</button><button class="chip" data-crew="csv">${ic('dl')}CSV</button><button class="chip on" data-crew="save">${ic('dl')}Download sheet</button><button class="chip" data-crew="print" id="crew-print">${ic('print')}Print</button></div>
+    <div class="crew-scroll"><div class="crew-paper cs">${crewSheetBody(P)}</div></div>`;
+  document.body.appendChild(el);
+  if (window.claude) { const pb = el.querySelector('#crew-print'); if (pb) pb.remove(); }   /* printing is blocked inside Claude: download the sheet and print that */
+  if (!document.getElementById('crew-css')) { const st = document.createElement('style'); st.id = 'crew-css'; st.textContent = CREW_CSS; document.head.appendChild(st); }
+  requestAnimationFrame(() => el.classList.add('on'));
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-crew]'); if (!b) return;
+    const k = b.dataset.crew;
+    if (k === 'close') closeCrewSheet();
+    else if (k === 'save') saveFile(`${fileBase(P)} - install sheet.html`, crewSheetFile(P));
+    else if (k === 'csv') saveFile(`${fileBase(P)} - parts.csv`, partsCsv(P));
+    else if (k === 'copy') copy(crewSheetText(P));
+    else if (k === 'print') { try { document.body.classList.add('printing'); window.print(); } catch (err) { toast('Printing isn’t allowed here. Download the sheet and print it.'); } finally { setTimeout(() => document.body.classList.remove('printing'), 500); } }
+  });
+}
+function closeCrewSheet() { const el = $('#crew'); if (el) el.remove(); }
+function crewSheetText(P) {
+  const L = parts(P); let t = `${P.name || 'Door'} · install sheet\n\nPICK LIST\n`;
+  for (const g of GROUPS) { const rows = L.filter(x => x.grp === g); if (!rows.length) continue; t += `\n${g}\n` + rows.map(x => `[ ] ${x.q} ${x.unit}  ${x.name}${x.order ? ' (' + x.order + ')' : ''}${x.for.length ? '  · for ' + x.for.join(', ') : ''}`).join('\n') + '\n'; }
+  const DR = drillRows(P); if (DR.length) t += `\nDRILL LIST\n` + DR.map(r => `[ ] ${r.lab}: ${r.from}, ${r.start}, bit ${r.bit}, ${r.aim}, depth ${r.depth}. ${r.lands}`).join('\n') + '\n';
+  const ST = steps(P); t += `\nINSTALL STEPS\n` + ST.map((x, i) => `${i + 1}. ${x.t}: ${x.d}`).join('\n');
+  return t;
+}
 
 </script>
 </body>
