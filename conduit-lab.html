@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#0a1527">
 <title>Conduit designer · test</title>
+<meta name="claude:search" content="A test tool for designing conduit runs on the wall around a door, seen from outside, inside or as a cut-through of a block wall. You draw conduit, add bends, saddles, offsets, boxes and conduit bodies, place devices and drill holes, and it traces the wires, checks the run and lists parts, bend marks and install steps. Dark blue workspace with a block wall and door in the middle. Also called a conduit bending planner or raceway editor.">
 <style>
 :root { --font: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; --bg: #0a1527; --panel: #0f1f38; --panel-2: #14284a; --line: #1e3557; --line-2: #284368; --text: #e8eef8; --text-2: #b9c6da; --muted: #8394b0; --accent: #2aafcf; --accent-soft: rgba(42,175,207,.16); --accent-text: #04141b; --warn: #f5b942; --bad: #f87171; --ok: #34d399; --r: 14px; }
 * { box-sizing: border-box; }
@@ -679,7 +680,9 @@ const S = {
   sel: null, hl: null, tab: 'sel', showWires: true, showCells: false,
   views: {}, drag: null, draw: null, bend: null, target: null, pop: null, ptrs: new Map(), undo: [], redo: [], hover: null, sheet: 'mid',
 };
-function load() {
+function load(hot) {
+  /* Inside Claude, a republished version reloads the page: the snapshot brings the drawing back */
+  if (hot && hot.P && hot.P.v === 1) { S.P = hot.P; S.design = hot.design || '1'; S.face = hot.face || 'in'; return; }
   try {
     const j = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (j && j.P && j.P.v === 1) { S.P = j.P; S.design = j.design || '1'; S.face = j.face || 'in'; return; }
@@ -687,7 +690,8 @@ function load() {
   S.P = exampleProject();
 }
 let saveT = 0;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ P: S.P, design: S.design, face: S.face })); } catch (e) { toast('Could not save on this device (storage full?)'); } }, 250); }
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ P: S.P, design: S.design, face: S.face })); } catch (e) { if (!save.warned) { save.warned = true; toast('This browser won’t keep the drawing after you close it'); } } }, 250); }
+try { window.claude?.hot?.snapshot(() => ({ P: S.P, design: S.design, face: S.face })); } catch (e) { /* not inside Claude */ }
 /* every change goes through commit: one Undo step */
 let snapBefore = null;
 function begin() { snapBefore = JSON.stringify(S.P); }
@@ -2042,9 +2046,11 @@ function renderAll(stageOnly) {
 }
 
 /* ---------- boot ---------- */
-function boot() {
-  load();
-  const u = new URLSearchParams(location.search); if (u.get('d') === '2' || u.get('d') === '1') S.design = u.get('d');
+function boot(hot) {
+  load(hot);
+  const u = new URLSearchParams(location.search), h = location.hash.slice(1);
+  if (u.get('d') === '2' || u.get('d') === '1') S.design = u.get('d');
+  if (h === 'draw') S.design = '1'; if (h === 'steps') S.design = '2';
   const cv = svg();
   cv.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
@@ -2087,7 +2093,7 @@ function boot() {
   if (window.innerWidth <= 860) { S.sheet = 'min'; document.documentElement.style.setProperty('--sheet', '64px'); }
   renderAll();
 }
-boot();
+{ const h = window.claude?.hot; if (h && h.ready) h.ready(d => boot(d || {})); else boot(window.claude?.hot?.data || {}); }
 
 </script>
 </body>
