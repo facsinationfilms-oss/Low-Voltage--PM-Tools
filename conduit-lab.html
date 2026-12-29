@@ -103,6 +103,7 @@ h3 { margin: 0 0 2px; font-size: 16px; } .sub { color: var(--muted); font-size: 
 #crew.on .crew-paper { transform: none; }
 @media (max-width: 860px) { .crew-paper { padding: 16px; } .crew-bar .chip { padding: 0 10px; } }
 @media print { body.printing > *:not(#crew) { display: none !important; } body.printing #crew { position: static; background: #fff; backdrop-filter: none; } body.printing .crew-bar { display: none; } body.printing .crew-scroll { overflow: visible; padding: 0; } body.printing .crew-paper { box-shadow: none; max-width: none; padding: 0; } }
+select.inp.sel { width: 100%; min-height: 44px; font-size: 16px; padding: 0 12px; appearance: auto; }
 input.slide { width: 100%; height: 44px; accent-color: #38bdf8; touch-action: pan-y; }
 .hint { color: var(--muted); font-size: 11.5px; line-height: 1.25; }
 .list { display: flex; flex-direction: column; gap: 6px; }
@@ -509,28 +510,15 @@ function shortest(E, from, to) {
   return { len: dist.get(to), hops };
 }
 /* every device's wire: path from above the ceiling, length and a sentence */
-function wires(P) {
-  const E = buildGraph(P);
-  return P.devices.map(d => {
-    const path = shortest(E, 'ceil', 'device:' + d.id);
-    if (!path) return { dev: d, ok: false, text: `${DEVICES[d.type].label}: no way for the wire to get here yet.` };
-    /* inside a cell the wire also travels up/down between the holes */
-    let extra = 0; const cells = path.hops.filter(h => h.to.startsWith('cell:') || h.from.startsWith('cell:'));
-    for (let i = 0; i + 1 < cells.length; i += 2) {
-      const ya = holeY(P, cells[i]), yb = holeY(P, cells[i + 1]); if (ya != null && yb != null) extra += Math.abs(ya - yb);
-    }
-    const ft = Math.ceil((path.len + extra + 24) / 12) + (P.door.ctrlFt || 0);
-    return { dev: d, ok: true, path, ft, text: describe(P, d, path) };
-  });
-}
+function wires(P) { return cabling(P).wires; }
 function holeY(P, hop) {
   const id = (hop.how && hop.how.id) || '', h = P.holes.find(x => x.id === id); if (!h) return null;
   if (h.kind !== 'face' && h.kind !== 'frame') return h.y;
   const D = drillPath(P, h), k = +(hop.to.startsWith('cell:') ? hop.to : hop.from).slice(5), c = D.cells.find(x => x.k === k);
   return c ? (h.kind === 'frame' && D.endCell === k ? D.end.y : c.at.y) : h.y;
 }
-function describe(P, d, path) {
-  const bits = ['from above the ceiling'];
+function describe(P, d, path, start = 'from above the ceiling') {
+  const bits = [start];
   let lastCell = null;
   for (const h of path.hops) {
     const how = h.how;
@@ -567,6 +555,7 @@ function checks(P) {
     if (sh.pieces.some(x => x.tight)) out.push({ lvl: 'info', sel: r.id, text: `${label(P, r)}: a bend is tighter than a ${sizeOf(P, r).label} bender makes. Use a factory elbow or space the bends out.`, fix: null });
   }
   for (const w of W) if (!w.ok) out.push({ lvl: 'warn', sel: w.dev.id, text: w.text, fix: null });
+  for (const n of cabling(P).notes) out.push({ lvl: n.lvl, sel: n.sel || null, text: n.text, fix: null });
   for (const h of P.holes) {
     if (h.kind === 'face' || h.kind === 'frame') {
       const D = drillPath(P, h), gr = D.cells.filter(c => G.grouted(P, c.k));
@@ -680,7 +669,9 @@ function parts(P) {
     } else add('Drill bits', 'bit-contact', `${fmtIn(h.dia || 0.375)} bit (contact hole in the frame)`, 1, 'ea', who, LABOR.hole, { kind: 'bit' });
     if (h.kind === 'face' && h.depth === 'through' && (h.face || 'out') === 'out' && P.ext) add('Sealing', 'duct-seal', 'Duct seal / exterior sealant', 1, 'ea', who, LABOR.seal);
   }
-  for (const w of wires(P)) if (w.ok) { const t = DEVICES[w.dev.type]; add('Cable', `cable-${t.wire}`, `${t.wire} cable`, w.ft, 'ft', label(P, w.dev), 0, { kind: 'cable', wire: t.wire }); }
+  const CB = cabling(P);
+  if (CB.split && CB.compFt) add('Cable', 'cable-composite-ac', `${COMPOSITE.name} (${compositeSpec()})`, CB.compFt, 'ft', CB.wires.filter(w => w.mode === 'leg').map(w => label(P, w.dev)).join(', '), 0, { kind: 'cable', wire: 'composite' });
+  for (const w of CB.wires) if (w.ok && w.mode === 'single') add('Cable', `cable-${w.wire}`, `${w.wire} cable`, w.ft, 'ft', label(P, w.dev), 0, { kind: 'cable', wire: w.wire });
   for (const d of P.devices) if (d.type === 'maglock') { const who = label(P, d); add('Mounting', 'mag-hw', 'Mag lock mounting plate, armature + hardware (in the lock box)', 1, 'ea', who); if (P.door.swing === 'in') add('Mounting', 'mag-z', 'Mag lock Z bracket (door swings in)', 1, 'ea', who); }
   for (const d of P.devices) {
     const b = boxUnder(P, d), t = DEVICES[d.type], who = label(P, d);
@@ -770,7 +761,11 @@ function steps(P) {
   for (const b of P.boxes) { const t = BOXES[b.type]; const devOn = P.devices.find(d => boxUnder(P, d) === b); S.push({ t: `Mount ${label(P, b)}`, d: `${b.grade === 'exterior' ? 'Exterior' : 'Galvanized'} ${t.label.toLowerCase()} box ${b.orient === 'h' && b.type === '1g' ? 'turned on its side (wide and short) ' : ''}on the ${b.face === 'in' ? 'inside' : 'outside'}, centered ${fmtIn(b.y)} high. ${devOn ? `It carries the ${DEVICES[devOn.type].label.toLowerCase()}.` : ''} ${P.holes.some(h => h.kind === 'face' && inRect(h, boxRect(b), 0.3)) ? 'It sits over the wall hole; put a grommet in the hole.' : ''} Knock out only the sides the conduit comes in.` }); }
   for (const f of P.fittings) if (f.type !== 'CPL') S.push({ t: `Set ${label(P, f)}`, d: `${FITTINGS[f.type].name} at ${fmtIn(f.y)} high on the ${f.face === 'in' ? 'inside' : 'outside'}.${f.type === 'T' ? ' Line the branch up with the device it feeds.' : ''}` });
   for (const bs of bendSheet(P)) S.push({ t: `Bend and run ${label(P, bs.run)}`, d: `${bs.size.label} EMT, ${fmtIn(bs.len)} developed (${bs.sticks.length} stick${bs.sticks.length > 1 ? 's' : ''}).${bs.rows.length ? ' ' + bs.rows.map(x => x.text).join('; ') + '.' : ' Straight.'} Strap within 3′ of each box.` });
-  for (const w of W) if (w.ok) S.push({ t: `Pull ${DEVICES[w.dev.type].label.toLowerCase()} wire`, d: `${DEVICES[w.dev.type].wire}, about ${w.ft} ft: ${w.text.replace(/^[^:]+:\s*/, '')}` });
+  { const CB = cabling(P), legs = W.filter(w => w.ok && w.mode === 'leg');
+    if (legs.length) S.push({ t: 'Pull the banana cable', d: `About ${CB.compFt} ft of ${COMPOSITE.name.toLowerCase()} from the controller. Leave a ${fmtIn(CB.coilFt * 12)} coil above the ceiling (even with open trusses) so there's slack to save a re-pull later. Run it down ${CB.splitLabel === 'above the ceiling' ? 'to the ceiling' : 'to ' + CB.splitLabel} in its jacket.${CB.splitLabel === 'above the ceiling' ? '' : ` Open ${CB.splitLabel}, pull enough cable to reach every device plus ${fmtIn(CB.slackIn)} of slack at each, then cut back the jacket there.`} Wires: ${legs.map(w => `${w.leg.wire} → ${lname(w.dev)}`).join(', ')}.` });
+    for (const w of legs) S.push({ t: `Run the ${lname(w.dev)} wires`, d: `${w.leg.wire} from ${CB.splitLabel}, about ${w.legFt} ft with ${fmtIn(CB.slackIn)} slack: ${w.text.replace(/^.*?wires go on\s*/, '')}` });
+    for (const w of W) if (w.ok && w.mode === 'single') S.push({ t: `Pull ${DEVICES[w.dev.type].label.toLowerCase()} wire`, d: `${w.wire}, about ${w.ft} ft. Leave a ${fmtIn(CB.coilFt * 12)} coil above the ceiling and ${fmtIn(CB.slackIn)} of slack at the device: ${w.text.replace(/^[^:]+:\s*/, '')}` });
+  }
   for (const d of P.devices) {
     const b = boxUnder(P, d), t = DEVICES[d.type];
     if (b && t.box) S.push({ t: `Mount the ${t.label.toLowerCase()}`, d: `On ${label(P, b)}'s cover, not the box itself: drill the cover (or use another knockout) for the wire, take the ${t.label.toLowerCase()} apart to its mounting plate, hold the plate on the cover and mark the screw holes. Drill one size under the screw, or use short self-tapping screws so nothing reaches the wires. Wire it and put it back together.` });
@@ -897,7 +892,7 @@ function normHole(P, h) {
   if (h.kind === 'frame') { h.x = D.s.x; if (D.endCell >= 0) h.col = D.endCell; else if (D.cells.length) h.col = D.cells[D.cells.length - 1].k; }
   else h.depth = D.through ? 'through' : 'cell';
 }
-function normHoles(P) { normDoor(P); for (const h of P.holes) normHole(P, h); }
+function normHoles(P) { normDoor(P); if (typeof normCable === 'function') normCable(P); for (const h of P.holes) normHole(P, h); }
 
 /* ---------- sliding the block wall behind the door ----------
    Vertical joints fall every 8″ at 8m + shift (alternating courses). On site you measure
@@ -956,6 +951,115 @@ function drillHow(P, h) {
   const lead = D.lead > 0 && turn ? `Start pointing straight in and drill about ${fmtIn(D.lead)} so the bit bites, then swing the drill ${turn}.` : turn ? `Point the drill ${turn} from the start.` : 'Drill straight in.';
   const L = drillLanding(P, h, D);
   return `${lead} ${mark}. ${L.text}`;
+}
+
+/* ===================================================================
+   Cabling: single wires, or one banana (composite access control) cable
+   that stays in its jacket down to a box / conduit body, where the jacket
+   is opened and each conductor goes on to its device.
+   Always: a service coil above the ceiling, and slack at every device.
+   =================================================================== */
+const COMPOSITE = {
+  name: 'Banana cable, access control composite',
+  legs: [
+    { k: 'reader', wire: '22/6 shielded', fits: ['reader', 'keypad'], what: 'reader' },
+    { k: 'lock', wire: '18/4', fits: ['strike', 'maglock'], what: 'lock' },
+    { k: 'rex', wire: '22/4', fits: ['rex', 'button'], what: 'REX' },
+    { k: 'dps', wire: '22/4', fits: ['contact'], what: 'door contact' },
+  ],
+};
+const CABLE_LIMITS = { coil: [3, 5], slack: [5, 8] };
+const lname = d => DEVICES[d.type].label.toLowerCase().replace(/\brex\b/, 'REX');
+const compositeSpec = () => COMPOSITE.legs.map(l => l.wire).join(' · ');
+
+function normCable(P) {
+  const c = P.cable = P.cable && typeof P.cable === 'object' ? P.cable : {};
+  if (c.mode !== 'singles' && c.mode !== 'composite') c.mode = 'composite';     /* access doors are normally run in banana cable */
+  if (!(c.coilFt >= CABLE_LIMITS.coil[0] && c.coilFt <= CABLE_LIMITS.coil[1])) c.coilFt = 4;
+  if (!(c.slackIn >= CABLE_LIMITS.slack[0] && c.slackIn <= CABLE_LIMITS.slack[1])) c.slackIn = 8;
+  if (c.split && c.split !== 'ceil' && !byId(P, c.split)) c.split = null;     /* the box it opened in was deleted: back to automatic */
+}
+
+/* boxes and conduit bodies the jacket can be opened in */
+function splitChoices(P) {
+  return [...P.boxes, ...P.fittings.filter(f => FITTINGS[f.type].pull)].map(it => ({ id: it.id, label: label(P, it), node: (it.kind || (P.boxes.includes(it) ? 'box' : 'fitting')) }));
+}
+const nodeOf = (P, id) => P.boxes.some(b => b.id === id) ? 'box:' + id : 'fitting:' + id;
+
+/* everything about how the wire gets to each device, worked out once */
+function cabling(P) {
+  normCable(P);
+  const E = buildGraph(P), c = P.cable, slack = c.slackIn, coil = c.coilFt * 12, ctrl = (P.door.ctrlFt || 0) * 12;
+  const legLen = path => {
+    /* inside a cell the wire also travels up/down between the holes */
+    let extra = 0; const cells = path.hops.filter(h => h.to.startsWith('cell:') || h.from.startsWith('cell:'));
+    for (let i = 0; i + 1 < cells.length; i += 2) { const ya = holeY(P, cells[i]), yb = holeY(P, cells[i + 1]); if (ya != null && yb != null) extra += Math.abs(ya - yb); }
+    return path.len + extra;
+  };
+  const direct = P.devices.map(d => ({ d, path: shortest(E, 'ceil', 'device:' + d.id) }));
+  const out = { mode: c.mode, coilFt: c.coilFt, slackIn: slack, wires: [], split: null, splitLabel: '', auto: !c.split, trunk: null, compFt: 0, notes: [] };
+
+  /* where the jacket opens: chosen, or the first box / body most wires reach from the ceiling */
+  let sn = null;
+  if (c.mode === 'composite') {
+    if (c.split === 'ceil') sn = 'ceil';
+    else if (c.split) sn = nodeOf(P, c.split);
+    else {
+      const count = new Map();
+      for (const x of direct) if (x.path) { const h = x.path.hops.find(h => /^(box|fitting):/.test(h.to) && (h.to.startsWith('box:') || FITTINGS[byId(P, h.to.split(':')[1])?.type]?.pull)); if (h) count.set(h.to, (count.get(h.to) || 0) + 1); }
+      sn = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'ceil';
+    }
+    const trunk = sn === 'ceil' ? { len: 0, hops: [] } : shortest(E, 'ceil', sn);
+    if (!trunk) { out.notes.push({ lvl: 'warn', text: 'The banana cable can’t reach the box where the jacket opens yet. Connect it with conduit.' }); sn = null; }
+    else {
+      out.split = sn; out.trunk = trunk;
+      const it = sn === 'ceil' ? null : byId(P, sn.split(':')[1]); out.splitLabel = it ? label(P, it) : 'above the ceiling';
+    }
+  }
+
+  const used = new Set();
+  let longestLeg = 0, members = 0;
+  for (const x of direct) {
+    const d = x.d, t = DEVICES[d.type];
+    if (out.split) {
+      const leg = COMPOSITE.legs.find(l => l.fits.includes(d.type) && !used.has(l.k));
+      const lp = leg ? shortest(E, out.split, 'device:' + d.id) : null;
+      if (leg && lp) {
+        used.add(leg.k); members++;
+        const L = legLen(lp); longestLeg = Math.max(longestLeg, L);
+        const path = { len: out.trunk.len + lp.len, hops: [...out.trunk.hops, ...lp.hops] };
+        const ft = Math.ceil((ctrl + coil + out.trunk.len + L + slack) / 12);
+        const rest = describe(P, d, lp, 'from there').replace(/^[^:]+:\s*/, '');
+        out.wires.push({ dev: d, ok: true, mode: 'leg', leg, wire: leg.wire, path, legPath: lp, ft, legFt: Math.ceil((L + slack) / 12),
+          text: `${t.label}: in the banana cable from above the ceiling to ${out.splitLabel}, where the jacket opens; its ${leg.wire} wires go on ${rest}` });
+        continue;
+      }
+      if (leg && !lp) out.notes.push({ lvl: 'info', sel: d.id, text: `The ${t.label.toLowerCase()} can’t be reached from ${out.splitLabel}, so it gets its own wire from the ceiling.` });
+      else if (!leg && COMPOSITE.legs.some(l => l.fits.includes(d.type))) out.notes.push({ lvl: 'info', sel: d.id, text: `The banana cable’s ${COMPOSITE.legs.find(l => l.fits.includes(d.type)).what} wires are taken, so this ${t.label.toLowerCase()} gets its own ${t.wire}.` });
+      else if (!leg) out.notes.push({ lvl: 'info', sel: d.id, text: `There are no wires for the ${t.label.toLowerCase()} in the banana cable, so it gets its own ${t.wire}.` });
+    }
+    /* a single wire from the ceiling */
+    if (!x.path) { out.wires.push({ dev: d, ok: false, mode: 'single', wire: t.wire, text: `${t.label}: no way for the wire to get here yet.` }); continue; }
+    const ft = Math.ceil((ctrl + coil + legLen(x.path) + slack) / 12);
+    out.wires.push({ dev: d, ok: true, mode: 'single', wire: t.wire, path: x.path, ft, text: describe(P, d, x.path) });
+  }
+  if (out.split) {
+    /* one cable: every conductor runs to the farthest device, the extra is cut off at each */
+    out.compFt = members ? Math.ceil((ctrl + coil + out.trunk.len + longestLeg + slack) / 12) : 0;
+    out.members = members;
+    const spare = COMPOSITE.legs.filter(l => !used.has(l.k));
+    if (members && spare.length) out.notes.push({ lvl: 'info', text: `Spare wires in the banana cable (${spare.map(l => l.what).join(', ')}): leave them coiled up at ${out.splitLabel === 'above the ceiling' ? 'the ceiling' : out.splitLabel}.` });
+  }
+  /* keep the order of P.devices */
+  out.wires.sort((a, b) => P.devices.indexOf(a.dev) - P.devices.indexOf(b.dev));
+  return out;
+}
+
+/* where the cable comes through the ceiling (for the coil drawing) */
+function ceilingEntries(P) {
+  const xs = [];
+  for (const r of P.runs) for (const e of ['a', 'b']) if (endTouch(P, r, e).kind === 'ceil') { const p = e === 'a' ? r.pts[0] : r.pts[r.pts.length - 1]; xs.push({ x: p.x, face: r.face }); }
+  return xs;
 }
 
 </script>
@@ -1172,7 +1276,7 @@ function wallSvg() {
   let s = '';
   s += `<rect x="${x0}" y="${V(c + 24)}" width="${w}" height="24" fill="url(#tile)"/>`;
   const vl = Math.max(x0, view().u0) + 2;
-  s += `<text x="${vl}" y="${V(c + 4)}" class="lbl big" fill="#7ea0c7">ABOVE THE CEILING · to the controller (${d.ctrlFt || 0} ft)</text>`;
+  s += `<text x="${vl}" y="${V(c + 19)}" class="lbl big" fill="#7ea0c7">ABOVE THE CEILING · to the controller (${d.ctrlFt || 0} ft)</text>`;
   s += `<rect x="${x0}" y="${V(c)}" width="${w}" height="${c}" fill="url(#${S.face === 'out' ? 'cmuO' : 'cmuI'})"/>`;
   s += `<rect x="${x0}" y="${V(c) - 0.6}" width="${w}" height="1.2" fill="#e8edf3" opacity=".9"/>`;
   s += `<rect x="${x0}" y="0" width="${w}" height="5" fill="#1a2433"/><path d="M${x0} 0H${x0 + w}" stroke="#4b5c75" stroke-width=".4"/>`;
@@ -1332,27 +1436,55 @@ function holeSvg(h) {
 /* the wires, drawn along their way on this face */
 function wiresSvg() {
   if (!S.showWires) return '';
-  const P = S.P, W_ = wires(P);
+  const P = S.P, CB = cabling(P), W_ = CB.wires, k = ipp();
   let s = '<g pointer-events="none" opacity=".95">';
-  W_.forEach((w, wi) => {
-    if (!w.ok) return;
-    const col = DEVICES[w.dev.type].color, off = (wi - (W_.length - 1) / 2) * 0.32;
-    let lastHole = null;
-    for (const h of w.path.hops) {
+  /* the banana cable: one jacketed cable from the ceiling to where the jacket opens */
+  const drawHops = (hops, col, off, width, dash) => {
+    let out = '', lastHole = null;
+    for (const h of hops) {
       const how = h.how;
-      if (how.kind === 'run') { const r = byId(P, how.id); if (r.face !== S.face) continue; const d = runShape(P, r).d; s += `<path d="${S.face === 'in' ? mirrorPath(d) : d}" transform="translate(${off} ${off})" fill="none" stroke="${col}" stroke-width=".28" stroke-dasharray="1.6 .7"/>`; }
+      if (how.kind === 'run') { const r = byId(P, how.id); if (r.face !== S.face) continue; const d = runShape(P, r).d; out += `<path d="${S.face === 'in' ? mirrorPath(d) : d}" transform="translate(${off} ${off})" fill="none" stroke="${col}" stroke-width="${width}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>`; }
       if (how.kind === 'hole' || how.kind === 'framehole' || how.kind === 'through') {
         const ho = byId(P, how.id); if (!ho) continue;
         const ck = [h.to, h.from].find(n => n.startsWith('cell:')), y = ck ? (holeY(P, h) ?? ho.y) : ho.y, cx = ck ? G.cellX(+ck.slice(5)) : G.cellX(G.cellOf(ho.x));
-        if (lastHole && lastHole.cell === cx && Math.abs(lastHole.y - y) > 0.2) s += `<path d="M${U(cx) + off} ${V(lastHole.y)}V${V(y)}" stroke="${col}" stroke-width=".28" stroke-dasharray=".5 .5" opacity=".9"/>`;
+        if (lastHole && lastHole.cell === cx && Math.abs(lastHole.y - y) > 0.2) out += `<path d="M${U(cx) + off} ${V(lastHole.y)}V${V(y)}" stroke="${col}" stroke-width="${width}" stroke-dasharray=".5 .5" opacity=".9"/>`;
         lastHole = { cell: cx, y };
       }
       if (how.kind === 'contacthole') {
         const ho = byId(P, how.id), st = P.devices.find(d => d.type === 'strike'), f = G.frame(P);
-        if (ho && st) { const jx = P.door.latch === 'right' ? (f.lx0 + f.lx1) / 2 : (f.hx0 + f.hx1) / 2, hy = (f.head0 + f.head1) / 2; s += `<path d="M${U(jx) + off} ${V(st.y)}V${V(Math.min(ho.y, hy))}${Math.abs(ho.y - hy) < 1.5 ? `H${U(ho.x)}` : ''}" fill="none" stroke="${col}" stroke-width=".28" stroke-dasharray=".5 .5"/>`; }
+        if (ho && st) { const jx = P.door.latch === 'right' ? (f.lx0 + f.lx1) / 2 : (f.hx0 + f.hx1) / 2, hy = (f.head0 + f.head1) / 2; out += `<path d="M${U(jx) + off} ${V(st.y)}V${V(Math.min(ho.y, hy))}${Math.abs(ho.y - hy) < 1.5 ? `H${U(ho.x)}` : ''}" fill="none" stroke="${col}" stroke-width="${width}" stroke-dasharray=".5 .5"/>`; }
       }
     }
+    return out;
+  };
+  const legs = W_.filter(w => w.ok && w.mode === 'leg');
+  if (CB.trunk && legs.length) {
+    s += drawHops(CB.trunk.hops, '#0b1626', 0, 1.05, '');
+    s += drawHops(CB.trunk.hops, '#cbd5e1', 0, 0.78, '');
+    legs.forEach((w, i) => { s += drawHops(CB.trunk.hops, DEVICES[w.dev.type].color, (i - (legs.length - 1) / 2) * 0.16, 0.12, ''); });
+  }
+  W_.forEach((w, wi) => {
+    if (!w.ok) return;
+    const col = DEVICES[w.dev.type].color, off = (wi - (W_.length - 1) / 2) * 0.32;
+    s += drawHops(w.mode === 'leg' ? w.legPath.hops : w.path.hops, col, off, 0.28, '1.6 .7');
   });
+  /* where the jacket opens */
+  if (CB.split && CB.split !== 'ceil' && legs.length) {
+    const it = byId(P, CB.split.split(':')[1]);
+    if (it && (it.face === S.face)) {
+      const x = U(it.x), y = V(it.y), r = Math.max(2.6, 18 * k);
+      s += `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="${k * 2}" stroke-dasharray="${k * 6} ${k * 4}"/>`;
+      s += `<text x="${x - r - 1}" y="${y + r * 0.35}" class="lbl sm" text-anchor="end" fill="#e2e8f0">Jacket opens here</text>`;
+    }
+  }
+  /* the service coil above the ceiling: always, singles or banana */
+  const c = C();
+  for (const e of ceilingEntries(P)) {
+    if (e.face !== S.face) continue;
+    const x = U(e.x), y = V(c + 9);
+    let loops = ''; for (let i = 0; i < 3; i++) loops += `<ellipse cx="${x + (i - 1) * 1.3}" cy="${y}" rx="3" ry="1.9" fill="none" stroke="#cbd5e1" stroke-width=".32"/>`;
+    s += loops + `<path d="M${x} ${y + 1.9}V${V(c)}" stroke="#cbd5e1" stroke-width=".32"/><text x="${x + 5.2}" y="${y + 0.6}" class="lbl sm" fill="#cbd5e1">${esc(fmtIn(CB.coilFt * 12))} coil${legs.length ? ' · banana cable' : ''}</text>`;
+  }
   return s + '</g>';
 }
 
@@ -1687,7 +1819,7 @@ const TOOLS2 = [['select', 'Select', 'select'], ['newrun', 'New run', 'newrun'],
 function setTool(t) {
   if (S.draw && t !== 'draw') S.draw = null;
   if (S.bend) cancelBend();
-  S.target = null; S.tool = t; closePop(); S.guides = []; S.slide = false; S.showJoint = false;
+  S.target = null; S.tool = t; closePop(); S.guides = []; S.slide = false; S.showJoint = false; S.pickSplit = false;
   if (elev() === false && !['select', 'drill'].includes(t)) { S.face = 'in'; }
   renderAll();
 }
@@ -1699,7 +1831,8 @@ function renderTools() {
 function hud() {
   let t = '';
   const d1 = S.design === '1';
-  if (S.slide) t = `Drag the wall left or right · ${jointFromFrame(S.P) < 0.03 ? 'joint right at the frame' : fmtIn(jointFromFrame(S.P)) + ' from the latch-side frame to the nearest joint'} · tap Done sliding when it matches`;
+  if (S.pickSplit) t = 'Tap the box or conduit body where the banana cable’s jacket opens';
+  else if (S.slide) t = `Drag the wall left or right · ${jointFromFrame(S.P) < 0.03 ? 'joint right at the frame' : fmtIn(jointFromFrame(S.P)) + ' from the latch-side frame to the nearest joint'} · tap Done sliding when it matches`;
   else if (S.bend) t = 'Drag the gold knob to set the bend · it snaps to 90°, 45°, 30°, 22½°, 10° · tap Done';
   else if (S.target) t = 'Tap a box, LB, device or the ceiling to finish with a straight shot';
   else if (S.tool === 'draw') t = !S.draw || !S.draw.pts.length ? 'Tap where the conduit starts: the ceiling, a box, an LB, or anywhere on the wall' : 'Tap to add a corner · tap a box, LB or device to finish · double-tap to stop';
@@ -1998,6 +2131,11 @@ function tap(D, e) {
     else toast('Tap a box, LB, device or the ceiling');
     return;
   }
+  if (S.pickSplit) {
+    S.pickSplit = false;
+    if (h && (h.k === 'box' || h.k === 'fit') && byId(P, h.id) && (h.k === 'box' || FITTINGS[byId(P, h.id).type].pull)) return change(() => { normCable(P); P.cable.split = h.id; }, `The jacket opens at ${label(P, byId(P, h.id))}`);
+    toast('That isn’t a box or conduit body. Pick again from Door & wall.'); renderAll(); return;
+  }
   if (!elev()) {
     if (h && h.k === 'cell') { const k = h.i; return change(() => { const g = new Set(P.wall.grout || []); g.has(k) ? g.delete(k) : g.add(k); P.wall.grout = [...g]; }, G.grouted(P, h.i) ? `Cell ${h.i + 1} is hollow` : `Cell ${h.i + 1} marked grouted (solid)`); }
     if (h && h.id) {
@@ -2262,8 +2400,10 @@ function renderPanel() {
     const L = steps(P);
     h = `<h3>Install steps</h3><div class="sub">Written from the drawing in the order a crew does the work.</div><button class="chip" data-act="copysteps">${ic('copy')}Copy steps</button><ol class="steps" style="margin-top:12px">${L.map(x => `<li><b>${esc(x.t)}</b>${esc(x.d)}</li>`).join('')}</ol>`;
   } else if (S.tab === 'wires') {
-    h = `<h3>Wires</h3><div class="sub">Each wire is traced from above the ceiling through the conduit, boxes, holes and block cells.</div>`;
-    for (const w of wires(P)) h += `<div class="chk ${w.ok ? 'info' : ''}" data-selit="${w.dev.id}"><span class="dot" style="background:${w.ok ? DEVICES[w.dev.type].color : 'var(--bad)'}"></span><div><b>${esc(DEVICES[w.dev.type].label)}</b> <small style="color:var(--muted)">${w.ok ? `${DEVICES[w.dev.type].wire} · about ${w.ft} ft incl. ${P.door.ctrlFt} ft to the controller` : 'not connected'}</small><div style="color:var(--text-2);font-size:12.5px;margin-top:2px">${esc(w.text.replace(/^[^:]+:\s*/, ''))}</div></div></div>`;
+    const CB = cabling(P);
+    h = `<h3>Wires</h3><div class="sub">Each wire is traced from above the ceiling through the conduit, boxes, holes and block cells. ${esc(fmtIn(CB.coilFt * 12))} coil at the ceiling and ${esc(fmtIn(CB.slackIn))} slack at each device are included.</div>`;
+    if (CB.split && CB.compFt) h += `<div class="chk info"><span class="dot" style="background:#cbd5e1"></span><div><b>Banana cable</b> <small style="color:var(--muted)">about ${CB.compFt} ft incl. ${P.door.ctrlFt} ft to the controller</small><div style="color:var(--text-2);font-size:12.5px;margin-top:2px">In its jacket from the controller down to ${esc(CB.splitLabel)}, where the jacket opens. ${esc(compositeSpec())}.</div></div></div>`;
+    for (const w of CB.wires) h += `<div class="chk ${w.ok ? 'info' : ''}" data-selit="${w.dev.id}"><span class="dot" style="background:${w.ok ? DEVICES[w.dev.type].color : 'var(--bad)'}"></span><div><b>${esc(DEVICES[w.dev.type].label)}</b> <small style="color:var(--muted)">${w.ok ? (w.mode === 'leg' ? `${w.wire} in the banana cable · ${w.legFt} ft from ${CB.splitLabel}` : `${w.wire} · about ${w.ft} ft incl. ${P.door.ctrlFt} ft to the controller`) : 'not connected'}</small><div style="color:var(--text-2);font-size:12.5px;margin-top:2px">${esc(w.text.replace(/^[^:]+:\s*/, ''))}</div></div></div>`;
     if (!P.devices.length) h += '<div class="note">Add devices with the Device tool.</div>';
   } else if (S.tab === 'checks') {
     const L = checks(P);
@@ -2331,6 +2471,27 @@ function selPanel() {
   }
   return '';
 }
+/* how the wire comes from the head end: single wires, or one banana cable split at a box / body */
+function wiringHtml(P) {
+  normCable(P);
+  const c = P.cable, CB = cabling(P), ch = splitChoices(P);
+  let h = `<div class="sec">Wiring from the head end</div>${chipsOf('cb.mode', [['composite', 'Banana cable'], ['singles', 'Single wires']], c.mode)}`;
+  if (c.mode === 'composite') {
+    const autoLab = CB.auto && CB.splitLabel ? ` (${CB.splitLabel})` : '';
+    h += `<div class="row"><label>Jacket opens at</label><select class="inp sel" id="cb.split" aria-label="Where the banana cable's jacket opens">
+        <option value="" ${!c.split ? 'selected' : ''}>First box or body${esc(autoLab)}</option>
+        <option value="ceil" ${c.split === 'ceil' ? 'selected' : ''}>Above the ceiling</option>
+        ${ch.map(x => `<option value="${x.id}" ${c.split === x.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
+      </select></div>
+      <div class="chips"><button class="chip ${S.pickSplit ? 'on' : ''}" data-act="picksplit">${S.pickSplit ? 'Tap a box or body…' : 'Pick it on the drawing'}</button></div>
+      <div class="note">${esc(COMPOSITE.name)}: ${esc(compositeSpec())}.${CB.split ? ` It stays in its jacket down to <b>${esc(CB.splitLabel)}</b>, then each wire goes on to its device. About <b>${CB.compFt} ft</b>.` : ''}
+        ${CB.wires.filter(w => w.ok && w.mode === 'leg').map(w => `<br>• ${esc(w.leg.wire)} → ${esc(DEVICES[w.dev.type].label)} (${w.legFt} ft from the split)`).join('')}
+        ${CB.wires.filter(w => w.ok && w.mode === 'single').map(w => `<br>• ${esc(DEVICES[w.dev.type].label)}: its own ${esc(w.wire)}`).join('')}</div>`;
+  }
+  h += `<div class="row"><label>Coil at the ceiling</label>${stepper('cb.coil', c.coilFt * 12)}<small class="hint">3′–5′, always</small></div>
+    <div class="row"><label>Slack at each device</label>${stepper('cb.slack', c.slackIn)}<small class="hint">5″–8″, in the wall, box or LB</small></div>`;
+  return h;
+}
 function doorPanel() {
   const P = S.P, d = P.door;
   const help = S.design === '1'
@@ -2351,6 +2512,7 @@ function doorPanel() {
     <div class="note">${d.kind === 'interior' ? '<b>Public</b> is the side that isn\'t secure, <b>Secure</b> is the protected side.' : '<b>Outside</b> is the exterior (not secure), <b>Inside</b> is the secure side.'} A mag lock always goes on the secure side.${d.swing === 'in' ? ' This door swings in toward the lock, so it gets a Z bracket.' : ''}</div>
     <div class="row"><label>Latch side</label>${chipsOf('door.latch', [['right', 'Right (from outside)'], ['left', 'Left']], d.latch)}</div>
     <div class="row"><label>To controller</label><input class="inp" id="ctrl" value="${d.ctrlFt}" inputmode="numeric" style="width:80px"> <span style="color:var(--muted)">ft above the ceiling</span></div>
+    ${wiringHtml(P)}
     <div class="sec">Conduit</div><div class="row"><label>New runs</label>${chipsOf('size', Object.entries(EMT).map(([k, v]) => [k, v.label + ' EMT']), P.size)}</div>
     <div class="sec">Start over</div><div class="row"><button class="chip" data-act="example">Load the block-wall example</button><button class="chip" data-act="blank">Blank wall</button></div>`;
 }
@@ -2427,7 +2589,7 @@ function onPane(e) {
     const [id, dir] = ds.stp.split(':'), inp = $('#' + CSS.escape(id));
     if (id === 'dr.yaw' || id === 'dr.pitch') { const v = parseFloat(inp.value) || 0; inp.value = String(Math.round(v + +dir)); onPaneChange({ target: inp, type: 'change' }); return; }
     const v = parseIn(inp.value); if (v == null) return;
-    const st = id === 'w.joint' ? 0.25 : id === 'dr.lead' ? 0.25 : id === 'dr.len' || id === 'dr.ex' || id === 'dr.ey' ? 0.5 : id.startsWith('w.') || id.startsWith('d.') ? 1 : id.endsWith('.h') ? 0.25 : 1;
+    const st = id === 'cb.coil' ? 6 : id === 'w.joint' ? 0.25 : id === 'dr.lead' ? 0.25 : id === 'dr.len' || id === 'dr.ex' || id === 'dr.ey' ? 0.5 : id.startsWith('w.') || id.startsWith('d.') ? 1 : id.endsWith('.h') ? 0.25 : 1;
     inp.value = fmtIn(v + (+dir) * st); onPaneChange({ target: inp, type: 'change' }); return;
   }
   if (ds.fix != null) { const c = checks(P)[+ds.fix]; if (c && c.fix) applyFix(c.fix); return; }
@@ -2466,6 +2628,7 @@ function onPane(e) {
   }, act === 'aim' ? 'Aimed at the middle' : null);
   if (act === 'joint0' || act === 'joint4') { S.showJoint = true; const t = act === 'joint0' ? 0 : 4; return change(() => slideWall(P, (P.door.latch !== 'left' ? 1 : -1) * (t - jointFromFrame(P)) || 0), act === 'joint0' ? 'Joint lined up with the frame' : 'Half block at the frame'); }
   if (act === 'slidemode') { setSlide(!S.slide); return; }
+  if (act === 'picksplit') { S.pickSplit = !S.pickSplit; if (S.pickSplit) { S.tool = 'select'; if (!elev()) S.face = 'in'; toast('Tap the box or conduit body where the jacket opens'); } renderAll(); return; }
   if (act === 'drzoom') { zoomToHole(it); renderAll(true); return; }
   if (act === 'drcut') { S.face = 'cut'; zoomToHole(it); renderAll(); return; }
   if (act === 'drstraight') return change(() => { it.yaw = 0; it.pitch = 0; it.aimK = null; }, 'Drill line straight');
@@ -2495,6 +2658,7 @@ function onSet(name, v, it) {
     else if (name === 'door.w') P.door.w = +v;
     else if (name === 'door.kind') { P.door.kind = v; P.door.swing = v === 'exterior' ? 'out' : 'in'; P.ext = v === 'exterior'; }
     else if (name === 'door.swing') P.door.swing = v;
+    else if (name === 'cb.mode') { normCable(P); P.cable.mode = v; }
     else if (name === 'door.latch') { P.door.latch = v; for (const h of P.holes) if (h.kind === 'frame') h.x = G.latchX(P); }
     else if (name === 'run.size') it.size = v;
     else if (name === 'box.type') it.type = v;
@@ -2513,6 +2677,7 @@ function onPaneChange(e) {
   const P = S.P, it = S.sel && byId(P, S.sel), id = e.target.id, raw = e.target.value;
   if (!id) return;
   if (id === 'w.slide') { commit('Wall slid'); return; }
+  if (id === 'cb.split') return change(() => { normCable(P); P.cable.split = raw || null; }, raw ? `The jacket opens at ${raw === 'ceil' ? 'the ceiling' : label(P, byId(P, raw))}` : 'The jacket opens at the first box or body');
   if (id === 'ctrl') { const v = parseInt(raw, 10); if (!(v >= 0)) { toast('Feet to the controller: a number'); renderPanel(); return; } return change(() => { P.door.ctrlFt = v; }); }
   const deg = id.startsWith('bend.') || /\.ang$/.test(id) || /^row\.\d+\.a$/.test(id) || id === 'dr.yaw' || id === 'dr.pitch';
   const neg = !deg && /^\s*[−-]/.test(raw), v0 = deg ? parseFloat(raw) : parseIn(neg ? raw.replace(/^\s*[−-]/, '') : raw), v = neg && v0 != null ? -v0 : v0;
@@ -2523,6 +2688,8 @@ function onPaneChange(e) {
     else if (id === 'f.x') it.x = r16(v);
     else if (id === 'f.fx') { const fd = frameDist(P, it.x), f = G.frame(P); it.x = r16(fd.right ? f.lx1 + v : f.hx0 - v); }
     else if (id === 'f.y') it.y = r16(v);
+    else if (id === 'cb.coil') { normCable(P); const ft = v / 12; if (ft < 3 || ft > 5) toast('The ceiling coil is 3′ to 5′'); P.cable.coilFt = clamp(Math.round(ft * 2) / 2, 3, 5); }
+    else if (id === 'cb.slack') { normCable(P); if (v < 5 || v > 8) toast('Slack at a device is 5″ to 8″'); P.cable.slackIn = clamp(Math.round(v), 5, 8); }
     else if (id === 'w.joint') { S.showJoint = true; const t = mod8(v); slideWall(P, (P.door.latch !== 'left' ? 1 : -1) * (t - jointFromFrame(P))); }
     else if (id === 'dr.yaw') { it.yaw = r1(clamp(v, -DRILL.maxYaw, DRILL.maxYaw)); it.aimK = null; }
     else if (id === 'dr.pitch') { it.pitch = r1(clamp(v, -DRILL.maxPitch, DRILL.maxPitch)); it.aimK = null; }
@@ -2727,6 +2894,7 @@ function crewSheetBody(P) {
     `${fmtIn(d.w)} wide · latch ${d.latch === 'left' ? 'left' : 'right'} (seen from ${sideName(P, 'out')})`,
     `8″ block wall · ceiling ${fmtIn(P.wall.ceiling)} · ${jointFromFrame(P) < 0.03 ? 'block joint at the latch-side frame' : fmtIn(jointFromFrame(P)) + ' from the latch-side frame to the nearest joint'}`,
     `${EMT[P.size] ? EMT[P.size].label : '¾″'} EMT · about ${fmtH(S0.hrs) || '0 min'} of conduit work`,
+    (() => { const CB = cabling(P); return CB.split && CB.compFt ? `Banana cable down to ${CB.splitLabel}, jacket opens there · ${fmtIn(CB.coilFt * 12)} coil at the ceiling · ${fmtIn(CB.slackIn)} slack at each device` : `Single wires · ${fmtIn(CB.coilFt * 12)} coil at the ceiling · ${fmtIn(CB.slackIn)} slack at each device`; })(),
   ];
   let h = `<header class="cs-top"><div><div class="cs-brand">QuaField · Door install sheet</div><h1>${esc(P.name || 'Door')}</h1><ul class="cs-facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div><div class="cs-date">${esc(date)}<br><span>Crew: ____________</span></div></header>`;
   h += `<section class="cs-pics"><figure><figcaption>${esc(sideName(P, 'out').toUpperCase())}${P.ext ? ' · exterior' : ''}</figcaption>${snapFace('out')}</figure><figure><figcaption>${esc(sideName(P, 'in').toUpperCase())} · secure side</figcaption>${snapFace('in')}</figure></section>`;
@@ -2753,10 +2921,11 @@ function crewSheetBody(P) {
     h += `</div></section>`;
   }
   /* wires */
-  const WR = wires(P);
+  const CBx = cabling(P), WR = CBx.wires;
   if (WR.length) {
-    h += `<section class="cs-sec"><h2>Wires <small>about, with ${P.door.ctrlFt} ft to the controller and slack</small></h2><table class="cs-t"><thead><tr><th class="ck"></th><th>Device</th><th>Cable</th><th class="q">Ft</th><th>The way it goes</th></tr></thead><tbody>`;
-    for (const w of WR) h += `<tr${w.ok ? '' : ' class="warn"'}><td class="ck"><span class="box"></span></td><td><b>${esc(DEVICES[w.dev.type].label)}</b></td><td>${esc(DEVICES[w.dev.type].wire)}</td><td class="q">${w.ok ? w.ft : '—'}</td><td>${esc(w.ok ? w.text.replace(/^[^:]+:\s*/, '') : 'Not connected yet')}</td></tr>`;
+    h += `<section class="cs-sec"><h2>Wires <small>with ${P.door.ctrlFt} ft to the controller, a ${fmtIn(CBx.coilFt * 12)} ceiling coil and ${fmtIn(CBx.slackIn)} slack at each device</small></h2><table class="cs-t"><thead><tr><th class="ck"></th><th>Device</th><th>Cable</th><th class="q">Ft</th><th>The way it goes</th></tr></thead><tbody>`;
+    if (CBx.split && CBx.compFt) h += `<tr><td class="ck"><span class="box"></span></td><td><b>Banana cable</b></td><td>${esc(compositeSpec())}</td><td class="q">${CBx.compFt}</td><td>From the controller in its jacket down to ${esc(CBx.splitLabel)}. Open it there, pull enough for every device plus ${esc(fmtIn(CBx.slackIn))} each, then cut back the jacket.</td></tr>`;
+    for (const w of WR) h += `<tr${w.ok ? '' : ' class="warn"'}><td class="ck"><span class="box"></span></td><td><b>${esc(DEVICES[w.dev.type].label)}</b></td><td>${esc(w.wire)}${w.mode === 'leg' ? '<small>in the banana cable</small>' : ''}</td><td class="q">${w.ok ? (w.mode === 'leg' ? w.legFt + '<small>from ' + esc(CBx.splitLabel) + '</small>' : w.ft) : '—'}</td><td>${esc(w.ok ? w.text.replace(/^[^:]+:\s*/, '') : 'Not connected yet')}</td></tr>`;
     h += `</tbody></table></section>`;
   }
   /* steps */
