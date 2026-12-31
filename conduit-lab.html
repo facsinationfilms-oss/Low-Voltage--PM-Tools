@@ -416,6 +416,22 @@ function bendTotal(r) { let t = 0; for (let i = 1; i < r.pts.length - 1; i++) t 
 function pointAlong(r, seg, t) { const a = r.pts[seg], b = r.pts[seg + 1]; return add(a, mul(sub(b, a), clamp(t, 0, 1))); }
 
 /* ---------- what a run end touches ---------- */
+/* a run belongs on the side of the wall of the things it connects to: if neither end touches anything on
+   its own side but an end lands on a box / body / device on the other side, it was drawn on the wrong side */
+function touchOnFace(P, p, face) {
+  for (const f of P.fittings) if (f.face === face && dist(p, f) <= fitR(f, P) + 0.6) return true;
+  for (const b of P.boxes) if (b.face === face && inRect(p, boxRect(b), 0.6)) return true;
+  for (const d of P.devices) if (d.face === face && inRect(p, devRect(d), 0.6)) return true;
+  return false;
+}
+function normRuns(P) {
+  for (const r of P.runs) {
+    if (!r.pts || r.pts.length < 2) continue;
+    const ends = [r.pts[0], r.pts[r.pts.length - 1]], other = r.face === 'out' ? 'in' : 'out';
+    const mine = ends.some(p => touchOnFace(P, p, r.face)) || P.runs.some(o => o !== r && o.face === r.face && ends.some(p => dist(p, o.pts[0]) <= 0.6 || dist(p, o.pts[o.pts.length - 1]) <= 0.6));
+    if (!mine && ends.some(p => touchOnFace(P, p, other))) r.face = other;
+  }
+}
 function endTouch(P, r, which) {
   const p = which === 'a' ? r.pts[0] : r.pts[r.pts.length - 1];
   if (p.y >= P.wall.ceiling - 0.6) return { kind: 'ceil' };
@@ -892,7 +908,7 @@ function normHole(P, h) {
   if (h.kind === 'frame') { h.x = D.s.x; if (D.endCell >= 0) h.col = D.endCell; else if (D.cells.length) h.col = D.cells[D.cells.length - 1].k; }
   else h.depth = D.through ? 'through' : 'cell';
 }
-function normHoles(P) { normDoor(P); if (typeof normCable === 'function') normCable(P); for (const h of P.holes) normHole(P, h); }
+function normHoles(P) { normDoor(P); normRuns(P); if (typeof normCable === 'function') normCable(P); for (const h of P.holes) normHole(P, h); }
 
 /* ---------- sliding the block wall behind the door ----------
    Vertical joints fall every 8″ at 8m + shift (alternating courses). On site you measure
@@ -1224,7 +1240,7 @@ function targetAt(p, face, opt = {}) {
   const P = S.P, k = ipp(), tol = 11 * k;
   for (const f of P.fittings) if (f.face === face && dist(p, f) <= fitR(f, P) + tol * 0.5) return { kind: 'fitting', id: f.id, it: f };
   for (const b of P.boxes) if (b.face === face && inRect(p, boxRect(b), tol * 0.4)) return { kind: 'box', id: b.id, it: b };
-  for (const d of P.devices) if ((d.face === face || DEVICES[d.type].frame) && inRect(p, devRect(d), tol * 0.4)) return { kind: 'device', id: d.id, it: d };
+  for (const d of P.devices) if ((d.face === face || (DEVICES[d.type].frame && d.type !== 'maglock')) && inRect(p, devRect(d), tol * 0.4)) return { kind: 'device', id: d.id, it: d };
   if (!opt.noRuns) for (const r of P.runs) {
     if (r.face !== face || r.id === opt.skipRun) continue;
     for (const [i, q] of [[0, r.pts[0]], [r.pts.length - 1, r.pts[r.pts.length - 1]]]) if (dist(p, q) <= tol) return { kind: 'runend', id: r.id, i, it: r, pt: q };
